@@ -1,0 +1,6391 @@
+{
+  "title": "菊次郎的夏天",
+  "physicsVersion": 2,
+  "runner": {
+    "shape": "square",
+    "width": 4,
+    "height": 4,
+    "waypointAnchor": "center",
+    "triggerWidth": 4,
+    "edgeTolerance": 0
+  },
+  "siteBounds": {
+    "x": -2,
+    "y": -4,
+    "X": 454,
+    "Y": 34,
+    "area": 17328,
+    "span": 456
+  },
+  "solverStatus": "feasible",
+  "issues": [],
+  "units": "小格；左上角为砖坐标，X 向右、Y 向下",
+  "settings": {
+    "speed": 19.4,
+    "bpm": 90,
+    "width": 4,
+    "edge": 0,
+    "cooldown": 0,
+    "retrigger": true,
+    "voices": 0
+  },
+  "scoreSource": {
+    "work": "summer",
+    "title": "菊次郎的夏天",
+    "credit": "久石让",
+    "edition": "《Summer》· EOP 双手谱",
+    "url": "https://www.everyonepiano.cn/Number-6-1.html",
+    "firstMeasure": "1",
+    "lastMeasure": "10"
+  },
+  "tileTranspose": -2,
+  "beats": 40,
+  "planningLimits": null,
+  "handAudit": {
+    "tiles": 144,
+    "width": 452,
+    "height": 38,
+    "area": 17176,
+    "occupied": 2304,
+    "siteWidth": 456,
+    "siteHeight": 38,
+    "siteArea": 17328,
+    "turns": 4,
+    "reused": 0,
+    "revisits": 0,
+    "minRun": 8,
+    "maxMs": 24.05498281787098,
+    "meanMs": 12.94625811378366,
+    "maxPartMeanMs": 12.714776632302199,
+    "maxGapErrorMs": 39.51890034364476,
+    "repeatBars": 0,
+    "reversals": 0,
+    "missed": 0,
+    "extra": 0,
+    "split": 0
+  },
+  "timing": {
+    "parts": {
+      "副轨": {
+        "count": 80,
+        "maxMs": 24.05498281787098,
+        "meanMs": 12.714776632302199
+      },
+      "主轨": {
+        "count": 68,
+        "maxMs": 24.05498281787098,
+        "meanMs": 12.65918738629448
+      }
+    },
+    "maxPartMeanMs": 12.714776632302199,
+    "gridCells": 1,
+    "smallCellMs": 51.54639175257732,
+    "matched": 144,
+    "expected": 144,
+    "maxMs": 24.05498281787098,
+    "meanMs": 12.94625811378366,
+    "maxGapErrorMs": 39.51890034364476,
+    "sameBeatGroups": 38,
+    "maxChordSpreadMs": 0,
+    "gaps": [
+      3,
+      4,
+      6,
+      7
+    ]
+  },
+  "stats": {
+    "tiles": 144,
+    "width": 452,
+    "height": 38,
+    "area": 17176,
+    "occupied": 2304,
+    "siteWidth": 456,
+    "siteHeight": 38,
+    "siteArea": 17328,
+    "turns": 4,
+    "reused": 0,
+    "revisits": 0
+  },
+  "straightBaseline": {
+    "tiles": 144,
+    "width": 518,
+    "height": 12,
+    "area": 6216,
+    "occupied": 2304,
+    "siteWidth": 522,
+    "siteHeight": 12,
+    "siteArea": 6264,
+    "turns": 0,
+    "reused": 0,
+    "revisits": 0
+  },
+  "check": {
+    "bodyInRegion": null,
+    "tilesInRegion": null,
+    "controlsReplayed": true,
+    "targets": 144,
+    "triggers": 144,
+    "missing": 0,
+    "extra": 0,
+    "split": 0,
+    "meanAbsoluteMs": 12.946258113783655,
+    "maxAbsoluteMs": 24.05498281787098
+  },
+  "plateContacts": [
+    {
+      "tile": 1,
+      "pitch": 6,
+      "pressSeconds": 0,
+      "pressDistance": 0,
+      "releaseAfterSeconds": 0.4123711340206186,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 2,
+      "pitch": 3,
+      "pressSeconds": 0.30927835051546393,
+      "pressDistance": 6,
+      "releaseAfterSeconds": 0.7216494845360826,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 3,
+      "pitch": 6,
+      "pressSeconds": 0.6701030927835052,
+      "pressDistance": 13,
+      "releaseAfterSeconds": 1.0824742268041239,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 4,
+      "pitch": 3,
+      "pressSeconds": 0.9793814432989691,
+      "pressDistance": 19,
+      "releaseAfterSeconds": 1.3917525773195878,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 5,
+      "pitch": 4,
+      "pressSeconds": 1.3402061855670104,
+      "pressDistance": 26,
+      "releaseAfterSeconds": 1.752577319587629,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 6,
+      "pitch": 1,
+      "pressSeconds": 1.6494845360824744,
+      "pressDistance": 32,
+      "releaseAfterSeconds": 2.061855670103093,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 7,
+      "pitch": 4,
+      "pressSeconds": 2.0103092783505154,
+      "pressDistance": 39,
+      "releaseAfterSeconds": 2.4226804123711343,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 8,
+      "pitch": 1,
+      "pressSeconds": 2.3195876288659796,
+      "pressDistance": 45,
+      "releaseAfterSeconds": 2.731958762886598,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 9,
+      "pitch": 5,
+      "pressSeconds": 2.680412371134021,
+      "pressDistance": 52,
+      "releaseAfterSeconds": 3.0927835051546393,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 10,
+      "pitch": 2,
+      "pressSeconds": 2.9896907216494846,
+      "pressDistance": 58,
+      "releaseAfterSeconds": 3.4020618556701034,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 11,
+      "pitch": 5,
+      "pressSeconds": 3.350515463917526,
+      "pressDistance": 65,
+      "releaseAfterSeconds": 3.7628865979381447,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 12,
+      "pitch": 2,
+      "pressSeconds": 3.65979381443299,
+      "pressDistance": 71,
+      "releaseAfterSeconds": 4.072164948453609,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 13,
+      "pitch": 1,
+      "pressSeconds": 4.020618556701031,
+      "pressDistance": 78,
+      "releaseAfterSeconds": 4.43298969072165,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 14,
+      "pitch": 5,
+      "pressSeconds": 4.3298969072164954,
+      "pressDistance": 84,
+      "releaseAfterSeconds": 4.742268041237113,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 15,
+      "pitch": 1,
+      "pressSeconds": 4.690721649484536,
+      "pressDistance": 91,
+      "releaseAfterSeconds": 5.103092783505155,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 16,
+      "pitch": 5,
+      "pressSeconds": 5,
+      "pressDistance": 97,
+      "releaseAfterSeconds": 5.412371134020619,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 17,
+      "pitch": 6,
+      "pressSeconds": 5.309278350515465,
+      "pressDistance": 103,
+      "releaseAfterSeconds": 5.721649484536083,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 18,
+      "pitch": 3,
+      "pressSeconds": 5.670103092783505,
+      "pressDistance": 110,
+      "releaseAfterSeconds": 6.082474226804124,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 19,
+      "pitch": 6,
+      "pressSeconds": 5.979381443298969,
+      "pressDistance": 116,
+      "releaseAfterSeconds": 6.391752577319588,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 20,
+      "pitch": 3,
+      "pressSeconds": 6.340206185567011,
+      "pressDistance": 123,
+      "releaseAfterSeconds": 6.75257731958763,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 21,
+      "pitch": 4,
+      "pressSeconds": 6.649484536082475,
+      "pressDistance": 129,
+      "releaseAfterSeconds": 7.0618556701030935,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 22,
+      "pitch": 1,
+      "pressSeconds": 7.010309278350516,
+      "pressDistance": 136,
+      "releaseAfterSeconds": 7.422680412371134,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 23,
+      "pitch": 4,
+      "pressSeconds": 7.31958762886598,
+      "pressDistance": 142,
+      "releaseAfterSeconds": 7.731958762886599,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 24,
+      "pitch": 1,
+      "pressSeconds": 7.680412371134021,
+      "pressDistance": 149,
+      "releaseAfterSeconds": 8.09278350515464,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 25,
+      "pitch": 5,
+      "pressSeconds": 7.9896907216494855,
+      "pressDistance": 155,
+      "releaseAfterSeconds": 8.402061855670103,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 26,
+      "pitch": 2,
+      "pressSeconds": 8.350515463917526,
+      "pressDistance": 162,
+      "releaseAfterSeconds": 8.762886597938145,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 27,
+      "pitch": 5,
+      "pressSeconds": 8.659793814432991,
+      "pressDistance": 168,
+      "releaseAfterSeconds": 9.07216494845361,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 28,
+      "pitch": 2,
+      "pressSeconds": 9.02061855670103,
+      "pressDistance": 175,
+      "releaseAfterSeconds": 9.43298969072165,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 29,
+      "pitch": 1,
+      "pressSeconds": 9.329896907216495,
+      "pressDistance": 181,
+      "releaseAfterSeconds": 9.742268041237114,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 30,
+      "pitch": 5,
+      "pressSeconds": 9.690721649484537,
+      "pressDistance": 188,
+      "releaseAfterSeconds": 10.103092783505156,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 31,
+      "pitch": 5,
+      "pressSeconds": 10,
+      "pressDistance": 194,
+      "releaseAfterSeconds": 10.412371134020619,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 32,
+      "pitch": 1,
+      "pressSeconds": 10,
+      "pressDistance": 194,
+      "releaseAfterSeconds": 10.412371134020619,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 33,
+      "pitch": 8,
+      "pressSeconds": 10.154639175257733,
+      "pressDistance": 197,
+      "releaseAfterSeconds": 10.567010309278352,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 34,
+      "pitch": 2,
+      "pressSeconds": 10.309278350515465,
+      "pressDistance": 200,
+      "releaseAfterSeconds": 10.721649484536083,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 35,
+      "pitch": 5,
+      "pressSeconds": 10.309278350515465,
+      "pressDistance": 200,
+      "releaseAfterSeconds": 10.721649484536083,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 36,
+      "pitch": 3,
+      "pressSeconds": 10.515463917525773,
+      "pressDistance": 204,
+      "releaseAfterSeconds": 10.927835051546392,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 37,
+      "pitch": 2,
+      "pressSeconds": 10.670103092783506,
+      "pressDistance": 207,
+      "releaseAfterSeconds": 11.082474226804125,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 38,
+      "pitch": 6,
+      "pressSeconds": 10.670103092783506,
+      "pressDistance": 207,
+      "releaseAfterSeconds": 11.082474226804125,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 39,
+      "pitch": 8,
+      "pressSeconds": 10.97938144329897,
+      "pressDistance": 213,
+      "releaseAfterSeconds": 11.391752577319588,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 40,
+      "pitch": 3,
+      "pressSeconds": 10.97938144329897,
+      "pressDistance": 213,
+      "releaseAfterSeconds": 11.391752577319588,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 41,
+      "pitch": 8,
+      "pressSeconds": 11.18556701030928,
+      "pressDistance": 217,
+      "releaseAfterSeconds": 11.597938144329898,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 42,
+      "pitch": 6,
+      "pressSeconds": 11.34020618556701,
+      "pressDistance": 220,
+      "releaseAfterSeconds": 11.75257731958763,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 43,
+      "pitch": 3,
+      "pressSeconds": 11.649484536082475,
+      "pressDistance": 226,
+      "releaseAfterSeconds": 12.061855670103094,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 44,
+      "pitch": 4,
+      "pressSeconds": 12.010309278350517,
+      "pressDistance": 233,
+      "releaseAfterSeconds": 12.422680412371134,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 45,
+      "pitch": 1,
+      "pressSeconds": 12.31958762886598,
+      "pressDistance": 239,
+      "releaseAfterSeconds": 12.731958762886599,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 46,
+      "pitch": 5,
+      "pressSeconds": 12.680412371134022,
+      "pressDistance": 246,
+      "releaseAfterSeconds": 13.09278350515464,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 47,
+      "pitch": 4,
+      "pressSeconds": 12.680412371134022,
+      "pressDistance": 246,
+      "releaseAfterSeconds": 13.09278350515464,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 48,
+      "pitch": 8,
+      "pressSeconds": 12.835051546391753,
+      "pressDistance": 249,
+      "releaseAfterSeconds": 13.247422680412372,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 49,
+      "pitch": 2,
+      "pressSeconds": 12.989690721649486,
+      "pressDistance": 252,
+      "releaseAfterSeconds": 13.402061855670103,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 50,
+      "pitch": 1,
+      "pressSeconds": 12.989690721649486,
+      "pressDistance": 252,
+      "releaseAfterSeconds": 13.402061855670103,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 51,
+      "pitch": 3,
+      "pressSeconds": 13.144329896907218,
+      "pressDistance": 255,
+      "releaseAfterSeconds": 13.556701030927837,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 52,
+      "pitch": 2,
+      "pressSeconds": 13.350515463917526,
+      "pressDistance": 259,
+      "releaseAfterSeconds": 13.762886597938145,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 53,
+      "pitch": 5,
+      "pressSeconds": 13.350515463917526,
+      "pressDistance": 259,
+      "releaseAfterSeconds": 13.762886597938145,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 54,
+      "pitch": 8,
+      "pressSeconds": 13.659793814432991,
+      "pressDistance": 265,
+      "releaseAfterSeconds": 14.07216494845361,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 55,
+      "pitch": 2,
+      "pressSeconds": 13.659793814432991,
+      "pressDistance": 265,
+      "releaseAfterSeconds": 14.07216494845361,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 56,
+      "pitch": 2,
+      "pressSeconds": 13.814432989690722,
+      "pressDistance": 268,
+      "releaseAfterSeconds": 14.226804123711341,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 57,
+      "pitch": 5,
+      "pressSeconds": 14.020618556701033,
+      "pressDistance": 272,
+      "releaseAfterSeconds": 14.43298969072165,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 58,
+      "pitch": 3,
+      "pressSeconds": 14.329896907216495,
+      "pressDistance": 278,
+      "releaseAfterSeconds": 14.742268041237114,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 59,
+      "pitch": 2,
+      "pressSeconds": 14.329896907216495,
+      "pressDistance": 278,
+      "releaseAfterSeconds": 14.742268041237114,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 60,
+      "pitch": 3,
+      "pressSeconds": 14.690721649484537,
+      "pressDistance": 285,
+      "releaseAfterSeconds": 15.103092783505156,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 61,
+      "pitch": 1,
+      "pressSeconds": 14.690721649484537,
+      "pressDistance": 285,
+      "releaseAfterSeconds": 15.103092783505156,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 62,
+      "pitch": 5,
+      "pressSeconds": 15.000000000000002,
+      "pressDistance": 291,
+      "releaseAfterSeconds": 15.412371134020619,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 63,
+      "pitch": 5,
+      "pressSeconds": 15.309278350515465,
+      "pressDistance": 297,
+      "releaseAfterSeconds": 15.721649484536083,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 64,
+      "pitch": 1,
+      "pressSeconds": 15.309278350515465,
+      "pressDistance": 297,
+      "releaseAfterSeconds": 15.721649484536083,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 65,
+      "pitch": 8,
+      "pressSeconds": 15.515463917525775,
+      "pressDistance": 301,
+      "releaseAfterSeconds": 15.927835051546394,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 66,
+      "pitch": 2,
+      "pressSeconds": 15.670103092783506,
+      "pressDistance": 304,
+      "releaseAfterSeconds": 16.082474226804123,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 67,
+      "pitch": 5,
+      "pressSeconds": 15.670103092783506,
+      "pressDistance": 304,
+      "releaseAfterSeconds": 16.082474226804123,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 68,
+      "pitch": 3,
+      "pressSeconds": 15.824742268041238,
+      "pressDistance": 307,
+      "releaseAfterSeconds": 16.23711340206186,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 69,
+      "pitch": 2,
+      "pressSeconds": 15.979381443298971,
+      "pressDistance": 310,
+      "releaseAfterSeconds": 16.39175257731959,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 70,
+      "pitch": 6,
+      "pressSeconds": 15.979381443298971,
+      "pressDistance": 310,
+      "releaseAfterSeconds": 16.39175257731959,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 71,
+      "pitch": 8,
+      "pressSeconds": 16.340206185567013,
+      "pressDistance": 317,
+      "releaseAfterSeconds": 16.75257731958763,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 72,
+      "pitch": 3,
+      "pressSeconds": 16.340206185567013,
+      "pressDistance": 317,
+      "releaseAfterSeconds": 16.75257731958763,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 73,
+      "pitch": 8,
+      "pressSeconds": 16.494845360824744,
+      "pressDistance": 320,
+      "releaseAfterSeconds": 16.90721649484536,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 74,
+      "pitch": 6,
+      "pressSeconds": 16.649484536082475,
+      "pressDistance": 323,
+      "releaseAfterSeconds": 17.061855670103093,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 75,
+      "pitch": 3,
+      "pressSeconds": 17.010309278350515,
+      "pressDistance": 330,
+      "releaseAfterSeconds": 17.422680412371136,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 76,
+      "pitch": 4,
+      "pressSeconds": 17.319587628865982,
+      "pressDistance": 336,
+      "releaseAfterSeconds": 17.7319587628866,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 77,
+      "pitch": 1,
+      "pressSeconds": 17.68041237113402,
+      "pressDistance": 343,
+      "releaseAfterSeconds": 18.09278350515464,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 78,
+      "pitch": 5,
+      "pressSeconds": 17.989690721649485,
+      "pressDistance": 349,
+      "releaseAfterSeconds": 18.402061855670105,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 79,
+      "pitch": 4,
+      "pressSeconds": 17.989690721649485,
+      "pressDistance": 349,
+      "releaseAfterSeconds": 18.402061855670105,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 80,
+      "pitch": 8,
+      "pressSeconds": 18.14432989690722,
+      "pressDistance": 352,
+      "releaseAfterSeconds": 18.556701030927837,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 81,
+      "pitch": 2,
+      "pressSeconds": 18.350515463917528,
+      "pressDistance": 356,
+      "releaseAfterSeconds": 18.762886597938145,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 82,
+      "pitch": 1,
+      "pressSeconds": 18.350515463917528,
+      "pressDistance": 356,
+      "releaseAfterSeconds": 18.762886597938145,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 83,
+      "pitch": 3,
+      "pressSeconds": 18.50515463917526,
+      "pressDistance": 359,
+      "releaseAfterSeconds": 18.917525773195877,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 84,
+      "pitch": 2,
+      "pressSeconds": 18.65979381443299,
+      "pressDistance": 362,
+      "releaseAfterSeconds": 19.072164948453608,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 85,
+      "pitch": 5,
+      "pressSeconds": 18.65979381443299,
+      "pressDistance": 362,
+      "releaseAfterSeconds": 19.072164948453608,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 86,
+      "pitch": 8,
+      "pressSeconds": 19.02061855670103,
+      "pressDistance": 369,
+      "releaseAfterSeconds": 19.43298969072165,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 87,
+      "pitch": 2,
+      "pressSeconds": 19.02061855670103,
+      "pressDistance": 369,
+      "releaseAfterSeconds": 19.43298969072165,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 88,
+      "pitch": 2,
+      "pressSeconds": 19.175257731958766,
+      "pressDistance": 372,
+      "releaseAfterSeconds": 19.587628865979383,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 89,
+      "pitch": 5,
+      "pressSeconds": 19.329896907216497,
+      "pressDistance": 375,
+      "releaseAfterSeconds": 19.742268041237114,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 90,
+      "pitch": 5,
+      "pressSeconds": 19.690721649484537,
+      "pressDistance": 382,
+      "releaseAfterSeconds": 20.103092783505158,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 91,
+      "pitch": 2,
+      "pressSeconds": 19.690721649484537,
+      "pressDistance": 382,
+      "releaseAfterSeconds": 20.103092783505158,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 92,
+      "pitch": 3,
+      "pressSeconds": 20,
+      "pressDistance": 388,
+      "releaseAfterSeconds": 20.41237113402062,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 93,
+      "pitch": 1,
+      "pressSeconds": 20,
+      "pressDistance": 388,
+      "releaseAfterSeconds": 20.41237113402062,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 94,
+      "pitch": 5,
+      "pressSeconds": 20.309278350515466,
+      "pressDistance": 394,
+      "releaseAfterSeconds": 20.721649484536083,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 95,
+      "pitch": 3,
+      "pressSeconds": 20.670103092783506,
+      "pressDistance": 401,
+      "releaseAfterSeconds": 21.082474226804127,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 96,
+      "pitch": 5,
+      "pressSeconds": 20.670103092783506,
+      "pressDistance": 401,
+      "releaseAfterSeconds": 21.082474226804127,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 97,
+      "pitch": 1,
+      "pressSeconds": 20.670103092783506,
+      "pressDistance": 401,
+      "releaseAfterSeconds": 21.082474226804127,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 98,
+      "pitch": 4,
+      "pressSeconds": 20.97938144329897,
+      "pressDistance": 407,
+      "releaseAfterSeconds": 21.39175257731959,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 99,
+      "pitch": 6,
+      "pressSeconds": 20.97938144329897,
+      "pressDistance": 407,
+      "releaseAfterSeconds": 21.39175257731959,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 100,
+      "pitch": 5,
+      "pressSeconds": 20.97938144329897,
+      "pressDistance": 407,
+      "releaseAfterSeconds": 21.39175257731959,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 101,
+      "pitch": 5,
+      "pressSeconds": 21.340206185567013,
+      "pressDistance": 414,
+      "releaseAfterSeconds": 21.75257731958763,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 102,
+      "pitch": 7,
+      "pressSeconds": 21.340206185567013,
+      "pressDistance": 414,
+      "releaseAfterSeconds": 21.75257731958763,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 103,
+      "pitch": 5,
+      "pressSeconds": 21.649484536082475,
+      "pressDistance": 420,
+      "releaseAfterSeconds": 22.061855670103096,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 104,
+      "pitch": 7,
+      "pressSeconds": 21.649484536082475,
+      "pressDistance": 420,
+      "releaseAfterSeconds": 22.061855670103096,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 105,
+      "pitch": 2,
+      "pressSeconds": 21.649484536082475,
+      "pressDistance": 420,
+      "releaseAfterSeconds": 22.061855670103096,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 106,
+      "pitch": 5,
+      "pressSeconds": 21.855670103092784,
+      "pressDistance": 424,
+      "releaseAfterSeconds": 22.268041237113405,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 107,
+      "pitch": 7,
+      "pressSeconds": 21.855670103092784,
+      "pressDistance": 424,
+      "releaseAfterSeconds": 22.268041237113405,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 108,
+      "pitch": 5,
+      "pressSeconds": 22.010309278350515,
+      "pressDistance": 427,
+      "releaseAfterSeconds": 22.422680412371136,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 109,
+      "pitch": 5,
+      "pressSeconds": 22.319587628865982,
+      "pressDistance": 433,
+      "releaseAfterSeconds": 22.7319587628866,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 110,
+      "pitch": 7,
+      "pressSeconds": 22.319587628865982,
+      "pressDistance": 433,
+      "releaseAfterSeconds": 22.7319587628866,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 111,
+      "pitch": 2,
+      "pressSeconds": 22.319587628865982,
+      "pressDistance": 433,
+      "releaseAfterSeconds": 22.7319587628866,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 112,
+      "pitch": 5,
+      "pressSeconds": 22.68041237113402,
+      "pressDistance": 440,
+      "releaseAfterSeconds": 23.29896907216495,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 113,
+      "pitch": 8,
+      "pressSeconds": 22.68041237113402,
+      "pressDistance": 440,
+      "releaseAfterSeconds": 23.092783505154642,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 114,
+      "pitch": 4,
+      "pressSeconds": 22.68041237113402,
+      "pressDistance": 440,
+      "releaseAfterSeconds": 23.50515463917526,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 117,
+      "pitch": 3,
+      "pressSeconds": 22.989690721649485,
+      "pressDistance": 446,
+      "releaseAfterSeconds": 23.350515463917528,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 118,
+      "pitch": 1,
+      "pressSeconds": 22.989690721649485,
+      "pressDistance": 446,
+      "releaseAfterSeconds": 23.14432989690722,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 115,
+      "pitch": 6,
+      "pressSeconds": 23.14432989690722,
+      "pressDistance": 449,
+      "releaseAfterSeconds": 23.556701030927837,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 116,
+      "pitch": 8,
+      "pressSeconds": 23.14432989690722,
+      "pressDistance": 449,
+      "releaseAfterSeconds": 23.556701030927837,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 119,
+      "pitch": 4,
+      "pressSeconds": 23.350515463917528,
+      "pressDistance": 453,
+      "releaseAfterSeconds": 23.762886597938145,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 120,
+      "pitch": 3,
+      "pressSeconds": 23.65979381443299,
+      "pressDistance": 459,
+      "releaseAfterSeconds": 24.07216494845361,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 121,
+      "pitch": 1,
+      "pressSeconds": 23.65979381443299,
+      "pressDistance": 459,
+      "releaseAfterSeconds": 24.07216494845361,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 122,
+      "pitch": 4,
+      "pressSeconds": 23.814432989690722,
+      "pressDistance": 462,
+      "releaseAfterSeconds": 24.226804123711343,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 123,
+      "pitch": 5,
+      "pressSeconds": 24.020618556701034,
+      "pressDistance": 466,
+      "releaseAfterSeconds": 24.63917525773196,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 124,
+      "pitch": 7,
+      "pressSeconds": 24.020618556701034,
+      "pressDistance": 466,
+      "releaseAfterSeconds": 24.84536082474227,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 125,
+      "pitch": 3,
+      "pressSeconds": 24.020618556701034,
+      "pressDistance": 466,
+      "releaseAfterSeconds": 24.43298969072165,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 128,
+      "pitch": 5,
+      "pressSeconds": 24.329896907216497,
+      "pressDistance": 472,
+      "releaseAfterSeconds": 24.690721649484537,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 129,
+      "pitch": 7,
+      "pressSeconds": 24.329896907216497,
+      "pressDistance": 472,
+      "releaseAfterSeconds": 24.48453608247423,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 126,
+      "pitch": 5,
+      "pressSeconds": 24.48453608247423,
+      "pressDistance": 475,
+      "releaseAfterSeconds": 24.896907216494846,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 127,
+      "pitch": 7,
+      "pressSeconds": 24.48453608247423,
+      "pressDistance": 475,
+      "releaseAfterSeconds": 24.896907216494846,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 130,
+      "pitch": 3,
+      "pressSeconds": 24.690721649484537,
+      "pressDistance": 479,
+      "releaseAfterSeconds": 25.103092783505158,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 131,
+      "pitch": 5,
+      "pressSeconds": 25.000000000000004,
+      "pressDistance": 485,
+      "releaseAfterSeconds": 25.41237113402062,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 132,
+      "pitch": 7,
+      "pressSeconds": 25.000000000000004,
+      "pressDistance": 485,
+      "releaseAfterSeconds": 25.41237113402062,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 133,
+      "pitch": 5,
+      "pressSeconds": 25.309278350515466,
+      "pressDistance": 491,
+      "releaseAfterSeconds": 25.721649484536083,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 134,
+      "pitch": 8,
+      "pressSeconds": 25.309278350515466,
+      "pressDistance": 491,
+      "releaseAfterSeconds": 25.721649484536083,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 135,
+      "pitch": 6,
+      "pressSeconds": 25.309278350515466,
+      "pressDistance": 491,
+      "releaseAfterSeconds": 25.721649484536083,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 136,
+      "pitch": 3,
+      "pressSeconds": 25.670103092783506,
+      "pressDistance": 498,
+      "releaseAfterSeconds": 26.134020618556704,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 137,
+      "pitch": 6,
+      "pressSeconds": 25.824742268041238,
+      "pressDistance": 501,
+      "releaseAfterSeconds": 26.649484536082475,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 138,
+      "pitch": 8,
+      "pressSeconds": 25.824742268041238,
+      "pressDistance": 501,
+      "releaseAfterSeconds": 25.927835051546392,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 139,
+      "pitch": 6,
+      "pressSeconds": 25.979381443298973,
+      "pressDistance": 504,
+      "releaseAfterSeconds": 26.443298969072167,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 140,
+      "pitch": 6,
+      "pressSeconds": 26.340206185567013,
+      "pressDistance": 511,
+      "releaseAfterSeconds": 26.54639175257732,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 141,
+      "pitch": 8,
+      "pressSeconds": 26.340206185567013,
+      "pressDistance": 511,
+      "releaseAfterSeconds": null,
+      "heldAtEnd": true
+    },
+    {
+      "tile": 142,
+      "pitch": 3,
+      "pressSeconds": 26.340206185567013,
+      "pressDistance": 511,
+      "releaseAfterSeconds": 26.340206185567013,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 143,
+      "pitch": 7,
+      "pressSeconds": 26.494845360824744,
+      "pressDistance": 514,
+      "releaseAfterSeconds": null,
+      "heldAtEnd": true
+    },
+    {
+      "tile": 144,
+      "pitch": 2,
+      "pressSeconds": 26.494845360824744,
+      "pressDistance": 514,
+      "releaseAfterSeconds": null,
+      "heldAtEnd": true
+    }
+  ],
+  "phrases": [],
+  "tiles": [
+    {
+      "id": 1,
+      "pitch": 5,
+      "x": 2,
+      "y": 0
+    },
+    {
+      "id": 2,
+      "pitch": 2,
+      "x": 8,
+      "y": 0
+    },
+    {
+      "id": 3,
+      "pitch": 5,
+      "x": 15,
+      "y": 0
+    },
+    {
+      "id": 4,
+      "pitch": 2,
+      "x": 21,
+      "y": 0
+    },
+    {
+      "id": 5,
+      "pitch": 3,
+      "x": 28,
+      "y": 0
+    },
+    {
+      "id": 6,
+      "pitch": 0,
+      "x": 34,
+      "y": 0
+    },
+    {
+      "id": 7,
+      "pitch": 3,
+      "x": 41,
+      "y": 0
+    },
+    {
+      "id": 8,
+      "pitch": 0,
+      "x": 47,
+      "y": 0
+    },
+    {
+      "id": 9,
+      "pitch": 4,
+      "x": 54,
+      "y": 0
+    },
+    {
+      "id": 10,
+      "pitch": 1,
+      "x": 60,
+      "y": 0
+    },
+    {
+      "id": 11,
+      "pitch": 4,
+      "x": 67,
+      "y": 0
+    },
+    {
+      "id": 12,
+      "pitch": 1,
+      "x": 73,
+      "y": 0
+    },
+    {
+      "id": 13,
+      "pitch": 0,
+      "x": 80,
+      "y": 0
+    },
+    {
+      "id": 14,
+      "pitch": 4,
+      "x": 86,
+      "y": 0
+    },
+    {
+      "id": 15,
+      "pitch": 0,
+      "x": 93,
+      "y": 0
+    },
+    {
+      "id": 16,
+      "pitch": 4,
+      "x": 99,
+      "y": 0
+    },
+    {
+      "id": 17,
+      "pitch": 5,
+      "x": 105,
+      "y": 0
+    },
+    {
+      "id": 18,
+      "pitch": 2,
+      "x": 112,
+      "y": 0
+    },
+    {
+      "id": 19,
+      "pitch": 5,
+      "x": 118,
+      "y": 0
+    },
+    {
+      "id": 20,
+      "pitch": 2,
+      "x": 125,
+      "y": 0
+    },
+    {
+      "id": 21,
+      "pitch": 3,
+      "x": 131,
+      "y": 0
+    },
+    {
+      "id": 22,
+      "pitch": 0,
+      "x": 138,
+      "y": 0
+    },
+    {
+      "id": 23,
+      "pitch": 3,
+      "x": 144,
+      "y": 0
+    },
+    {
+      "id": 24,
+      "pitch": 0,
+      "x": 151,
+      "y": 0
+    },
+    {
+      "id": 25,
+      "pitch": 4,
+      "x": 157,
+      "y": 0
+    },
+    {
+      "id": 26,
+      "pitch": 1,
+      "x": 164,
+      "y": 0
+    },
+    {
+      "id": 27,
+      "pitch": 4,
+      "x": 170,
+      "y": 0
+    },
+    {
+      "id": 28,
+      "pitch": 1,
+      "x": 177,
+      "y": 0
+    },
+    {
+      "id": 29,
+      "pitch": 0,
+      "x": 183,
+      "y": 0
+    },
+    {
+      "id": 30,
+      "pitch": 4,
+      "x": 190,
+      "y": 0
+    },
+    {
+      "id": 31,
+      "pitch": 4,
+      "x": 196,
+      "y": 0
+    },
+    {
+      "id": 32,
+      "pitch": 0,
+      "x": 196,
+      "y": -4
+    },
+    {
+      "id": 33,
+      "pitch": 7,
+      "x": 199,
+      "y": 4
+    },
+    {
+      "id": 34,
+      "pitch": 1,
+      "x": 202,
+      "y": 0
+    },
+    {
+      "id": 35,
+      "pitch": 4,
+      "x": 202,
+      "y": -4
+    },
+    {
+      "id": 36,
+      "pitch": 2,
+      "x": 206,
+      "y": 0
+    },
+    {
+      "id": 37,
+      "pitch": 1,
+      "x": 209,
+      "y": -4
+    },
+    {
+      "id": 38,
+      "pitch": 5,
+      "x": 209,
+      "y": 4
+    },
+    {
+      "id": 39,
+      "pitch": 7,
+      "x": 215,
+      "y": -2
+    },
+    {
+      "id": 40,
+      "pitch": 2,
+      "x": 215,
+      "y": 2
+    },
+    {
+      "id": 41,
+      "pitch": 7,
+      "x": 219,
+      "y": -2
+    },
+    {
+      "id": 42,
+      "pitch": 5,
+      "x": 222,
+      "y": 2
+    },
+    {
+      "id": 43,
+      "pitch": 2,
+      "x": 228,
+      "y": 0
+    },
+    {
+      "id": 44,
+      "pitch": 3,
+      "x": 235,
+      "y": 0
+    },
+    {
+      "id": 45,
+      "pitch": 0,
+      "x": 241,
+      "y": 0
+    },
+    {
+      "id": 46,
+      "pitch": 4,
+      "x": 248,
+      "y": 0
+    },
+    {
+      "id": 47,
+      "pitch": 3,
+      "x": 248,
+      "y": -4
+    },
+    {
+      "id": 48,
+      "pitch": 7,
+      "x": 251,
+      "y": 4
+    },
+    {
+      "id": 49,
+      "pitch": 1,
+      "x": 254,
+      "y": 0
+    },
+    {
+      "id": 50,
+      "pitch": 0,
+      "x": 254,
+      "y": -4
+    },
+    {
+      "id": 51,
+      "pitch": 2,
+      "x": 257,
+      "y": 4
+    },
+    {
+      "id": 52,
+      "pitch": 1,
+      "x": 261,
+      "y": -2
+    },
+    {
+      "id": 53,
+      "pitch": 4,
+      "x": 261,
+      "y": 2
+    },
+    {
+      "id": 54,
+      "pitch": 7,
+      "x": 267,
+      "y": 0
+    },
+    {
+      "id": 55,
+      "pitch": 1,
+      "x": 267,
+      "y": -4
+    },
+    {
+      "id": 56,
+      "pitch": 1,
+      "x": 270,
+      "y": 4
+    },
+    {
+      "id": 57,
+      "pitch": 4,
+      "x": 274,
+      "y": 0
+    },
+    {
+      "id": 58,
+      "pitch": 2,
+      "x": 280,
+      "y": -2
+    },
+    {
+      "id": 59,
+      "pitch": 1,
+      "x": 280,
+      "y": 2
+    },
+    {
+      "id": 60,
+      "pitch": 2,
+      "x": 287,
+      "y": -2
+    },
+    {
+      "id": 61,
+      "pitch": 0,
+      "x": 287,
+      "y": 2
+    },
+    {
+      "id": 62,
+      "pitch": 4,
+      "x": 293,
+      "y": 0
+    },
+    {
+      "id": 63,
+      "pitch": 4,
+      "x": 299,
+      "y": -2
+    },
+    {
+      "id": 64,
+      "pitch": 0,
+      "x": 299,
+      "y": 2
+    },
+    {
+      "id": 65,
+      "pitch": 7,
+      "x": 303,
+      "y": 0
+    },
+    {
+      "id": 66,
+      "pitch": 1,
+      "x": 306,
+      "y": -4
+    },
+    {
+      "id": 67,
+      "pitch": 4,
+      "x": 306,
+      "y": 4
+    },
+    {
+      "id": 68,
+      "pitch": 2,
+      "x": 309,
+      "y": 0
+    },
+    {
+      "id": 69,
+      "pitch": 1,
+      "x": 312,
+      "y": -4
+    },
+    {
+      "id": 70,
+      "pitch": 5,
+      "x": 312,
+      "y": 4
+    },
+    {
+      "id": 71,
+      "pitch": 7,
+      "x": 319,
+      "y": 0
+    },
+    {
+      "id": 72,
+      "pitch": 2,
+      "x": 319,
+      "y": -4
+    },
+    {
+      "id": 73,
+      "pitch": 7,
+      "x": 322,
+      "y": 4
+    },
+    {
+      "id": 74,
+      "pitch": 5,
+      "x": 325,
+      "y": 0
+    },
+    {
+      "id": 75,
+      "pitch": 2,
+      "x": 332,
+      "y": 0
+    },
+    {
+      "id": 76,
+      "pitch": 3,
+      "x": 338,
+      "y": 0
+    },
+    {
+      "id": 77,
+      "pitch": 0,
+      "x": 345,
+      "y": 0
+    },
+    {
+      "id": 78,
+      "pitch": 4,
+      "x": 351,
+      "y": 0
+    },
+    {
+      "id": 79,
+      "pitch": 3,
+      "x": 351,
+      "y": -4
+    },
+    {
+      "id": 80,
+      "pitch": 7,
+      "x": 354,
+      "y": 4
+    },
+    {
+      "id": 81,
+      "pitch": 1,
+      "x": 358,
+      "y": 0
+    },
+    {
+      "id": 82,
+      "pitch": 0,
+      "x": 358,
+      "y": -4
+    },
+    {
+      "id": 83,
+      "pitch": 2,
+      "x": 361,
+      "y": 4
+    },
+    {
+      "id": 84,
+      "pitch": 1,
+      "x": 364,
+      "y": 0
+    },
+    {
+      "id": 85,
+      "pitch": 4,
+      "x": 364,
+      "y": -4
+    },
+    {
+      "id": 86,
+      "pitch": 7,
+      "x": 371,
+      "y": 0
+    },
+    {
+      "id": 87,
+      "pitch": 1,
+      "x": 371,
+      "y": -4
+    },
+    {
+      "id": 88,
+      "pitch": 1,
+      "x": 374,
+      "y": 4
+    },
+    {
+      "id": 89,
+      "pitch": 4,
+      "x": 377,
+      "y": 0
+    },
+    {
+      "id": 90,
+      "pitch": 4,
+      "x": 384,
+      "y": -2
+    },
+    {
+      "id": 91,
+      "pitch": 1,
+      "x": 384,
+      "y": 2
+    },
+    {
+      "id": 92,
+      "pitch": 2,
+      "x": 390,
+      "y": -2
+    },
+    {
+      "id": 93,
+      "pitch": 0,
+      "x": 390,
+      "y": 2
+    },
+    {
+      "id": 94,
+      "pitch": 4,
+      "x": 396,
+      "y": 0
+    },
+    {
+      "id": 95,
+      "pitch": 2,
+      "x": 403,
+      "y": -4
+    },
+    {
+      "id": 96,
+      "pitch": 4,
+      "x": 403,
+      "y": 0
+    },
+    {
+      "id": 97,
+      "pitch": 0,
+      "x": 403,
+      "y": 4
+    },
+    {
+      "id": 98,
+      "pitch": 3,
+      "x": 409,
+      "y": -4
+    },
+    {
+      "id": 99,
+      "pitch": 5,
+      "x": 409,
+      "y": 0
+    },
+    {
+      "id": 100,
+      "pitch": 4,
+      "x": 409,
+      "y": 4
+    },
+    {
+      "id": 101,
+      "pitch": 4,
+      "x": 416,
+      "y": -2
+    },
+    {
+      "id": 102,
+      "pitch": 6,
+      "x": 416,
+      "y": 2
+    },
+    {
+      "id": 103,
+      "pitch": 4,
+      "x": 422,
+      "y": -4
+    },
+    {
+      "id": 104,
+      "pitch": 6,
+      "x": 422,
+      "y": 0
+    },
+    {
+      "id": 105,
+      "pitch": 1,
+      "x": 422,
+      "y": 4
+    },
+    {
+      "id": 106,
+      "pitch": 4,
+      "x": 426,
+      "y": 0
+    },
+    {
+      "id": 107,
+      "pitch": 6,
+      "x": 426,
+      "y": -4
+    },
+    {
+      "id": 108,
+      "pitch": 4,
+      "x": 429,
+      "y": 4
+    },
+    {
+      "id": 109,
+      "pitch": 4,
+      "x": 435,
+      "y": -4
+    },
+    {
+      "id": 110,
+      "pitch": 6,
+      "x": 435,
+      "y": 0
+    },
+    {
+      "id": 111,
+      "pitch": 1,
+      "x": 435,
+      "y": 4
+    },
+    {
+      "id": 112,
+      "x": 442,
+      "y": 0,
+      "pitch": 4
+    },
+    {
+      "id": 113,
+      "x": 442,
+      "y": -4,
+      "pitch": 7
+    },
+    {
+      "id": 114,
+      "x": 442,
+      "y": 4,
+      "pitch": 3
+    },
+    {
+      "id": 115,
+      "x": 446,
+      "y": 5,
+      "pitch": 5
+    },
+    {
+      "id": 116,
+      "x": 450,
+      "y": 5,
+      "pitch": 7
+    },
+    {
+      "id": 117,
+      "x": 448,
+      "y": 1,
+      "pitch": 2
+    },
+    {
+      "id": 118,
+      "x": 448,
+      "y": -3,
+      "pitch": 0
+    },
+    {
+      "id": 119,
+      "pitch": 3,
+      "x": 446,
+      "y": 9
+    },
+    {
+      "id": 120,
+      "pitch": 2,
+      "x": 446,
+      "y": 15
+    },
+    {
+      "id": 121,
+      "pitch": 0,
+      "x": 442,
+      "y": 15
+    },
+    {
+      "id": 122,
+      "pitch": 3,
+      "x": 450,
+      "y": 18
+    },
+    {
+      "id": 123,
+      "x": 446,
+      "y": 22,
+      "pitch": 4
+    },
+    {
+      "id": 124,
+      "x": 442,
+      "y": 22,
+      "pitch": 6
+    },
+    {
+      "id": 125,
+      "x": 450,
+      "y": 22,
+      "pitch": 2
+    },
+    {
+      "id": 126,
+      "x": 441,
+      "y": 26,
+      "pitch": 4
+    },
+    {
+      "id": 127,
+      "x": 441,
+      "y": 30,
+      "pitch": 6
+    },
+    {
+      "id": 128,
+      "x": 445,
+      "y": 28,
+      "pitch": 4
+    },
+    {
+      "id": 129,
+      "x": 449,
+      "y": 28,
+      "pitch": 6
+    },
+    {
+      "id": 130,
+      "pitch": 2,
+      "x": 437,
+      "y": 26
+    },
+    {
+      "id": 131,
+      "pitch": 4,
+      "x": 431,
+      "y": 24
+    },
+    {
+      "id": 132,
+      "pitch": 6,
+      "x": 431,
+      "y": 28
+    },
+    {
+      "id": 133,
+      "pitch": 4,
+      "x": 425,
+      "y": 22
+    },
+    {
+      "id": 134,
+      "pitch": 7,
+      "x": 425,
+      "y": 26
+    },
+    {
+      "id": 135,
+      "pitch": 5,
+      "x": 425,
+      "y": 30
+    },
+    {
+      "id": 136,
+      "x": 418,
+      "y": 26,
+      "pitch": 2
+    },
+    {
+      "id": 137,
+      "x": 415,
+      "y": 22,
+      "pitch": 5
+    },
+    {
+      "id": 138,
+      "x": 415,
+      "y": 30,
+      "pitch": 7
+    },
+    {
+      "id": 139,
+      "x": 419,
+      "y": 21,
+      "pitch": 5
+    },
+    {
+      "id": 140,
+      "x": 417,
+      "y": 14,
+      "pitch": 5
+    },
+    {
+      "id": 141,
+      "x": 413,
+      "y": 14,
+      "pitch": 7
+    },
+    {
+      "id": 142,
+      "x": 421,
+      "y": 14,
+      "pitch": 2
+    },
+    {
+      "id": 143,
+      "x": 410,
+      "y": 18,
+      "pitch": 6
+    },
+    {
+      "id": 144,
+      "x": 410,
+      "y": 22,
+      "pitch": 1
+    }
+  ],
+  "path": [
+    {
+      "x": 0,
+      "y": 2
+    },
+    {
+      "x": 448,
+      "y": 2
+    },
+    {
+      "x": 448,
+      "y": 28
+    },
+    {
+      "x": 419,
+      "y": 28
+    },
+    {
+      "x": 419,
+      "y": 20
+    },
+    {
+      "x": 411,
+      "y": 20
+    }
+  ],
+  "segments": [
+    {
+      "order": 1,
+      "from": {
+        "x": 0,
+        "y": 2
+      },
+      "to": {
+        "x": 448,
+        "y": 2
+      },
+      "key": "向右 D",
+      "keys": [
+        "D"
+      ],
+      "distance": 448,
+      "seconds": 23.092783505154642,
+      "at": 0,
+      "until": 23.092783505154642,
+      "next": "S",
+      "notes": [
+        {
+          "tile": 1,
+          "pitch": 6,
+          "distance": 0,
+          "seconds": 0
+        },
+        {
+          "tile": 2,
+          "pitch": 3,
+          "distance": 6,
+          "seconds": 0.30927835051546393
+        },
+        {
+          "tile": 3,
+          "pitch": 6,
+          "distance": 13,
+          "seconds": 0.6701030927835052
+        },
+        {
+          "tile": 4,
+          "pitch": 3,
+          "distance": 19,
+          "seconds": 0.9793814432989691
+        },
+        {
+          "tile": 5,
+          "pitch": 4,
+          "distance": 26,
+          "seconds": 1.3402061855670104
+        },
+        {
+          "tile": 6,
+          "pitch": 1,
+          "distance": 32,
+          "seconds": 1.6494845360824744
+        },
+        {
+          "tile": 7,
+          "pitch": 4,
+          "distance": 39,
+          "seconds": 2.0103092783505154
+        },
+        {
+          "tile": 8,
+          "pitch": 1,
+          "distance": 45,
+          "seconds": 2.3195876288659796
+        },
+        {
+          "tile": 9,
+          "pitch": 5,
+          "distance": 52,
+          "seconds": 2.680412371134021
+        },
+        {
+          "tile": 10,
+          "pitch": 2,
+          "distance": 58,
+          "seconds": 2.9896907216494846
+        },
+        {
+          "tile": 11,
+          "pitch": 5,
+          "distance": 65,
+          "seconds": 3.350515463917526
+        },
+        {
+          "tile": 12,
+          "pitch": 2,
+          "distance": 71,
+          "seconds": 3.65979381443299
+        },
+        {
+          "tile": 13,
+          "pitch": 1,
+          "distance": 78,
+          "seconds": 4.020618556701031
+        },
+        {
+          "tile": 14,
+          "pitch": 5,
+          "distance": 84,
+          "seconds": 4.3298969072164954
+        },
+        {
+          "tile": 15,
+          "pitch": 1,
+          "distance": 91,
+          "seconds": 4.690721649484536
+        },
+        {
+          "tile": 16,
+          "pitch": 5,
+          "distance": 97,
+          "seconds": 5
+        },
+        {
+          "tile": 17,
+          "pitch": 6,
+          "distance": 103,
+          "seconds": 5.309278350515465
+        },
+        {
+          "tile": 18,
+          "pitch": 3,
+          "distance": 110,
+          "seconds": 5.670103092783505
+        },
+        {
+          "tile": 19,
+          "pitch": 6,
+          "distance": 116,
+          "seconds": 5.979381443298969
+        },
+        {
+          "tile": 20,
+          "pitch": 3,
+          "distance": 123,
+          "seconds": 6.340206185567011
+        },
+        {
+          "tile": 21,
+          "pitch": 4,
+          "distance": 129,
+          "seconds": 6.649484536082475
+        },
+        {
+          "tile": 22,
+          "pitch": 1,
+          "distance": 136,
+          "seconds": 7.010309278350516
+        },
+        {
+          "tile": 23,
+          "pitch": 4,
+          "distance": 142,
+          "seconds": 7.31958762886598
+        },
+        {
+          "tile": 24,
+          "pitch": 1,
+          "distance": 149,
+          "seconds": 7.680412371134021
+        },
+        {
+          "tile": 25,
+          "pitch": 5,
+          "distance": 155,
+          "seconds": 7.9896907216494855
+        },
+        {
+          "tile": 26,
+          "pitch": 2,
+          "distance": 162,
+          "seconds": 8.350515463917526
+        },
+        {
+          "tile": 27,
+          "pitch": 5,
+          "distance": 168,
+          "seconds": 8.659793814432991
+        },
+        {
+          "tile": 28,
+          "pitch": 2,
+          "distance": 175,
+          "seconds": 9.02061855670103
+        },
+        {
+          "tile": 29,
+          "pitch": 1,
+          "distance": 181,
+          "seconds": 9.329896907216495
+        },
+        {
+          "tile": 30,
+          "pitch": 5,
+          "distance": 188,
+          "seconds": 9.690721649484537
+        },
+        {
+          "tile": 31,
+          "pitch": 5,
+          "distance": 194,
+          "seconds": 10
+        },
+        {
+          "tile": 32,
+          "pitch": 1,
+          "distance": 194,
+          "seconds": 10
+        },
+        {
+          "tile": 33,
+          "pitch": 8,
+          "distance": 197,
+          "seconds": 10.154639175257733
+        },
+        {
+          "tile": 34,
+          "pitch": 2,
+          "distance": 200,
+          "seconds": 10.309278350515465
+        },
+        {
+          "tile": 35,
+          "pitch": 5,
+          "distance": 200,
+          "seconds": 10.309278350515465
+        },
+        {
+          "tile": 36,
+          "pitch": 3,
+          "distance": 204,
+          "seconds": 10.515463917525773
+        },
+        {
+          "tile": 37,
+          "pitch": 2,
+          "distance": 207,
+          "seconds": 10.670103092783506
+        },
+        {
+          "tile": 38,
+          "pitch": 6,
+          "distance": 207,
+          "seconds": 10.670103092783506
+        },
+        {
+          "tile": 39,
+          "pitch": 8,
+          "distance": 213,
+          "seconds": 10.97938144329897
+        },
+        {
+          "tile": 40,
+          "pitch": 3,
+          "distance": 213,
+          "seconds": 10.97938144329897
+        },
+        {
+          "tile": 41,
+          "pitch": 8,
+          "distance": 217,
+          "seconds": 11.18556701030928
+        },
+        {
+          "tile": 42,
+          "pitch": 6,
+          "distance": 220,
+          "seconds": 11.34020618556701
+        },
+        {
+          "tile": 43,
+          "pitch": 3,
+          "distance": 226,
+          "seconds": 11.649484536082475
+        },
+        {
+          "tile": 44,
+          "pitch": 4,
+          "distance": 233,
+          "seconds": 12.010309278350517
+        },
+        {
+          "tile": 45,
+          "pitch": 1,
+          "distance": 239,
+          "seconds": 12.31958762886598
+        },
+        {
+          "tile": 46,
+          "pitch": 5,
+          "distance": 246,
+          "seconds": 12.680412371134022
+        },
+        {
+          "tile": 47,
+          "pitch": 4,
+          "distance": 246,
+          "seconds": 12.680412371134022
+        },
+        {
+          "tile": 48,
+          "pitch": 8,
+          "distance": 249,
+          "seconds": 12.835051546391753
+        },
+        {
+          "tile": 49,
+          "pitch": 2,
+          "distance": 252,
+          "seconds": 12.989690721649486
+        },
+        {
+          "tile": 50,
+          "pitch": 1,
+          "distance": 252,
+          "seconds": 12.989690721649486
+        },
+        {
+          "tile": 51,
+          "pitch": 3,
+          "distance": 255,
+          "seconds": 13.144329896907218
+        },
+        {
+          "tile": 52,
+          "pitch": 2,
+          "distance": 259,
+          "seconds": 13.350515463917526
+        },
+        {
+          "tile": 53,
+          "pitch": 5,
+          "distance": 259,
+          "seconds": 13.350515463917526
+        },
+        {
+          "tile": 54,
+          "pitch": 8,
+          "distance": 265,
+          "seconds": 13.659793814432991
+        },
+        {
+          "tile": 55,
+          "pitch": 2,
+          "distance": 265,
+          "seconds": 13.659793814432991
+        },
+        {
+          "tile": 56,
+          "pitch": 2,
+          "distance": 268,
+          "seconds": 13.814432989690722
+        },
+        {
+          "tile": 57,
+          "pitch": 5,
+          "distance": 272,
+          "seconds": 14.020618556701033
+        },
+        {
+          "tile": 58,
+          "pitch": 3,
+          "distance": 278,
+          "seconds": 14.329896907216495
+        },
+        {
+          "tile": 59,
+          "pitch": 2,
+          "distance": 278,
+          "seconds": 14.329896907216495
+        },
+        {
+          "tile": 60,
+          "pitch": 3,
+          "distance": 285,
+          "seconds": 14.690721649484537
+        },
+        {
+          "tile": 61,
+          "pitch": 1,
+          "distance": 285,
+          "seconds": 14.690721649484537
+        },
+        {
+          "tile": 62,
+          "pitch": 5,
+          "distance": 291,
+          "seconds": 15.000000000000002
+        },
+        {
+          "tile": 63,
+          "pitch": 5,
+          "distance": 297,
+          "seconds": 15.309278350515465
+        },
+        {
+          "tile": 64,
+          "pitch": 1,
+          "distance": 297,
+          "seconds": 15.309278350515465
+        },
+        {
+          "tile": 65,
+          "pitch": 8,
+          "distance": 301,
+          "seconds": 15.515463917525775
+        },
+        {
+          "tile": 66,
+          "pitch": 2,
+          "distance": 304,
+          "seconds": 15.670103092783506
+        },
+        {
+          "tile": 67,
+          "pitch": 5,
+          "distance": 304,
+          "seconds": 15.670103092783506
+        },
+        {
+          "tile": 68,
+          "pitch": 3,
+          "distance": 307,
+          "seconds": 15.824742268041238
+        },
+        {
+          "tile": 69,
+          "pitch": 2,
+          "distance": 310,
+          "seconds": 15.979381443298971
+        },
+        {
+          "tile": 70,
+          "pitch": 6,
+          "distance": 310,
+          "seconds": 15.979381443298971
+        },
+        {
+          "tile": 71,
+          "pitch": 8,
+          "distance": 317,
+          "seconds": 16.340206185567013
+        },
+        {
+          "tile": 72,
+          "pitch": 3,
+          "distance": 317,
+          "seconds": 16.340206185567013
+        },
+        {
+          "tile": 73,
+          "pitch": 8,
+          "distance": 320,
+          "seconds": 16.494845360824744
+        },
+        {
+          "tile": 74,
+          "pitch": 6,
+          "distance": 323,
+          "seconds": 16.649484536082475
+        },
+        {
+          "tile": 75,
+          "pitch": 3,
+          "distance": 330,
+          "seconds": 17.010309278350515
+        },
+        {
+          "tile": 76,
+          "pitch": 4,
+          "distance": 336,
+          "seconds": 17.319587628865982
+        },
+        {
+          "tile": 77,
+          "pitch": 1,
+          "distance": 343,
+          "seconds": 17.68041237113402
+        },
+        {
+          "tile": 78,
+          "pitch": 5,
+          "distance": 349,
+          "seconds": 17.989690721649485
+        },
+        {
+          "tile": 79,
+          "pitch": 4,
+          "distance": 349,
+          "seconds": 17.989690721649485
+        },
+        {
+          "tile": 80,
+          "pitch": 8,
+          "distance": 352,
+          "seconds": 18.14432989690722
+        },
+        {
+          "tile": 81,
+          "pitch": 2,
+          "distance": 356,
+          "seconds": 18.350515463917528
+        },
+        {
+          "tile": 82,
+          "pitch": 1,
+          "distance": 356,
+          "seconds": 18.350515463917528
+        },
+        {
+          "tile": 83,
+          "pitch": 3,
+          "distance": 359,
+          "seconds": 18.50515463917526
+        },
+        {
+          "tile": 84,
+          "pitch": 2,
+          "distance": 362,
+          "seconds": 18.65979381443299
+        },
+        {
+          "tile": 85,
+          "pitch": 5,
+          "distance": 362,
+          "seconds": 18.65979381443299
+        },
+        {
+          "tile": 86,
+          "pitch": 8,
+          "distance": 369,
+          "seconds": 19.02061855670103
+        },
+        {
+          "tile": 87,
+          "pitch": 2,
+          "distance": 369,
+          "seconds": 19.02061855670103
+        },
+        {
+          "tile": 88,
+          "pitch": 2,
+          "distance": 372,
+          "seconds": 19.175257731958766
+        },
+        {
+          "tile": 89,
+          "pitch": 5,
+          "distance": 375,
+          "seconds": 19.329896907216497
+        },
+        {
+          "tile": 90,
+          "pitch": 5,
+          "distance": 382,
+          "seconds": 19.690721649484537
+        },
+        {
+          "tile": 91,
+          "pitch": 2,
+          "distance": 382,
+          "seconds": 19.690721649484537
+        },
+        {
+          "tile": 92,
+          "pitch": 3,
+          "distance": 388,
+          "seconds": 20
+        },
+        {
+          "tile": 93,
+          "pitch": 1,
+          "distance": 388,
+          "seconds": 20
+        },
+        {
+          "tile": 94,
+          "pitch": 5,
+          "distance": 394,
+          "seconds": 20.309278350515466
+        },
+        {
+          "tile": 95,
+          "pitch": 3,
+          "distance": 401,
+          "seconds": 20.670103092783506
+        },
+        {
+          "tile": 96,
+          "pitch": 5,
+          "distance": 401,
+          "seconds": 20.670103092783506
+        },
+        {
+          "tile": 97,
+          "pitch": 1,
+          "distance": 401,
+          "seconds": 20.670103092783506
+        },
+        {
+          "tile": 98,
+          "pitch": 4,
+          "distance": 407,
+          "seconds": 20.97938144329897
+        },
+        {
+          "tile": 99,
+          "pitch": 6,
+          "distance": 407,
+          "seconds": 20.97938144329897
+        },
+        {
+          "tile": 100,
+          "pitch": 5,
+          "distance": 407,
+          "seconds": 20.97938144329897
+        },
+        {
+          "tile": 101,
+          "pitch": 5,
+          "distance": 414,
+          "seconds": 21.340206185567013
+        },
+        {
+          "tile": 102,
+          "pitch": 7,
+          "distance": 414,
+          "seconds": 21.340206185567013
+        },
+        {
+          "tile": 103,
+          "pitch": 5,
+          "distance": 420,
+          "seconds": 21.649484536082475
+        },
+        {
+          "tile": 104,
+          "pitch": 7,
+          "distance": 420,
+          "seconds": 21.649484536082475
+        },
+        {
+          "tile": 105,
+          "pitch": 2,
+          "distance": 420,
+          "seconds": 21.649484536082475
+        },
+        {
+          "tile": 106,
+          "pitch": 5,
+          "distance": 424,
+          "seconds": 21.855670103092784
+        },
+        {
+          "tile": 107,
+          "pitch": 7,
+          "distance": 424,
+          "seconds": 21.855670103092784
+        },
+        {
+          "tile": 108,
+          "pitch": 5,
+          "distance": 427,
+          "seconds": 22.010309278350515
+        },
+        {
+          "tile": 109,
+          "pitch": 5,
+          "distance": 433,
+          "seconds": 22.319587628865982
+        },
+        {
+          "tile": 110,
+          "pitch": 7,
+          "distance": 433,
+          "seconds": 22.319587628865982
+        },
+        {
+          "tile": 111,
+          "pitch": 2,
+          "distance": 433,
+          "seconds": 22.319587628865982
+        },
+        {
+          "tile": 112,
+          "pitch": 5,
+          "distance": 440,
+          "seconds": 22.68041237113402
+        },
+        {
+          "tile": 113,
+          "pitch": 8,
+          "distance": 440,
+          "seconds": 22.68041237113402
+        },
+        {
+          "tile": 114,
+          "pitch": 4,
+          "distance": 440,
+          "seconds": 22.68041237113402
+        },
+        {
+          "tile": 117,
+          "pitch": 3,
+          "distance": 446,
+          "seconds": 22.989690721649485
+        },
+        {
+          "tile": 118,
+          "pitch": 1,
+          "distance": 446,
+          "seconds": 22.989690721649485
+        }
+      ],
+      "junctionVisits": []
+    },
+    {
+      "order": 2,
+      "from": {
+        "x": 448,
+        "y": 2
+      },
+      "to": {
+        "x": 448,
+        "y": 28
+      },
+      "key": "向下 S",
+      "keys": [
+        "S"
+      ],
+      "distance": 26,
+      "seconds": 1.3402061855670104,
+      "at": 448,
+      "until": 24.43298969072165,
+      "next": "A",
+      "notes": [
+        {
+          "tile": 115,
+          "pitch": 6,
+          "distance": 449,
+          "seconds": 23.14432989690722
+        },
+        {
+          "tile": 116,
+          "pitch": 8,
+          "distance": 449,
+          "seconds": 23.14432989690722
+        },
+        {
+          "tile": 119,
+          "pitch": 4,
+          "distance": 453,
+          "seconds": 23.350515463917528
+        },
+        {
+          "tile": 120,
+          "pitch": 3,
+          "distance": 459,
+          "seconds": 23.65979381443299
+        },
+        {
+          "tile": 121,
+          "pitch": 1,
+          "distance": 459,
+          "seconds": 23.65979381443299
+        },
+        {
+          "tile": 122,
+          "pitch": 4,
+          "distance": 462,
+          "seconds": 23.814432989690722
+        },
+        {
+          "tile": 123,
+          "pitch": 5,
+          "distance": 466,
+          "seconds": 24.020618556701034
+        },
+        {
+          "tile": 124,
+          "pitch": 7,
+          "distance": 466,
+          "seconds": 24.020618556701034
+        },
+        {
+          "tile": 125,
+          "pitch": 3,
+          "distance": 466,
+          "seconds": 24.020618556701034
+        },
+        {
+          "tile": 128,
+          "pitch": 5,
+          "distance": 472,
+          "seconds": 24.329896907216497
+        },
+        {
+          "tile": 129,
+          "pitch": 7,
+          "distance": 472,
+          "seconds": 24.329896907216497
+        }
+      ],
+      "junctionVisits": []
+    },
+    {
+      "order": 3,
+      "from": {
+        "x": 448,
+        "y": 28
+      },
+      "to": {
+        "x": 419,
+        "y": 28
+      },
+      "key": "向左 A",
+      "keys": [
+        "A"
+      ],
+      "distance": 29,
+      "seconds": 1.4948453608247423,
+      "at": 474,
+      "until": 25.927835051546392,
+      "next": "W",
+      "notes": [
+        {
+          "tile": 126,
+          "pitch": 5,
+          "distance": 475,
+          "seconds": 24.48453608247423
+        },
+        {
+          "tile": 127,
+          "pitch": 7,
+          "distance": 475,
+          "seconds": 24.48453608247423
+        },
+        {
+          "tile": 130,
+          "pitch": 3,
+          "distance": 479,
+          "seconds": 24.690721649484537
+        },
+        {
+          "tile": 131,
+          "pitch": 5,
+          "distance": 485,
+          "seconds": 25.000000000000004
+        },
+        {
+          "tile": 132,
+          "pitch": 7,
+          "distance": 485,
+          "seconds": 25.000000000000004
+        },
+        {
+          "tile": 133,
+          "pitch": 5,
+          "distance": 491,
+          "seconds": 25.309278350515466
+        },
+        {
+          "tile": 134,
+          "pitch": 8,
+          "distance": 491,
+          "seconds": 25.309278350515466
+        },
+        {
+          "tile": 135,
+          "pitch": 6,
+          "distance": 491,
+          "seconds": 25.309278350515466
+        },
+        {
+          "tile": 136,
+          "pitch": 3,
+          "distance": 498,
+          "seconds": 25.670103092783506
+        },
+        {
+          "tile": 137,
+          "pitch": 6,
+          "distance": 501,
+          "seconds": 25.824742268041238
+        },
+        {
+          "tile": 138,
+          "pitch": 8,
+          "distance": 501,
+          "seconds": 25.824742268041238
+        }
+      ],
+      "junctionVisits": []
+    },
+    {
+      "order": 4,
+      "from": {
+        "x": 419,
+        "y": 28
+      },
+      "to": {
+        "x": 419,
+        "y": 20
+      },
+      "key": "向上 W",
+      "keys": [
+        "W"
+      ],
+      "distance": 8,
+      "seconds": 0.4123711340206186,
+      "at": 503,
+      "until": 26.340206185567013,
+      "next": "A",
+      "notes": [
+        {
+          "tile": 139,
+          "pitch": 6,
+          "distance": 504,
+          "seconds": 25.979381443298973
+        },
+        {
+          "tile": 140,
+          "pitch": 6,
+          "distance": 511,
+          "seconds": 26.340206185567013
+        },
+        {
+          "tile": 141,
+          "pitch": 8,
+          "distance": 511,
+          "seconds": 26.340206185567013
+        },
+        {
+          "tile": 142,
+          "pitch": 3,
+          "distance": 511,
+          "seconds": 26.340206185567013
+        }
+      ],
+      "junctionVisits": []
+    },
+    {
+      "order": 5,
+      "from": {
+        "x": 419,
+        "y": 20
+      },
+      "to": {
+        "x": 411,
+        "y": 20
+      },
+      "key": "向左 A",
+      "keys": [
+        "A"
+      ],
+      "distance": 8,
+      "seconds": 0.4123711340206186,
+      "at": 511,
+      "until": 26.75257731958763,
+      "next": null,
+      "notes": [
+        {
+          "tile": 143,
+          "pitch": 7,
+          "distance": 514,
+          "seconds": 26.494845360824744
+        },
+        {
+          "tile": 144,
+          "pitch": 2,
+          "distance": 514,
+          "seconds": 26.494845360824744
+        }
+      ],
+      "junctionVisits": []
+    }
+  ],
+  "junctions": [],
+  "measures": [
+    {
+      "bar": 1,
+      "from": 0,
+      "until": 51.733333333333334,
+      "visits": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "bar": 2,
+      "from": 51.733333333333334,
+      "until": 103,
+      "visits": [
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "bar": 3,
+      "from": 103,
+      "until": 155,
+      "visits": [
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24
+      ]
+    },
+    {
+      "bar": 4,
+      "from": 155,
+      "until": 206.93333333333334,
+      "visits": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ]
+    },
+    {
+      "bar": 5,
+      "from": 206.93333333333334,
+      "until": 258.6666666666667,
+      "visits": [
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ]
+    },
+    {
+      "bar": 6,
+      "from": 258.6666666666667,
+      "until": 310,
+      "visits": [
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68
+      ]
+    },
+    {
+      "bar": 7,
+      "from": 310,
+      "until": 362,
+      "visits": [
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83
+      ]
+    },
+    {
+      "bar": 8,
+      "from": 362,
+      "until": 413.8666666666667,
+      "visits": [
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100
+      ]
+    },
+    {
+      "bar": 9,
+      "from": 413.8666666666667,
+      "until": 465.6,
+      "visits": [
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        117,
+        118,
+        115,
+        116,
+        119,
+        120,
+        121,
+        122
+      ]
+    },
+    {
+      "bar": 10,
+      "from": 465.6,
+      "until": 519,
+      "visits": [
+        123,
+        124,
+        125,
+        128,
+        129,
+        126,
+        127,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144
+      ]
+    }
+  ],
+  "onsets": [
+    {
+      "note": 1,
+      "beat": 0,
+      "length": 0.5,
+      "pitch": 6,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 47,
+          "measure": "1",
+          "beat": 0,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 0,
+      "actualSeconds": 0,
+      "tile": 1
+    },
+    {
+      "note": 2,
+      "beat": 0.5,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 54,
+          "measure": "1",
+          "beat": 0.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 0.3333333333333333,
+      "actualSeconds": 0.30927835051546393,
+      "tile": 2
+    },
+    {
+      "note": 3,
+      "beat": 1,
+      "length": 0.5,
+      "pitch": 6,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 59,
+          "measure": "1",
+          "beat": 1,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 0.6666666666666666,
+      "actualSeconds": 0.6701030927835052,
+      "tile": 3
+    },
+    {
+      "note": 4,
+      "beat": 1.5,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 54,
+          "measure": "1",
+          "beat": 1.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 1,
+      "actualSeconds": 0.9793814432989691,
+      "tile": 4
+    },
+    {
+      "note": 5,
+      "beat": 2,
+      "length": 0.5,
+      "pitch": 4,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 43,
+          "measure": "1",
+          "beat": 2,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 1.3333333333333333,
+      "actualSeconds": 1.3402061855670104,
+      "tile": 5
+    },
+    {
+      "note": 6,
+      "beat": 2.5,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "1",
+          "beat": 2.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 1.6666666666666667,
+      "actualSeconds": 1.6494845360824744,
+      "tile": 6
+    },
+    {
+      "note": 7,
+      "beat": 3,
+      "length": 0.5,
+      "pitch": 4,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 55,
+          "measure": "1",
+          "beat": 3,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 2,
+      "actualSeconds": 2.0103092783505154,
+      "tile": 7
+    },
+    {
+      "note": 8,
+      "beat": 3.5,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "1",
+          "beat": 3.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 2.3333333333333335,
+      "actualSeconds": 2.3195876288659796,
+      "tile": 8
+    },
+    {
+      "note": 9,
+      "beat": 4,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 45,
+          "measure": "2",
+          "beat": 4,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 2.6666666666666665,
+      "actualSeconds": 2.680412371134021,
+      "tile": 9
+    },
+    {
+      "note": 10,
+      "beat": 4.5,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 52,
+          "measure": "2",
+          "beat": 4.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 3,
+      "actualSeconds": 2.9896907216494846,
+      "tile": 10
+    },
+    {
+      "note": 11,
+      "beat": 5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "2",
+          "beat": 5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 3.3333333333333335,
+      "actualSeconds": 3.350515463917526,
+      "tile": 11
+    },
+    {
+      "note": 12,
+      "beat": 5.5,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 52,
+          "measure": "2",
+          "beat": 5.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 3.6666666666666665,
+      "actualSeconds": 3.65979381443299,
+      "tile": 12
+    },
+    {
+      "note": 13,
+      "beat": 6,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "2",
+          "beat": 6,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 4,
+      "actualSeconds": 4.020618556701031,
+      "tile": 13
+    },
+    {
+      "note": 14,
+      "beat": 6.5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "2",
+          "beat": 6.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 4.333333333333333,
+      "actualSeconds": 4.3298969072164954,
+      "tile": 14
+    },
+    {
+      "note": 15,
+      "beat": 7,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 62,
+          "measure": "2",
+          "beat": 7,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 4.666666666666667,
+      "actualSeconds": 4.690721649484536,
+      "tile": 15
+    },
+    {
+      "note": 16,
+      "beat": 7.5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "2",
+          "beat": 7.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 5,
+      "actualSeconds": 5,
+      "tile": 16
+    },
+    {
+      "note": 17,
+      "beat": 8,
+      "length": 0.5,
+      "pitch": 6,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 47,
+          "measure": "3",
+          "beat": 8,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 5.333333333333333,
+      "actualSeconds": 5.309278350515465,
+      "tile": 17
+    },
+    {
+      "note": 18,
+      "beat": 8.5,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 54,
+          "measure": "3",
+          "beat": 8.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 5.666666666666667,
+      "actualSeconds": 5.670103092783505,
+      "tile": 18
+    },
+    {
+      "note": 19,
+      "beat": 9,
+      "length": 0.5,
+      "pitch": 6,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 59,
+          "measure": "3",
+          "beat": 9,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 6,
+      "actualSeconds": 5.979381443298969,
+      "tile": 19
+    },
+    {
+      "note": 20,
+      "beat": 9.5,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 54,
+          "measure": "3",
+          "beat": 9.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 6.333333333333333,
+      "actualSeconds": 6.340206185567011,
+      "tile": 20
+    },
+    {
+      "note": 21,
+      "beat": 10,
+      "length": 0.5,
+      "pitch": 4,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 43,
+          "measure": "3",
+          "beat": 10,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 6.666666666666667,
+      "actualSeconds": 6.649484536082475,
+      "tile": 21
+    },
+    {
+      "note": 22,
+      "beat": 10.5,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "3",
+          "beat": 10.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 7,
+      "actualSeconds": 7.010309278350516,
+      "tile": 22
+    },
+    {
+      "note": 23,
+      "beat": 11,
+      "length": 0.5,
+      "pitch": 4,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 55,
+          "measure": "3",
+          "beat": 11,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 7.333333333333333,
+      "actualSeconds": 7.31958762886598,
+      "tile": 23
+    },
+    {
+      "note": 24,
+      "beat": 11.5,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "3",
+          "beat": 11.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 7.666666666666667,
+      "actualSeconds": 7.680412371134021,
+      "tile": 24
+    },
+    {
+      "note": 25,
+      "beat": 12,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 45,
+          "measure": "4",
+          "beat": 12,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 8,
+      "actualSeconds": 7.9896907216494855,
+      "tile": 25
+    },
+    {
+      "note": 26,
+      "beat": 12.5,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 52,
+          "measure": "4",
+          "beat": 12.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 8.333333333333334,
+      "actualSeconds": 8.350515463917526,
+      "tile": 26
+    },
+    {
+      "note": 27,
+      "beat": 13,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "4",
+          "beat": 13,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 8.666666666666666,
+      "actualSeconds": 8.659793814432991,
+      "tile": 27
+    },
+    {
+      "note": 28,
+      "beat": 13.5,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 52,
+          "measure": "4",
+          "beat": 13.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 9,
+      "actualSeconds": 9.02061855670103,
+      "tile": 28
+    },
+    {
+      "note": 29,
+      "beat": 14,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "4",
+          "beat": 14,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 9.333333333333334,
+      "actualSeconds": 9.329896907216495,
+      "tile": 29
+    },
+    {
+      "note": 30,
+      "beat": 14.5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "4",
+          "beat": 14.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 9.666666666666666,
+      "actualSeconds": 9.690721649484537,
+      "tile": 30
+    },
+    {
+      "note": 31,
+      "beat": 15,
+      "length": 0.25,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "4",
+          "beat": 15,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 10,
+      "actualSeconds": 10,
+      "tile": 31
+    },
+    {
+      "note": 32,
+      "beat": 15,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 62,
+          "measure": "4",
+          "beat": 15,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 10,
+      "actualSeconds": 10,
+      "tile": 32
+    },
+    {
+      "note": 33,
+      "beat": 15.25,
+      "length": 0.25,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "4",
+          "beat": 15.25,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 10.166666666666666,
+      "actualSeconds": 10.154639175257733,
+      "tile": 33
+    },
+    {
+      "note": 34,
+      "beat": 15.5,
+      "length": 0.25,
+      "pitch": 2,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 76,
+          "measure": "4",
+          "beat": 15.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 10.333333333333334,
+      "actualSeconds": 10.309278350515465,
+      "tile": 34
+    },
+    {
+      "note": 35,
+      "beat": 15.5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "4",
+          "beat": 15.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 10.333333333333334,
+      "actualSeconds": 10.309278350515465,
+      "tile": 35
+    },
+    {
+      "note": 36,
+      "beat": 15.75,
+      "length": 0.25,
+      "pitch": 3,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 78,
+          "measure": "4",
+          "beat": 15.75,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 10.5,
+      "actualSeconds": 10.515463917525773,
+      "tile": 36
+    },
+    {
+      "note": 37,
+      "beat": 16,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 76,
+          "measure": "5",
+          "beat": 16,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 10.666666666666666,
+      "actualSeconds": 10.670103092783506,
+      "tile": 37
+    },
+    {
+      "note": 38,
+      "beat": 16,
+      "length": 0.5,
+      "pitch": 6,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 47,
+          "measure": "5",
+          "beat": 16,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 10.666666666666666,
+      "actualSeconds": 10.670103092783506,
+      "tile": 38
+    },
+    {
+      "note": 39,
+      "beat": 16.5,
+      "length": 0.25,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "5",
+          "beat": 16.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 11,
+      "actualSeconds": 10.97938144329897,
+      "tile": 39
+    },
+    {
+      "note": 40,
+      "beat": 16.5,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 54,
+          "measure": "5",
+          "beat": 16.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 11,
+      "actualSeconds": 10.97938144329897,
+      "tile": 40
+    },
+    {
+      "note": 41,
+      "beat": 16.75,
+      "length": 1.25,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "5",
+          "beat": 16.75,
+          "length": 1.25
+        }
+      ],
+      "goalSeconds": 11.166666666666666,
+      "actualSeconds": 11.18556701030928,
+      "tile": 41
+    },
+    {
+      "note": 42,
+      "beat": 17,
+      "length": 0.5,
+      "pitch": 6,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 59,
+          "measure": "5",
+          "beat": 17,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 11.333333333333334,
+      "actualSeconds": 11.34020618556701,
+      "tile": 42
+    },
+    {
+      "note": 43,
+      "beat": 17.5,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 54,
+          "measure": "5",
+          "beat": 17.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 11.666666666666666,
+      "actualSeconds": 11.649484536082475,
+      "tile": 43
+    },
+    {
+      "note": 44,
+      "beat": 18,
+      "length": 0.5,
+      "pitch": 4,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 43,
+          "measure": "5",
+          "beat": 18,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 12,
+      "actualSeconds": 12.010309278350517,
+      "tile": 44
+    },
+    {
+      "note": 45,
+      "beat": 18.5,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "5",
+          "beat": 18.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 12.333333333333334,
+      "actualSeconds": 12.31958762886598,
+      "tile": 45
+    },
+    {
+      "note": 46,
+      "beat": 19,
+      "length": 0.25,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "5",
+          "beat": 19,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 12.666666666666666,
+      "actualSeconds": 12.680412371134022,
+      "tile": 46
+    },
+    {
+      "note": 47,
+      "beat": 19,
+      "length": 0.5,
+      "pitch": 4,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 55,
+          "measure": "5",
+          "beat": 19,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 12.666666666666666,
+      "actualSeconds": 12.680412371134022,
+      "tile": 47
+    },
+    {
+      "note": 48,
+      "beat": 19.25,
+      "length": 0.25,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "5",
+          "beat": 19.25,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 12.833333333333334,
+      "actualSeconds": 12.835051546391753,
+      "tile": 48
+    },
+    {
+      "note": 49,
+      "beat": 19.5,
+      "length": 0.25,
+      "pitch": 2,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 76,
+          "measure": "5",
+          "beat": 19.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 13,
+      "actualSeconds": 12.989690721649486,
+      "tile": 49
+    },
+    {
+      "note": 50,
+      "beat": 19.5,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "5",
+          "beat": 19.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 13,
+      "actualSeconds": 12.989690721649486,
+      "tile": 50
+    },
+    {
+      "note": 51,
+      "beat": 19.75,
+      "length": 0.25,
+      "pitch": 3,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 78,
+          "measure": "5",
+          "beat": 19.75,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 13.166666666666666,
+      "actualSeconds": 13.144329896907218,
+      "tile": 51
+    },
+    {
+      "note": 52,
+      "beat": 20,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 76,
+          "measure": "6",
+          "beat": 20,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 13.333333333333334,
+      "actualSeconds": 13.350515463917526,
+      "tile": 52
+    },
+    {
+      "note": 53,
+      "beat": 20,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 45,
+          "measure": "6",
+          "beat": 20,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 13.333333333333334,
+      "actualSeconds": 13.350515463917526,
+      "tile": 53
+    },
+    {
+      "note": 54,
+      "beat": 20.5,
+      "length": 0.25,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "6",
+          "beat": 20.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 13.666666666666666,
+      "actualSeconds": 13.659793814432991,
+      "tile": 54
+    },
+    {
+      "note": 55,
+      "beat": 20.5,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 52,
+          "measure": "6",
+          "beat": 20.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 13.666666666666666,
+      "actualSeconds": 13.659793814432991,
+      "tile": 55
+    },
+    {
+      "note": 56,
+      "beat": 20.75,
+      "length": 0.75,
+      "pitch": 2,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 76,
+          "measure": "6",
+          "beat": 20.75,
+          "length": 0.75
+        }
+      ],
+      "goalSeconds": 13.833333333333334,
+      "actualSeconds": 13.814432989690722,
+      "tile": 56
+    },
+    {
+      "note": 57,
+      "beat": 21,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "6",
+          "beat": 21,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 14,
+      "actualSeconds": 14.020618556701033,
+      "tile": 57
+    },
+    {
+      "note": 58,
+      "beat": 21.5,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 78,
+          "measure": "6",
+          "beat": 21.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 14.333333333333334,
+      "actualSeconds": 14.329896907216495,
+      "tile": 58
+    },
+    {
+      "note": 59,
+      "beat": 21.5,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 52,
+          "measure": "6",
+          "beat": 21.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 14.333333333333334,
+      "actualSeconds": 14.329896907216495,
+      "tile": 59
+    },
+    {
+      "note": 60,
+      "beat": 22,
+      "length": 1,
+      "pitch": 3,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 78,
+          "measure": "6",
+          "beat": 22,
+          "length": 1
+        }
+      ],
+      "goalSeconds": 14.666666666666666,
+      "actualSeconds": 14.690721649484537,
+      "tile": 60
+    },
+    {
+      "note": 61,
+      "beat": 22,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "6",
+          "beat": 22,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 14.666666666666666,
+      "actualSeconds": 14.690721649484537,
+      "tile": 61
+    },
+    {
+      "note": 62,
+      "beat": 22.5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "6",
+          "beat": 22.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 15,
+      "actualSeconds": 15.000000000000002,
+      "tile": 62
+    },
+    {
+      "note": 63,
+      "beat": 23,
+      "length": 0.25,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "6",
+          "beat": 23,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 15.333333333333334,
+      "actualSeconds": 15.309278350515465,
+      "tile": 63
+    },
+    {
+      "note": 64,
+      "beat": 23,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 62,
+          "measure": "6",
+          "beat": 23,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 15.333333333333334,
+      "actualSeconds": 15.309278350515465,
+      "tile": 64
+    },
+    {
+      "note": 65,
+      "beat": 23.25,
+      "length": 0.25,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "6",
+          "beat": 23.25,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 15.5,
+      "actualSeconds": 15.515463917525775,
+      "tile": 65
+    },
+    {
+      "note": 66,
+      "beat": 23.5,
+      "length": 0.25,
+      "pitch": 2,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 76,
+          "measure": "6",
+          "beat": 23.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 15.666666666666666,
+      "actualSeconds": 15.670103092783506,
+      "tile": 66
+    },
+    {
+      "note": 67,
+      "beat": 23.5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "6",
+          "beat": 23.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 15.666666666666666,
+      "actualSeconds": 15.670103092783506,
+      "tile": 67
+    },
+    {
+      "note": 68,
+      "beat": 23.75,
+      "length": 0.25,
+      "pitch": 3,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 78,
+          "measure": "6",
+          "beat": 23.75,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 15.833333333333334,
+      "actualSeconds": 15.824742268041238,
+      "tile": 68
+    },
+    {
+      "note": 69,
+      "beat": 24,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 76,
+          "measure": "7",
+          "beat": 24,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 16,
+      "actualSeconds": 15.979381443298971,
+      "tile": 69
+    },
+    {
+      "note": 70,
+      "beat": 24,
+      "length": 0.5,
+      "pitch": 6,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 47,
+          "measure": "7",
+          "beat": 24,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 16,
+      "actualSeconds": 15.979381443298971,
+      "tile": 70
+    },
+    {
+      "note": 71,
+      "beat": 24.5,
+      "length": 0.25,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "7",
+          "beat": 24.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 16.333333333333332,
+      "actualSeconds": 16.340206185567013,
+      "tile": 71
+    },
+    {
+      "note": 72,
+      "beat": 24.5,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 54,
+          "measure": "7",
+          "beat": 24.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 16.333333333333332,
+      "actualSeconds": 16.340206185567013,
+      "tile": 72
+    },
+    {
+      "note": 73,
+      "beat": 24.75,
+      "length": 1.25,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "7",
+          "beat": 24.75,
+          "length": 1.25
+        }
+      ],
+      "goalSeconds": 16.5,
+      "actualSeconds": 16.494845360824744,
+      "tile": 73
+    },
+    {
+      "note": 74,
+      "beat": 25,
+      "length": 0.5,
+      "pitch": 6,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 59,
+          "measure": "7",
+          "beat": 25,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 16.666666666666668,
+      "actualSeconds": 16.649484536082475,
+      "tile": 74
+    },
+    {
+      "note": 75,
+      "beat": 25.5,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 54,
+          "measure": "7",
+          "beat": 25.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 17,
+      "actualSeconds": 17.010309278350515,
+      "tile": 75
+    },
+    {
+      "note": 76,
+      "beat": 26,
+      "length": 0.5,
+      "pitch": 4,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 43,
+          "measure": "7",
+          "beat": 26,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 17.333333333333332,
+      "actualSeconds": 17.319587628865982,
+      "tile": 76
+    },
+    {
+      "note": 77,
+      "beat": 26.5,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "7",
+          "beat": 26.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 17.666666666666668,
+      "actualSeconds": 17.68041237113402,
+      "tile": 77
+    },
+    {
+      "note": 78,
+      "beat": 27,
+      "length": 0.25,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "7",
+          "beat": 27,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 18,
+      "actualSeconds": 17.989690721649485,
+      "tile": 78
+    },
+    {
+      "note": 79,
+      "beat": 27,
+      "length": 0.5,
+      "pitch": 4,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 55,
+          "measure": "7",
+          "beat": 27,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 18,
+      "actualSeconds": 17.989690721649485,
+      "tile": 79
+    },
+    {
+      "note": 80,
+      "beat": 27.25,
+      "length": 0.25,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "7",
+          "beat": 27.25,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 18.166666666666668,
+      "actualSeconds": 18.14432989690722,
+      "tile": 80
+    },
+    {
+      "note": 81,
+      "beat": 27.5,
+      "length": 0.25,
+      "pitch": 2,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 76,
+          "measure": "7",
+          "beat": 27.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 18.333333333333332,
+      "actualSeconds": 18.350515463917528,
+      "tile": 81
+    },
+    {
+      "note": 82,
+      "beat": 27.5,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "7",
+          "beat": 27.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 18.333333333333332,
+      "actualSeconds": 18.350515463917528,
+      "tile": 82
+    },
+    {
+      "note": 83,
+      "beat": 27.75,
+      "length": 0.25,
+      "pitch": 3,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 78,
+          "measure": "7",
+          "beat": 27.75,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 18.5,
+      "actualSeconds": 18.50515463917526,
+      "tile": 83
+    },
+    {
+      "note": 84,
+      "beat": 28,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 76,
+          "measure": "8",
+          "beat": 28,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 18.666666666666668,
+      "actualSeconds": 18.65979381443299,
+      "tile": 84
+    },
+    {
+      "note": 85,
+      "beat": 28,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 45,
+          "measure": "8",
+          "beat": 28,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 18.666666666666668,
+      "actualSeconds": 18.65979381443299,
+      "tile": 85
+    },
+    {
+      "note": 86,
+      "beat": 28.5,
+      "length": 0.25,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "8",
+          "beat": 28.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 19,
+      "actualSeconds": 19.02061855670103,
+      "tile": 86
+    },
+    {
+      "note": 87,
+      "beat": 28.5,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 52,
+          "measure": "8",
+          "beat": 28.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 19,
+      "actualSeconds": 19.02061855670103,
+      "tile": 87
+    },
+    {
+      "note": 88,
+      "beat": 28.75,
+      "length": 0.75,
+      "pitch": 2,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 76,
+          "measure": "8",
+          "beat": 28.75,
+          "length": 0.75
+        }
+      ],
+      "goalSeconds": 19.166666666666668,
+      "actualSeconds": 19.175257731958766,
+      "tile": 88
+    },
+    {
+      "note": 89,
+      "beat": 29,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "8",
+          "beat": 29,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 19.333333333333332,
+      "actualSeconds": 19.329896907216497,
+      "tile": 89
+    },
+    {
+      "note": 90,
+      "beat": 29.5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 81,
+          "measure": "8",
+          "beat": 29.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 19.666666666666668,
+      "actualSeconds": 19.690721649484537,
+      "tile": 90
+    },
+    {
+      "note": 91,
+      "beat": 29.5,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 52,
+          "measure": "8",
+          "beat": 29.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 19.666666666666668,
+      "actualSeconds": 19.690721649484537,
+      "tile": 91
+    },
+    {
+      "note": 92,
+      "beat": 30,
+      "length": 1,
+      "pitch": 3,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 78,
+          "measure": "8",
+          "beat": 30,
+          "length": 1
+        }
+      ],
+      "goalSeconds": 20,
+      "actualSeconds": 20,
+      "tile": 92
+    },
+    {
+      "note": 93,
+      "beat": 30,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "8",
+          "beat": 30,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 20,
+      "actualSeconds": 20,
+      "tile": 93
+    },
+    {
+      "note": 94,
+      "beat": 30.5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "8",
+          "beat": 30.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 20.333333333333332,
+      "actualSeconds": 20.309278350515466,
+      "tile": 94
+    },
+    {
+      "note": 95,
+      "beat": 31,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 66,
+          "measure": "8",
+          "beat": 31,
+          "length": 0.5
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 78,
+          "measure": "8",
+          "beat": 31,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 20.666666666666668,
+      "actualSeconds": 20.670103092783506,
+      "tile": 95
+    },
+    {
+      "note": 96,
+      "beat": 31,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "8",
+          "beat": 31,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 20.666666666666668,
+      "actualSeconds": 20.670103092783506,
+      "tile": 96
+    },
+    {
+      "note": 97,
+      "beat": 31,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 62,
+          "measure": "8",
+          "beat": 31,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 20.666666666666668,
+      "actualSeconds": 20.670103092783506,
+      "tile": 97
+    },
+    {
+      "note": 98,
+      "beat": 31.5,
+      "length": 0.5,
+      "pitch": 4,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 67,
+          "measure": "8",
+          "beat": 31.5,
+          "length": 0.5
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 79,
+          "measure": "8",
+          "beat": 31.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 21,
+      "actualSeconds": 20.97938144329897,
+      "tile": 98
+    },
+    {
+      "note": 99,
+      "beat": 31.5,
+      "length": 0.5,
+      "pitch": 6,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 71,
+          "measure": "8",
+          "beat": 31.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 21,
+      "actualSeconds": 20.97938144329897,
+      "tile": 99
+    },
+    {
+      "note": 100,
+      "beat": 31.5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "8",
+          "beat": 31.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 21,
+      "actualSeconds": 20.97938144329897,
+      "tile": 100
+    },
+    {
+      "note": 101,
+      "beat": 32,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "上谱表＋下谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "9",
+          "beat": 32,
+          "length": 0.5
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 81,
+          "measure": "9",
+          "beat": 32,
+          "length": 0.5
+        },
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 45,
+          "measure": "9",
+          "beat": 32,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 21.333333333333332,
+      "actualSeconds": 21.340206185567013,
+      "tile": 101
+    },
+    {
+      "note": 102,
+      "beat": 32,
+      "length": 0.5,
+      "pitch": 7,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 73,
+          "measure": "9",
+          "beat": 32,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 21.333333333333332,
+      "actualSeconds": 21.340206185567013,
+      "tile": 102
+    },
+    {
+      "note": 103,
+      "beat": 32.5,
+      "length": 0.25,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "9",
+          "beat": 32.5,
+          "length": 0.25
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 81,
+          "measure": "9",
+          "beat": 32.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 21.666666666666668,
+      "actualSeconds": 21.649484536082475,
+      "tile": 103
+    },
+    {
+      "note": 104,
+      "beat": 32.5,
+      "length": 0.25,
+      "pitch": 7,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 73,
+          "measure": "9",
+          "beat": 32.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 21.666666666666668,
+      "actualSeconds": 21.649484536082475,
+      "tile": 104
+    },
+    {
+      "note": 105,
+      "beat": 32.5,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 52,
+          "measure": "9",
+          "beat": 32.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 21.666666666666668,
+      "actualSeconds": 21.649484536082475,
+      "tile": 105
+    },
+    {
+      "note": 106,
+      "beat": 32.75,
+      "length": 0.75,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "9",
+          "beat": 32.75,
+          "length": 0.75
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 81,
+          "measure": "9",
+          "beat": 32.75,
+          "length": 0.75
+        }
+      ],
+      "goalSeconds": 21.833333333333332,
+      "actualSeconds": 21.855670103092784,
+      "tile": 106
+    },
+    {
+      "note": 107,
+      "beat": 32.75,
+      "length": 0.75,
+      "pitch": 7,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 73,
+          "measure": "9",
+          "beat": 32.75,
+          "length": 0.75
+        }
+      ],
+      "goalSeconds": 21.833333333333332,
+      "actualSeconds": 21.855670103092784,
+      "tile": 107
+    },
+    {
+      "note": 108,
+      "beat": 33,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 57,
+          "measure": "9",
+          "beat": 33,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 22,
+      "actualSeconds": 22.010309278350515,
+      "tile": 108
+    },
+    {
+      "note": 109,
+      "beat": 33.5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "9",
+          "beat": 33.5,
+          "length": 0.5
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 81,
+          "measure": "9",
+          "beat": 33.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 22.333333333333332,
+      "actualSeconds": 22.319587628865982,
+      "tile": 109
+    },
+    {
+      "note": 110,
+      "beat": 33.5,
+      "length": 0.5,
+      "pitch": 7,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 73,
+          "measure": "9",
+          "beat": 33.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 22.333333333333332,
+      "actualSeconds": 22.319587628865982,
+      "tile": 110
+    },
+    {
+      "note": 111,
+      "beat": 33.5,
+      "length": 0.5,
+      "pitch": 2,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 52,
+          "measure": "9",
+          "beat": 33.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 22.333333333333332,
+      "actualSeconds": 22.319587628865982,
+      "tile": 111
+    },
+    {
+      "note": 112,
+      "beat": 34,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "9",
+          "beat": 34,
+          "length": 0.5
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 81,
+          "measure": "9",
+          "beat": 34,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 22.666666666666668,
+      "actualSeconds": 22.68041237113402,
+      "tile": 112
+    },
+    {
+      "note": 113,
+      "beat": 34,
+      "length": 0.5,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "9",
+          "beat": 34,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 22.666666666666668,
+      "actualSeconds": 22.68041237113402,
+      "tile": 113
+    },
+    {
+      "note": 114,
+      "beat": 34,
+      "length": 0.5,
+      "pitch": 4,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 43,
+          "measure": "9",
+          "beat": 34,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 22.666666666666668,
+      "actualSeconds": 22.68041237113402,
+      "tile": 114
+    },
+    {
+      "note": 115,
+      "beat": 34.5,
+      "length": 0.25,
+      "pitch": 3,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 78,
+          "measure": "9",
+          "beat": 34.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 23,
+      "actualSeconds": 22.989690721649485,
+      "tile": 117
+    },
+    {
+      "note": 116,
+      "beat": 34.5,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "9",
+          "beat": 34.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 23,
+      "actualSeconds": 22.989690721649485,
+      "tile": 118
+    },
+    {
+      "note": 117,
+      "beat": 34.75,
+      "length": 0.75,
+      "pitch": 6,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 71,
+          "measure": "9",
+          "beat": 34.75,
+          "length": 0.75
+        }
+      ],
+      "goalSeconds": 23.166666666666668,
+      "actualSeconds": 23.14432989690722,
+      "tile": 115
+    },
+    {
+      "note": 118,
+      "beat": 34.75,
+      "length": 0.75,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "9",
+          "beat": 34.75,
+          "length": 0.75
+        }
+      ],
+      "goalSeconds": 23.166666666666668,
+      "actualSeconds": 23.14432989690722,
+      "tile": 116
+    },
+    {
+      "note": 119,
+      "beat": 35,
+      "length": 0.5,
+      "pitch": 4,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 55,
+          "measure": "9",
+          "beat": 35,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 23.333333333333332,
+      "actualSeconds": 23.350515463917528,
+      "tile": 119
+    },
+    {
+      "note": 120,
+      "beat": 35.5,
+      "length": 0.25,
+      "pitch": 3,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 78,
+          "measure": "9",
+          "beat": 35.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 23.666666666666668,
+      "actualSeconds": 23.65979381443299,
+      "tile": 120
+    },
+    {
+      "note": 121,
+      "beat": 35.5,
+      "length": 0.5,
+      "pitch": 1,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 50,
+          "measure": "9",
+          "beat": 35.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 23.666666666666668,
+      "actualSeconds": 23.65979381443299,
+      "tile": 121
+    },
+    {
+      "note": 122,
+      "beat": 35.75,
+      "length": 0.25,
+      "pitch": 4,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 79,
+          "measure": "9",
+          "beat": 35.75,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 23.833333333333332,
+      "actualSeconds": 23.814432989690722,
+      "tile": 122
+    },
+    {
+      "note": 123,
+      "beat": 36,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "10",
+          "beat": 36,
+          "length": 0.5
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 81,
+          "measure": "10",
+          "beat": 36,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 24,
+      "actualSeconds": 24.020618556701034,
+      "tile": 123
+    },
+    {
+      "note": 124,
+      "beat": 36,
+      "length": 0.5,
+      "pitch": 7,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 73,
+          "measure": "10",
+          "beat": 36,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 24,
+      "actualSeconds": 24.020618556701034,
+      "tile": 124
+    },
+    {
+      "note": 125,
+      "beat": 36,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 42,
+          "measure": "10",
+          "beat": 36,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 24,
+      "actualSeconds": 24.020618556701034,
+      "tile": 125
+    },
+    {
+      "note": 126,
+      "beat": 36.5,
+      "length": 0.25,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "10",
+          "beat": 36.5,
+          "length": 0.25
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 81,
+          "measure": "10",
+          "beat": 36.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 24.333333333333332,
+      "actualSeconds": 24.329896907216497,
+      "tile": 128
+    },
+    {
+      "note": 127,
+      "beat": 36.5,
+      "length": 0.5,
+      "pitch": 7,
+      "part": "上谱表＋下谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 73,
+          "measure": "10",
+          "beat": 36.5,
+          "length": 0.25
+        },
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 49,
+          "measure": "10",
+          "beat": 36.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 24.333333333333332,
+      "actualSeconds": 24.329896907216497,
+      "tile": 129
+    },
+    {
+      "note": 128,
+      "beat": 36.75,
+      "length": 0.75,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "10",
+          "beat": 36.75,
+          "length": 0.75
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 81,
+          "measure": "10",
+          "beat": 36.75,
+          "length": 0.75
+        }
+      ],
+      "goalSeconds": 24.5,
+      "actualSeconds": 24.48453608247423,
+      "tile": 126
+    },
+    {
+      "note": 129,
+      "beat": 36.75,
+      "length": 0.75,
+      "pitch": 7,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 73,
+          "measure": "10",
+          "beat": 36.75,
+          "length": 0.75
+        }
+      ],
+      "goalSeconds": 24.5,
+      "actualSeconds": 24.48453608247423,
+      "tile": 127
+    },
+    {
+      "note": 130,
+      "beat": 37,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 54,
+          "measure": "10",
+          "beat": 37,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 24.666666666666668,
+      "actualSeconds": 24.690721649484537,
+      "tile": 130
+    },
+    {
+      "note": 131,
+      "beat": 37.5,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "10",
+          "beat": 37.5,
+          "length": 0.5
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 81,
+          "measure": "10",
+          "beat": 37.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 25,
+      "actualSeconds": 25.000000000000004,
+      "tile": 131
+    },
+    {
+      "note": 132,
+      "beat": 37.5,
+      "length": 0.5,
+      "pitch": 7,
+      "part": "上谱表＋下谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 73,
+          "measure": "10",
+          "beat": 37.5,
+          "length": 0.5
+        },
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 49,
+          "measure": "10",
+          "beat": 37.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 25,
+      "actualSeconds": 25.000000000000004,
+      "tile": 132
+    },
+    {
+      "note": 133,
+      "beat": 38,
+      "length": 0.5,
+      "pitch": 5,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 69,
+          "measure": "10",
+          "beat": 38,
+          "length": 0.5
+        },
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 81,
+          "measure": "10",
+          "beat": 38,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 25.333333333333332,
+      "actualSeconds": 25.309278350515466,
+      "tile": 133
+    },
+    {
+      "note": 134,
+      "beat": 38,
+      "length": 0.5,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "10",
+          "beat": 38,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 25.333333333333332,
+      "actualSeconds": 25.309278350515466,
+      "tile": 134
+    },
+    {
+      "note": 135,
+      "beat": 38,
+      "length": 0.5,
+      "pitch": 6,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 47,
+          "measure": "10",
+          "beat": 38,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 25.333333333333332,
+      "actualSeconds": 25.309278350515466,
+      "tile": 135
+    },
+    {
+      "note": 136,
+      "beat": 38.5,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "上谱表＋下谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 78,
+          "measure": "10",
+          "beat": 38.5,
+          "length": 0.25
+        },
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 54,
+          "measure": "10",
+          "beat": 38.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 25.666666666666668,
+      "actualSeconds": 25.670103092783506,
+      "tile": 136
+    },
+    {
+      "note": 137,
+      "beat": 38.75,
+      "length": 0.75,
+      "pitch": 6,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 71,
+          "measure": "10",
+          "beat": 38.75,
+          "length": 0.75
+        }
+      ],
+      "goalSeconds": 25.833333333333332,
+      "actualSeconds": 25.824742268041238,
+      "tile": 137
+    },
+    {
+      "note": 138,
+      "beat": 38.75,
+      "length": 0.75,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "10",
+          "beat": 38.75,
+          "length": 0.75
+        }
+      ],
+      "goalSeconds": 25.833333333333332,
+      "actualSeconds": 25.824742268041238,
+      "tile": 138
+    },
+    {
+      "note": 139,
+      "beat": 39,
+      "length": 0.5,
+      "pitch": 6,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 59,
+          "measure": "10",
+          "beat": 39,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 26,
+      "actualSeconds": 25.979381443298973,
+      "tile": 139
+    },
+    {
+      "note": 140,
+      "beat": 39.5,
+      "length": 0.25,
+      "pitch": 6,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 71,
+          "measure": "10",
+          "beat": 39.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 26.333333333333332,
+      "actualSeconds": 26.340206185567013,
+      "tile": 140
+    },
+    {
+      "note": 141,
+      "beat": 39.5,
+      "length": 0.25,
+      "pitch": 8,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 74,
+          "measure": "10",
+          "beat": 39.5,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 26.333333333333332,
+      "actualSeconds": 26.340206185567013,
+      "tile": 141
+    },
+    {
+      "note": 142,
+      "beat": 39.5,
+      "length": 0.5,
+      "pitch": 3,
+      "part": "下谱表",
+      "written": [
+        {
+          "staff": 2,
+          "voice": "2",
+          "midi": 54,
+          "measure": "10",
+          "beat": 39.5,
+          "length": 0.5
+        }
+      ],
+      "goalSeconds": 26.333333333333332,
+      "actualSeconds": 26.340206185567013,
+      "tile": 142
+    },
+    {
+      "note": 143,
+      "beat": 39.75,
+      "length": 0.25,
+      "pitch": 7,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 73,
+          "measure": "10",
+          "beat": 39.75,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 26.5,
+      "actualSeconds": 26.494845360824744,
+      "tile": 143
+    },
+    {
+      "note": 144,
+      "beat": 39.75,
+      "length": 0.25,
+      "pitch": 2,
+      "part": "上谱表",
+      "written": [
+        {
+          "staff": 1,
+          "voice": "1",
+          "midi": 76,
+          "measure": "10",
+          "beat": 39.75,
+          "length": 0.25
+        }
+      ],
+      "goalSeconds": 26.5,
+      "actualSeconds": 26.494845360824744,
+      "tile": 144
+    }
+  ],
+  "planningPreference": "timing"
+}

@@ -1,0 +1,53 @@
+import http from 'node:http';
+import {readFile,stat} from 'node:fs/promises';
+import {createReadStream} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+const root=new URL('./',import.meta.url),port=Number(process.env.PORT||4173);
+const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',jpg:'image/jpeg',mp4:'video/mp4',wav:'audio/wav',json:'application/json; charset=utf-8'};
+const server=http.createServer(async(req,res)=>{
+ try{
+  let p=new URL(req.url,'http://localhost').pathname;
+  if(p==='/healthz'){
+   const body='{"ok":true}\n';
+   res.writeHead(200,{'Content-Type':types.json,'Cache-Control':'no-store','Content-Length':Buffer.byteLength(body)});
+   return res.end(req.method==='HEAD'?undefined:body);
+  }
+  // Only named score assets are exposed. No path from the request can select
+  // an arbitrary file. Private practice copies stay on the loopback origin.
+  const full=/^\/scores\/whole\/(manifest\.json|[a-z0-9-]+\.(?:mxl|mid))$/.exec(p);
+  if(full){
+    if(!/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(req.headers.host||'')||Object.keys(req.headers).some(k=>k==='forwarded'||k.startsWith('x-forwarded-'))){res.writeHead(403);res.end();return}
+    const buf=await readFile(fileURLToPath(new URL('./.local-scores/full/'+full[1],root)));
+    res.writeHead(200,{'Content-Type':full[1]==='manifest.json'?types.json:'application/octet-stream','Cache-Control':'no-cache','Content-Length':buf.length});
+    res.end(req.method==='HEAD'?undefined:buf);return;
+  }
+  if(p==='/')p='/index.html';
+  if(!/^\/(index\.html|src\/[\w-]+\.(js|svg|css)|assets\/(original-review\.mp4|onsets\.jpg|C4-C5\.wav|tile-[CDEF]4\.wav)|scores\/haruhikage\.json)$/.test(p))throw Error();
+  if(p==='/index.html'){
+   const rawPrefix=String(req.headers['x-forwarded-prefix']||'').trim().replace(/\/+$/,'');
+   if(/^\/[\w/-]+$/.test(rawPrefix)){
+    const html=(await readFile(fileURLToPath(new URL('./index.html',root)),'utf8'))
+     .replace('<meta charset="utf-8">','<meta charset="utf-8"><base href="'+rawPrefix+'/">');
+    const buf=Buffer.from(html,'utf8');
+    res.writeHead(200,{'Content-Type':types.html,'Cache-Control':'no-cache','Content-Length':buf.length});
+    return res.end(req.method==='HEAD'?undefined:buf);
+   }
+  }
+  if(p==='/scores/haruhikage.json')p='/.local-scores/haruhikage.json';
+  const file=fileURLToPath(new URL('.'+p,root)),size=(await stat(file)).size;
+  const headers={'Content-Type':types[p.split('.').pop()],'Cache-Control':'no-cache','Accept-Ranges':'bytes'};
+  let first=0,last=size-1,status=200;
+  if(req.headers.range){
+    const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+    if(!m||(!m[1]&&!m[2])){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
+    first=m[1]?+m[1]:Math.max(0,size-(+m[2]));last=m[1]&&m[2]?Math.min(+m[2],size-1):size-1;
+    if(first>last||first>=size){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
+    status=206;headers['Content-Range']='bytes '+first+'-'+last+'/'+size;
+  }
+  res.writeHead(status,{...headers,'Content-Length':last-first+1});
+  if(req.method==='HEAD')return res.end();
+  const stream=createReadStream(file,{start:first,end:last});res.on('close',()=>stream.destroy());stream.on('error',()=>res.destroy());stream.pipe(res);
+ }catch{res.writeHead(404);res.end('Not found')}
+});
+server.on('error',err=>{console.error(err.code==='EADDRINUSE'?'端口已占用，可用 PORT=4174 npm start 更换端口。':err.message);process.exit(1)});
+server.listen(port,'127.0.0.1',()=>console.log('音乐地砖编排器  http://127.0.0.1:'+server.address().port));

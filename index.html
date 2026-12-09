@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f5f0e2"><title>星砖</title><link rel="icon" href="./src/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="./src/style.css"></head>
+<body data-page="1">
+<div class="sky-decor" aria-hidden="true"><span class="cloud c1"></span><span class="cloud c2"></span></div>
+
+<header><div class="wrap bar">
+  <a class="brand" href="./" aria-label="星砖"><span id="brand"></span><b>星砖</b></a>
+  <nav class="page-tabs" aria-label="流程切换">
+    <button type="button" data-goto="1" class="active"><em>1</em>导入简谱</button>
+    <button type="button" data-goto="2"><em>2</em>路线策略</button>
+    <button type="button" data-goto="3"><em>3</em>预览微调</button>
+  </nav>
+  <div class="top-actions">
+    <button id="open-review" class="pill-btn ghost" type="button"><span>原片</span></button>
+    <button id="examples" class="pill-btn" type="button"><i data-i="book"></i><span>曲目库</span></button>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+<section id="review" class="card sub-panel" hidden>
+  <div class="review-head">
+    <h2>原片实录对照</h2>
+    <div class="review-actions">
+      <div class="segmented"><button id="take-0" type="button">第一遍</button><button id="take-1" type="button">第二遍</button></div>
+      <button id="close-review" class="icon-btn" type="button" aria-label="收起原片"><i data-i="close"></i></button>
+    </div>
+  </div>
+  <div class="review-grid">
+    <div>
+      <video id="film" playsinline preload="none" aria-label="原片画面"></video>
+      <div class="clip-controls">
+        <button id="film-play" class="primary" type="button">播放原声</button>
+        <button id="compare-score" class="secondary" type="button">实测节奏</button>
+        <button id="compare-sim" class="secondary" type="button">模拟跑砖</button>
+        <button id="slow" class="secondary" type="button" aria-pressed="false">半速</button>
+        <span id="film-time"></span>
+      </div>
+    </div>
+    <div>
+      <div class="table-wrap"><table><thead><tr><th>砖号 / 音</th><th>原片时间</th><th>距首音</th><th>模拟偏差</th></tr></thead><tbody id="review-rows"></tbody></table></div>
+    </div>
+  </div>
+  <div class="review-foot"><button class="inline-action" id="open-full" type="button">载入整首主旋律</button></div>
+</section>
+
+<!-- ==================== 第 1 页：导入歌曲、时间轴裁剪与双轨简谱 ==================== -->
+<section id="panel-p1" class="page-view">
+  <div class="card p1-card">
+    <div class="panel-bar">
+      <div class="panel-title">
+        <h2>曲目导入与试听</h2>
+        <span id="clip-meta" class="meta-pill">支持音频 / MIDI / TXT / MusicXML</span>
+      </div>
+      <div class="bar-btns">
+        <button id="play-clip" class="secondary" type="button"><i data-i="sound"></i><span>试听选段</span></button>
+        <button id="import" class="secondary" type="button"><i data-i="upload"></i><span>导入与裁剪</span></button>
+        <input id="file" type="file" accept=".musicxml,.xml,.mxl,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm,.mid,.midi,.txt,audio/*,text/plain" hidden>
+        <button id="import-whole" class="primary" type="button"><i data-i="upload"></i><span>导入整份乐谱</span></button>
+        <input id="whole-file" type="file" accept=".musicxml,.xml,.mxl,.mid,.midi,.txt" hidden>
+      </div>
+    </div>
+
+    <div id="full-panel" class="inline-full-bar" hidden>
+      <label class="select-pill compact-pill"><span class="pill-prefix">小节片段</span><select id="bar-range"></select></label>
+      <button id="relax-tempo" class="chip-action" type="button">72 BPM</button>
+      <button id="score-tempo" class="chip-action" type="button">96 BPM</button>
+      <label class="check-pill"><input id="full-fit" type="checkbox" checked><span>适配密集起音</span></label>
+      <label class="check-pill"><input id="map-sharp" type="checkbox"><span>♯5 改 5</span></label>
+      <span id="full-summary" class="muted-note"></span>
+    </div>
+
+    <div id="piano-source" class="piano-deck" hidden>
+      <div class="piano-head">
+        <div class="piano-head-left">
+          <h3 id="piano-heading">按钢琴谱分轨试听</h3>
+          <label id="score-versions-wrap" class="select-pill compact-pill" hidden><span class="pill-prefix">版本</span><select id="score-versions"></select></label>
+        </div>
+        <span id="piano-credit" class="piano-credit muted-note"></span>
+      </div>
+
+      <div class="piano-row">
+        <div class="bar-range-capsule">
+          <span>第</span>
+          <input id="piano-from" type="number" min="1" value="1" aria-label="起始小节">
+          <span>–</span>
+          <input id="piano-to" type="number" min="1" value="2" aria-label="结束小节">
+          <span>小节</span>
+          <button id="piano-range" class="capsule-action" type="button">载入小节</button>
+        </div>
+        <div class="piano-chips">
+          <button id="piano-whole" class="chip-action" type="button" hidden>整首</button>
+          <button id="piano-edition" class="chip-action" type="button" hidden>练习版本</button>
+          <button id="piano-practice" class="chip-action" type="button" hidden>跑砖练习段</button>
+          <button id="piano-long" class="chip-action" type="button" hidden>长段</button>
+          <button id="piano-tempo" class="chip-action" type="button">按谱速</button>
+        </div>
+      </div>
+
+      <div class="piano-row piano-row-split">
+        <div class="piano-fit-controls">
+          <label class="select-pill compact-pill"><span class="pill-prefix">跑砖用谱</span><select id="score-fit"><option value="playable">自动适配八音砖</option><option value="transpose">只移调，保留原节奏</option><option value="strict">谱源原设定</option></select></label>
+          <label id="score-key-wrap" class="select-pill compact-pill"><span class="pill-prefix">移调</span><select id="score-key" aria-label="跑砖移调半音"><option value="auto">自动选调</option></select></label>
+        </div>
+        <div class="piano-audition">
+          <div class="audition-group" role="group" aria-label="原谱试听">
+            <button id="hear-upper" class="chip-action" type="button">听上谱表</button>
+            <button id="hear-lower" class="chip-action" type="button">听下谱表</button>
+            <button id="hear-both" class="chip-action strong" type="button">听原谱合奏</button>
+          </div>
+          <button id="hear-tiles" class="secondary accent-btn" type="button">听双轨跑砖</button>
+        </div>
+      </div>
+
+      <div class="piano-digest">
+        <p id="fit-summary" class="digest-lead" role="status"></p>
+        <p id="piano-detail" class="muted-note" role="status"></p>
+        <details id="fit-details" class="cozy-drawer inline-drawer" hidden>
+          <summary><span>查看改音和速度变化</span><i data-i="down"></i></summary>
+          <div class="drawer-notes">
+            <p id="fit-changes" class="muted-note"></p>
+            <p id="fit-tempos" class="muted-note"></p>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <div class="timeline-stage">
+      <canvas id="timeline" aria-label="歌曲时间轴，拖两侧手柄截取首尾，拖内部框选中间段落"></canvas>
+    </div>
+
+    <div class="timeline-toolbar">
+      <div class="trim-inputs">
+        <label class="input-pill"><span>起点</span><input type="number" id="trim-start" min="0" step="0.1" value="0"><em>s</em></label>
+        <label class="input-pill"><span>终点</span><input type="number" id="trim-end" min="0.1" step="0.1" value="4"><em>s</em></label>
+      </div>
+      <div class="sel-actions">
+        <span id="sel-info" class="sel-tag">拖动内部框选中间段</span>
+        <button id="trim-to-sel" class="chip-action" type="button" disabled>仅留选区</button>
+        <button id="cut-sel" class="chip-action" type="button" disabled><i data-i="cut"></i><span>切除选区</span></button>
+        <button id="sel-up" class="chip-action" type="button" disabled>选区 +8度</button>
+        <button id="sel-down" class="chip-action" type="button" disabled>选区 -8度</button>
+        <button id="reset-clip" class="chip-action subtle" type="button" disabled>复原裁剪</button>
+      </div>
+      <div class="conv-actions">
+        <label class="input-pill"><span>BPM</span><input type="number" id="conv-bpm" min="20" max="400" step="0.5" value="116.4"></label>
+        <label class="select-pill compact-pill"><span class="pill-prefix">精度</span><select id="conv-grid"><option value="source" selected>保留起音（1/960 拍）</option><option value="0.0625">1/16 拍</option><option value="0.125">1/8 拍</option><option value="0.5">半拍 1/2</option><option value="0.25">四分 1/4</option><option value="1">整拍 1</option></select></label>
+        <label class="select-pill compact-pill"><span class="pill-prefix">移调</span><select id="conv-transpose"><option value="auto">自动适配</option><option value="0">原调 0</option><option value="1">+1 半音</option><option value="2">+2 半音</option><option value="3">+3 半音</option><option value="4">+4 半音</option><option value="5">+5 半音</option><option value="-1">-1 半音</option><option value="-2">-2 半音</option><option value="-3">-3 半音</option><option value="-4">-4 半音</option><option value="-5">-5 半音</option></select></label>
+        <button id="convert-btn" class="primary" type="button">转为简谱</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="card voice-strip" id="voice-conversion">
+    <div class="voice-bar">
+      <div class="voice-title">
+        <i data-i="swap"></i>
+        <h3>声部转换</h3>
+        <span id="voice-count" class="meta-pill"></span>
+      </div>
+      <div class="voice-actions">
+        <label class="select-pill compact-pill"><span class="pill-prefix">旋律来源</span><select id="melody-source"><option value="auto">自动选主轨</option><option value="0">第一轨</option><option value="1">第二轨</option></select></label>
+        <button type="button" id="convert-solo" class="chip-action">提取单轨主旋律</button>
+        <button type="button" id="convert-dual" class="chip-action">主旋律配成双轨</button>
+        <button type="button" id="convert-restore" class="chip-action subtle" hidden>恢复原谱声部</button>
+      </div>
+    </div>
+    <div id="voice-result" class="voice-result" hidden>
+      <div class="voice-result-grid">
+        <label class="voice-col"><span>主旋律简谱</span><textarea id="voice-lead" rows="2" readonly></textarea></label>
+        <label id="voice-second-wrap" class="voice-col"><span>生成的伴奏简谱</span><textarea id="voice-second" rows="2" readonly></textarea></label>
+      </div>
+      <div class="voice-result-foot">
+        <p id="voice-method" class="muted-note"></p>
+        <div class="bar-btns">
+          <button id="voice-listen" type="button" class="secondary">听转换结果</button>
+          <button id="voice-save" type="button" class="chip-action">另存为本机曲目</button>
+          <button id="voice-download" type="button" class="chip-action">下载当前简谱</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="dual-tracks">
+    <div class="card track-card">
+      <div class="panel-bar">
+        <div class="panel-title">
+          <h2 id="upper-heading">主旋律轨</h2>
+          <span id="score-name" class="muted-note"></span>
+        </div>
+        <div class="bar-btns">
+          <b id="score-count" class="meta-pill"></b>
+          <button class="chip-action subtle" id="new-score" type="button">清空</button>
+        </div>
+      </div>
+
+      <div class="sticker-bar" id="note-stickers" aria-label="音符快捷输入">
+        <button type="button" data-token="1" class="st-pitch">1</button>
+        <button type="button" data-token="2" class="st-pitch">2</button>
+        <button type="button" data-token="3" class="st-pitch">3</button>
+        <button type="button" data-token="4" class="st-pitch">4</button>
+        <button type="button" data-token="5" class="st-pitch">5</button>
+        <button type="button" data-token="6" class="st-pitch">6</button>
+        <button type="button" data-token="7" class="st-pitch">7</button>
+        <button type="button" data-token="1'" class="st-pitch">1'</button>
+        <button type="button" data-token="/2" data-join="1" class="st-rhythm">/2</button>
+        <button type="button" data-token="/4" data-join="1" class="st-rhythm">/4</button>
+        <button type="button" data-token="-" class="st-rhythm">-</button>
+        <button type="button" data-token="0" class="st-rhythm">0</button>
+        <button type="button" data-token="|" class="st-rhythm">|</button>
+      </div>
+
+      <textarea id="score" spellcheck="false" placeholder="1 2 3 5 | 6 5 3 2"></textarea>
+      <div id="errors" role="alert"></div>
+    </div>
+
+    <div class="card track-card">
+      <div class="panel-bar">
+        <div class="panel-title">
+          <h2 id="lower-heading">伴奏轨</h2>
+          <div class="segmented mini" id="voicing-modes" aria-label="和弦音织体">
+            <button type="button" data-voicing="arpeggio" class="active">分解和弦</button>
+            <button type="button" data-voicing="half-arp">半拍分解</button>
+            <button type="button" data-voicing="block">柱式和弦音</button>
+          </div>
+        </div>
+        <div class="bar-btns">
+          <button id="auto-chord" class="chip-action" type="button" title="根据旋律推测，不读取原谱伴奏">按旋律试配</button>
+          <button id="clear-chord" class="chip-action subtle" type="button">清空</button>
+        </div>
+      </div>
+
+      <div class="duet-box" id="duet-tools">
+        <div class="duet-top">
+          <div class="duet-selects">
+            <label class="select-pill compact-pill"><span class="pill-prefix">双轨模式</span><select id="duet-mode"></select></label>
+            <div id="duet-delay-wrap" class="combo-pill" hidden>
+              <label for="duet-delay" class="pill-prefix">回声延迟</label>
+              <input id="duet-delay" value="0.5" aria-label="回声延迟拍数">
+              <em>拍</em>
+              <button type="button" class="combo-caret" data-combo-for="duet-delay" aria-label="选择常用延迟拍数"></button>
+            </div>
+            <div id="duet-step-wrap" class="combo-pill" hidden>
+              <label for="duet-step" class="pill-prefix">分解间隔</label>
+              <input id="duet-step" value="0.5" aria-label="分解间隔拍数">
+              <em>拍</em>
+              <button type="button" class="combo-caret" data-combo-for="duet-step" aria-label="选择常用分解间隔"></button>
+            </div>
+          </div>
+          <div class="duet-actions">
+            <button type="button" class="chip-action" id="duet-solo">只听副轨音砖</button>
+            <button type="button" class="chip-action" id="duet-run">试听实际跑砖</button>
+            <span id="duet-check" class="duet-badge" role="status"></span>
+          </div>
+        </div>
+        <p id="duet-info" class="muted-note duet-desc"></p>
+        <details id="duet-notes" class="cozy-drawer inline-drawer" hidden>
+          <summary><span>查看试编副轨与乐句</span><i data-i="down"></i></summary>
+          <div class="drawer-notes">
+            <p id="duet-sections" class="muted-note"></p>
+            <pre id="duet-preview"></pre>
+          </div>
+        </details>
+      </div>
+
+      <div class="sticker-bar" id="chord-stickers" aria-label="和弦快捷输入">
+        <button type="button" data-chord="C" class="st-chord">C</button>
+        <button type="button" data-chord="Dm" class="st-chord">Dm</button>
+        <button type="button" data-chord="Em" class="st-chord">Em</button>
+        <button type="button" data-chord="F" class="st-chord">F</button>
+        <button type="button" data-chord="G" class="st-chord">G</button>
+        <button type="button" data-chord="Am" class="st-chord">Am</button>
+        <button type="button" data-chord="G7" class="st-chord">G7</button>
+        <button type="button" data-chord="-" class="st-rhythm">-</button>
+        <button type="button" data-chord="0" class="st-rhythm">0</button>
+        <button type="button" data-chord="|" class="st-rhythm">|</button>
+      </div>
+
+      <textarea id="accompaniment" spellcheck="false" placeholder="输入和弦如 C | G | Am | F，或直接写第二轨简谱"></textarea>
+      <div class="chord-foot">
+        <span class="muted-note"><span id="chord-origin">和弦代号指定和声。要保留原谱的起音和先后，请导入双谱表 MusicXML。</span></span>
+        <label class="check-pill compact-check"><input id="thirds" type="checkbox"><span>首音叠三度</span></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-nav">
+    <button id="p1-listen" class="secondary" type="button"><i data-i="sound"></i><span>试听简谱</span></button>
+    <button id="to-page-2" class="primary" type="button"><span>下一步：路线策略</span><i data-i="next"></i></button>
+  </div>
+</section>
+
+<!-- ==================== 第 2 页 & 第 3 页共用画布容器 ==================== -->
+<div class="stage-layout">
+  <!-- 第 2 页左侧：策略与算法控制 -->
+  <aside id="panel-p2-left" class="card settings">
+    <section class="ctrl-sec">
+      <div class="panel-bar"><h2>路线方式</h2></div>
+      <div class="segmented full-seg" aria-label="路线模式">
+        <button id="compact" type="button"><i data-i="map"></i><span>自动规划</span></button>
+        <button id="straight" type="button"><i data-i="straight"></i><span>直线</span></button>
+        <button id="custom" type="button"><i data-i="pencil"></i><span>限定区域</span></button>
+      </div>
+
+      <!-- 自动规划策略（点击任一选项立即自动生成完整二维路径） -->
+      <div id="field-strategy" class="sub-box" hidden>
+        <div class="strategy-grid" role="group" aria-label="自动生成策略">
+          <button type="button" data-policy="balanced" class="strat-btn active">
+            <b>盘绕均衡</b><small>自动折成二维回路</small>
+          </button>
+          <button type="button" data-policy="reuse" class="strat-btn">
+            <b>省砖复用</b><small>优先折返重用同音砖</small>
+          </button>
+          <button type="button" data-policy="wide" class="strat-btn">
+            <b>宽敞少拐</b><small>至少 3 砖直道才转向</small>
+          </button>
+          <button type="button" data-policy="shared" class="strat-btn">
+            <b>共用砖阵</b><small>跨小节高密度复用</small>
+          </button>
+        </div>
+        <select id="field-policy" class="sr-select" aria-label="规划偏好">
+          <option value="balanced">盘绕均衡</option>
+          <option value="reuse">省砖复用</option>
+          <option value="wide">宽敞少拐</option>
+          <option value="shared">共用砖阵</option>
+        </select>
+
+        <div class="tradeoff-row">
+          <label class="select-pill full-pill"><span class="pill-prefix">方案取舍</span><select id="plan-tradeoff"><option value="timing">先比两轨起音精度</option><option value="route">先比路线与复用</option></select></label>
+        </div>
+
+        <form id="hand-controls">
+          <div class="auto-foot-row">
+            <button id="regen-auto" type="button" class="primary full-btn">生成完整路径</button>
+            <button id="toggle-hand-drawer" type="button" class="chip-action subtle" aria-expanded="false"><span>场地限制</span></button>
+          </div>
+          <div id="hand-drawer" class="hand-drawer">
+            <div class="hand-quick" style="margin-bottom:8px">
+              <button id="reset-hand" type="button" class="chip-action">恢复默认</button>
+              <button id="slower-turns" type="button" class="chip-action">3 砖宽直道预设</button>
+            </div>
+            <span id="hand-seconds" class="muted-note block-note"></span>
+            <div id="hand-fields"></div>
+            <details class="hand-extra cozy-drawer inline-drawer"><summary><span>更多场地与误差限制</span><i data-i="down"></i></summary><div id="hand-extra-fields"></div></details>
+            <div class="hand-actions">
+              <label class="select-pill compact-pill"><span class="pill-prefix">优先</span><select id="hand-priority"><option value="balanced">平衡</option><option value="turns">少转向</option><option value="space">小占地</option><option value="tiles">少用砖</option></select></label>
+              <button type="submit" class="primary">应用限制</button>
+            </div>
+            <span id="hand-draft" class="muted-note" role="status"></span>
+          </div>
+        </form>
+      </div>
+
+      <!-- 以一整砖为单位涂选可走、可摆区 -->
+      <div id="custom-tools" class="sub-box" hidden>
+        <div class="area-head">
+          <span id="area-count" class="meta-pill" aria-live="polite"></span>
+          <button id="release-area" type="button" class="chip-action subtle">解除区域限制</button>
+        </div>
+        <div class="area-btns">
+          <button id="p2-draw" type="button" class="chip-action"><i data-i="pencil"></i><span>涂选</span></button>
+          <button id="fork-auto" type="button" class="chip-action">擦除</button>
+          <button id="p2-undo" type="button" class="chip-action">撤销</button>
+          <button id="p2-clear" type="button" class="chip-action subtle">清空区域</button>
+        </div>
+        <p class="muted-note area-note">每格 1 砖。拖动涂选，滚轮缩放，中键平移；未涂区域不走人也不摆砖。</p>
+      </div>
+    </section>
+
+    <section class="ctrl-sec">
+      <div class="panel-bar"><h2>速度参数</h2><strong id="beat-distance" class="meta-pill"></strong></div>
+      <div class="slider-card">
+        <div class="slider-top">
+          <label for="bpm">曲速</label>
+          <span class="numeric"><input type="number" id="bpm" value="116.4" min="20" max="400" step="0.1"><em>BPM</em></span>
+        </div>
+        <input type="range" id="bpm-slider" min="40" max="220" step="0.2" value="116.4" aria-label="曲速滑块">
+      </div>
+      <div class="slider-card">
+        <div class="slider-top">
+          <label for="speed">移速 <small id="speed-bricks" class="muted-note"></small></label>
+          <span class="numeric"><input type="number" id="speed" value="19.4" min="1" max="100" step="0.1"><em>小格/s</em></span>
+        </div>
+        <input type="range" id="speed-slider" min="4" max="40" step="0.1" value="19.4" aria-label="跑速滑块">
+        <div class="speed-presets">
+          <button type="button" data-speed="19.4">跑步 4.85砖/s</button>
+          <button type="button" data-speed="9.7">慢走 2.43砖/s</button>
+          <button type="button" data-speed="25">疾跑 6.25砖/s</button>
+        </div>
+      </div>
+
+      <details id="assumptions" class="cozy-drawer">
+        <summary><span>压板触发规则</span><i data-i="down"></i></summary>
+        <p class="muted-note">人物和砖面都固定为 4×4 小格。身体压进砖面才响，只贴边、碰角或从边上擦过都不响。沿两块砖的接缝跑，身体同时覆盖两侧就能合奏。停留或转身不会补响，完全离开后再进可重响。</p>
+      </details>
+    </section>
+
+    <div class="p2-nav">
+      <button id="back-page-1" class="secondary" type="button"><i data-i="prev"></i><span>上一步</span></button>
+      <button id="to-page-3" class="primary" type="button"><span>预览与微调</span><i data-i="next"></i></button>
+    </div>
+  </aside>
+
+  <!-- 第 2 页右侧 & 第 3 页主视窗：1格=1砖 地形画布 -->
+  <section id="map-host" class="card map-card">
+    <div class="map-top">
+      <span id="status"></span>
+      <div id="bar-inspect" hidden>
+        <label class="select-pill compact-pill"><span class="pill-prefix">小节</span><select id="inspect-bar"></select></label>
+        <button id="prev-inspect" type="button" aria-label="上一小节"><i data-i="prev"></i></button>
+        <button id="next-inspect" type="button" aria-label="下一小节"><i data-i="next"></i></button>
+        <button id="hear-bar" type="button">试听小节</button>
+        <button id="inspect-fit" type="button">聚焦</button>
+        <small id="inspect-notes"></small>
+        <small id="turn-cue" hidden></small>
+      </div>
+    </div>
+
+    <div id="stage">
+      <canvas id="map" aria-label="星砖地形图，1地形格对应1块星砖与1个人物身位"></canvas>
+      <div class="map-tag"><b></b> 人和砖均为 4×4 小格 · 压进砖面才响</div>
+      <div class="map-tools">
+        <button id="edit" type="button" title="涂选区域" aria-label="编辑限定区域"><i data-i="pencil"></i></button>
+        <button id="undo" type="button" title="撤销" aria-label="撤销上次编辑"><i data-i="undo"></i></button>
+        <span></span>
+        <button id="zoom-out" type="button" title="缩小" aria-label="缩小"><i data-i="zoomout"></i></button>
+        <button id="zoom-in" type="button" title="放大" aria-label="放大"><i data-i="zoomin"></i></button>
+        <button id="fit" type="button" title="适应全图" aria-label="适应全图"><i data-i="fit"></i></button>
+      </div>
+      <div id="edit-bar" hidden><span id="brush-hint">拖动涂选方块</span> <button id="clear-path" type="button">清空</button><button id="done" type="button">完成并规划</button></div>
+      <div class="map-bottom"><span id="map-scale"></span><span id="cursor-pos">砖 (0, 0)</span></div>
+    </div>
+
+    <div class="map-foot-row">
+      <div class="map-foot-left">
+        <span id="plate-state" class="plate-pill" hidden></span>
+        <div class="map-key">
+          <span><i class="dot-start"></i>起点 / 人物框</span>
+          <span><i class="dot-end"></i>终点</span>
+          <span><i class="key-line"></i>路线</span>
+        </div>
+      </div>
+      <span id="hint" class="muted-note" role="status">点击或拖动星砖可微调摆放位置</span>
+    </div>
+
+    <div class="precision-bar"><span id="placement-precision" class="muted-note" hidden></span><button id="focus-spacing" type="button" class="chip-action" hidden>看相邻起音的砖位</button></div>
+    <div id="compact-overview" hidden aria-live="polite"></div>
+  </section>
+
+  <!-- 第 3 页下方：模拟播放、单砖试音与微调施工表 -->
+  <section id="panel-p3-bottom" class="p3-stack">
+    <div class="card sim-card">
+      <div class="transport">
+        <div class="player-buttons">
+          <button class="primary" id="sim" type="button"><i data-i="play"></i><span>模拟试听</span></button>
+          <button class="secondary" id="original" type="button"><i data-i="sound"></i><span>按谱试听</span></button>
+          <label class="select-pill compact-pill"><span class="pill-prefix">双轨</span><select id="preview-duet-mode" aria-label="预览双轨模式"></select></label>
+        </div>
+        <div class="transport-time">
+          <span id="clock">0.00 s</span>
+          <span class="track"><b id="progress"></b></span>
+          <span id="duration">0.00 s</span>
+        </div>
+      </div>
+
+      <div id="tile-octave" aria-label="八度试音">
+        <div id="octave-keys"></div>
+        <button type="button" class="secondary octave-all" id="octave-play">连听八度</button>
+      </div>
+    </div>
+
+    <div class="card results">
+      <div class="results-bar">
+        <div class="results-tabs" role="tablist" aria-label="施工数据">
+          <button role="tab" type="button" data-tab="tiles">摆砖坐标</button>
+          <button role="tab" type="button" data-tab="events">逐音校验</button>
+          <button role="tab" type="button" data-tab="plates">压板记录</button>
+          <button role="tab" type="button" data-tab="path">按键分段</button>
+          <button role="tab" type="button" data-tab="bpm">曲速对比</button>
+        </div>
+        <button id="export-json" class="secondary" type="button"><i data-i="download"></i><span>导出 JSON</span></button>
+      </div>
+      <div id="report" role="tabpanel"></div>
+    </div>
+
+    <div class="page-nav">
+      <button id="back-page-2" class="secondary" type="button"><i data-i="prev"></i><span>上一步：路线策略</span></button>
+    </div>
+  </section>
+</div>
+
+</main>
+
+<dialog id="dialog">
+  <div class="dialog-head"><h2 id="dialog-title"></h2><button id="close" type="button" aria-label="关闭"><i data-i="close"></i></button></div>
+  <div id="dialog-body"></div>
+</dialog>
+<script type="module" src="./src/app.js"></script>
+</body></html>

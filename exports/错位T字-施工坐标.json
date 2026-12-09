@@ -1,0 +1,213 @@
+{
+  "title": "错位 T 字 · 一格连音",
+  "physicsVersion": 2,
+  "runner": {
+    "shape": "square",
+    "width": 4,
+    "height": 4,
+    "waypointAnchor": "center",
+    "triggerWidth": 4,
+    "edgeTolerance": 0
+  },
+  "siteBounds": {
+    "x": -4,
+    "y": -7,
+    "X": 4,
+    "Y": 10,
+    "area": 136,
+    "span": 17
+  },
+  "solverStatus": "feasible",
+  "issues": [],
+  "units": "小格；左上角为砖坐标，X 向右、Y 向下",
+  "settings": {
+    "speed": 19.4,
+    "bpm": 291,
+    "width": 4,
+    "edge": 0,
+    "cooldown": 0,
+    "retrigger": true,
+    "voices": 0
+  },
+  "beats": 3.25,
+  "stats": {
+    "tiles": 3,
+    "width": 8,
+    "height": 9,
+    "area": 72,
+    "occupied": 48,
+    "siteWidth": 8,
+    "siteHeight": 17,
+    "siteArea": 136,
+    "turns": 0,
+    "reused": 0,
+    "revisits": 0
+  },
+  "straightBaseline": {
+    "tiles": 3,
+    "width": 8,
+    "height": 9,
+    "area": 72,
+    "occupied": 48,
+    "siteWidth": 8,
+    "siteHeight": 17,
+    "siteArea": 136,
+    "turns": 0,
+    "reused": 0,
+    "revisits": 0
+  },
+  "check": {
+    "bodyInRegion": null,
+    "tilesInRegion": null,
+    "controlsReplayed": true,
+    "targets": 3,
+    "triggers": 3,
+    "missing": 0,
+    "extra": 0,
+    "split": 0,
+    "meanAbsoluteMs": 0,
+    "maxAbsoluteMs": 0
+  },
+  "plateContacts": [
+    {
+      "tile": 1,
+      "pitch": 1,
+      "pressSeconds": 0,
+      "pressDistance": 0,
+      "releaseAfterSeconds": 0.4123711340206186,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 2,
+      "pitch": 2,
+      "pressSeconds": 0.2061855670103093,
+      "pressDistance": 4,
+      "releaseAfterSeconds": 0.6185567010309279,
+      "heldAtEnd": false
+    },
+    {
+      "tile": 3,
+      "pitch": 3,
+      "pressSeconds": 0.2577319587628866,
+      "pressDistance": 5,
+      "releaseAfterSeconds": null,
+      "heldAtEnd": true
+    }
+  ],
+  "phrases": [],
+  "tiles": [
+    {
+      "id": 1,
+      "pitch": 0,
+      "x": -2,
+      "y": 2
+    },
+    {
+      "id": 2,
+      "pitch": 1,
+      "x": -4,
+      "y": -2
+    },
+    {
+      "id": 3,
+      "pitch": 2,
+      "x": 0,
+      "y": -3
+    }
+  ],
+  "path": [
+    {
+      "x": 0,
+      "y": 8
+    },
+    {
+      "x": 0,
+      "y": -5
+    }
+  ],
+  "segments": [
+    {
+      "order": 1,
+      "from": {
+        "x": 0,
+        "y": 8
+      },
+      "to": {
+        "x": 0,
+        "y": -5
+      },
+      "key": "向上 W",
+      "keys": [
+        "W"
+      ],
+      "distance": 13,
+      "seconds": 0.6701030927835052,
+      "at": 0,
+      "until": 0.6701030927835052,
+      "next": null,
+      "notes": [
+        {
+          "tile": 1,
+          "pitch": 1,
+          "distance": 0,
+          "seconds": 0
+        },
+        {
+          "tile": 2,
+          "pitch": 2,
+          "distance": 4,
+          "seconds": 0.2061855670103093
+        },
+        {
+          "tile": 3,
+          "pitch": 3,
+          "distance": 5,
+          "seconds": 0.2577319587628866
+        }
+      ],
+      "junctionVisits": []
+    }
+  ],
+  "junctions": [],
+  "measures": [
+    {
+      "bar": 1,
+      "from": 0,
+      "until": 13,
+      "visits": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "onsets": [
+    {
+      "note": 1,
+      "beat": 0,
+      "length": 1,
+      "pitch": 1,
+      "goalSeconds": 0,
+      "actualSeconds": 0,
+      "tile": 1
+    },
+    {
+      "note": 2,
+      "beat": 1,
+      "length": 0.25,
+      "pitch": 2,
+      "goalSeconds": 0.20618556701030927,
+      "actualSeconds": 0.2061855670103093,
+      "tile": 2
+    },
+    {
+      "note": 3,
+      "beat": 1.25,
+      "length": 2,
+      "pitch": 3,
+      "goalSeconds": 0.25773195876288657,
+      "actualSeconds": 0.2577319587628866,
+      "tile": 3
+    }
+  ]
+}

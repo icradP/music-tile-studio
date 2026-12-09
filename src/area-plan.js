@@ -1,0 +1,239 @@
+import {BODY_HALF} from './runner.js';
+import {nearestEntries} from './timing.js';
+import {fitIntegerRoute} from './precision-layout.js';
+import {SIZE,EPS,WINDOW,P,straightPath,segments,routeLength,compare,groupOnsets,targets,arrange} from './model.js';
+import {handAudit,handConstraints,violations} from './hand-plan.js';
+import {appendPoint,arrangeOnRoute} from './hand-route.js';
+import {cleanPath,checkedPlan} from './route-improve.js';
+import {refinePlacement} from './fixed-route.js';
+import {gradualFolds,usage} from './compact.js';
+import {autoPlanRoute} from './auto-route.js';
+import {compileLand} from './land.js';
+import {cellKey,cellBounds,paintedRegion} from './area-grid.js';
+import {siteBounds} from './runner.js';
+
+const dirs=[[1,0],[0,1],[-1,0],[0,-1]];
+const center=p=>P(p.x*SIZE+SIZE/2,p.y*SIZE+SIZE/2);
+export function emptyAreaPlan(score,cfg){
+ const goal=targets(score,cfg);return {goal,tiles:[],segs:[],events:[],reasons:new Map(),report:compare(goal,[])};
+}
+function rank(a,baseline,options,limits){
+ const priority=limits?.priority??({reuse:'tiles',shared:'tiles',wide:'turns'}[options.strategy]||'balanced');
+ const balance=a.tiles/Math.max(1,baseline.tiles)+a.siteArea/Math.max(1,baseline.siteArea)+.33*a.turns+.15*(a.minRun!==null&&a.minRun<4?4-a.minRun:0)+a.meanMs/90;
+ const timing=[a.maxMs,a.maxPartMeanMs,a.meanMs,a.maxGapErrorMs].map(ms=>Math.round(ms*1e5));
+ const spatial=[({space:a.siteArea,tiles:a.tiles,turns:a.turns}[priority]??0),balance];
+ return options.preference==='route'?[...spatial,...timing]:[...timing,...spatial];
+}
+const better=(a,b)=>a.some((v,i)=>v<b[i]-EPS&&a.slice(0,i).every((n,j)=>Math.abs(n-b[j])<=EPS));
+
+// Try rigid placements of an already verified musical layout. Rotate the full
+// tile rectangle along with the path, and reject holes in either footprint.
+function fitLayout(path,tiles,cells,land,admit,refit=null){
+ const b=cellBounds(cells),shifts=[0,.5,1];
+ for(const swap of [false,true])for(const sign of [1,-1])for(const flip of [1,-1]){
+   const pt=p=>P((swap?p.y:p.x)*sign,(swap?p.x:p.y)*flip),q=path.map(pt);
+   const ts=tiles.map(t=>{const p=pt(t);return {...t,x:p.x+(sign<0?-SIZE:0),y:p.y+(flip<0?-SIZE:0)}});
+   const bounds=siteBounds(q,refit?[]:ts),lo=P(Math.ceil(b.x*SIZE-bounds.x),Math.ceil(b.y*SIZE-bounds.y));
+   const hi=P(Math.floor(b.X*SIZE-bounds.X),Math.floor(b.Y*SIZE-bounds.Y));
+   if(lo.x>hi.x||lo.y>hi.y)continue;
+   const offsets=new Map(),add=(x,y)=>{if(x>=lo.x&&x<=hi.x&&y>=lo.y&&y<=hi.y)offsets.set(cellKey(x,y),P(x,y))};
+   for(const i of shifts)for(const j of shifts)add(Math.round(lo.x+i*(hi.x-lo.x)),Math.round(lo.y+j*(hi.y-lo.y)));
+   const stride=Math.max(1,Math.ceil(cells.length/96));
+   for(let i=0;i<cells.length;i+=stride)add(cells[i].x*SIZE-Math.floor(bounds.x),cells[i].y*SIZE-Math.floor(bounds.y));
+   function* translations(){
+     yield* offsets.values();
+     // Include all integral translations within the bounding box, including
+     // arbitrary residues relative to the brush grid.
+     const w=hi.x-lo.x+1,n=w*(hi.y-lo.y+1),count=Math.min(n,4096);
+     // Large masks have a finite search budget. Sample across their full
+     // extent, without confining translations to a particular grid residue.
+     const gcd=(a,b)=>b?gcd(b,a%b):a;let stride=n<=count?1:Math.ceil(n*.618034);
+     while(gcd(stride,n)!==1)stride++;
+     for(let i=0,k=0;i<count;i++,k=(k+stride)%n){
+       const x=lo.x+k%w,y=lo.y+Math.floor(k/w);
+       if(!offsets.has(cellKey(x,y)))yield P(x,y);
+     }
+   }
+   for(const d of translations()){
+     const tp=q.map(p=>P(p.x+d.x,p.y+d.y));if(!land.legalPath(tp))continue;
+     const tt=ts.map(t=>({...t,x:t.x+d.x,y:t.y+d.y}));if(!tt.every(land.tile)){if(refit?.(tp))return;continue}
+     if(admit(tp,tt))return;
+     // Other translations of this orientation have identical events and audit.
+     break;
+   }
+ }
+}
+export function planPaintedArea(score,cfg,cells,options={}){
+ const base=options.base??arrange(score,straightPath(score,cfg),cfg),baseline=usage(base),goal=base.goal;
+ let region,best=null,bestRank=null,closest=null;
+ const failure=reason=>({name:reason,reason,region,feasible:false,status:'unknown',strategy:options.strategy,path:[],plan:emptyAreaPlan(score,cfg),baseline,issues:[reason],phrases:[]});
+ try{region=paintedRegion(cells)}catch(e){return failure(e.message)}
+ if(!region)return failure('先涂出允许跑步和摆砖的方块。');
+ cells=cells.slice().sort((a,b)=>a.y-b.y||a.x-b.x);
+ const land=compileLand(region),keys=new Set(cells.map(p=>cellKey(p.x,p.y))),has=(x,y)=>keys.has(cellKey(x,y));
+ const groups=groupOnsets(goal),end=straightPath(score,cfg)[1].x;
+ const limits=options.useLimits?handConstraints(options.limits):null;
+ if(cfg.voices){
+   const g=groups.find(g=>g.length>cfg.voices);
+   if(g)return failure('第 '+g[0].id+' 音所在的和音需要 '+g.length+' 块同时发声，当前上限是 '+cfg.voices+'。');
+ }
+ // Each distinct pitch needs its own disjoint 4×4 tile within the same
+ // face-connected island. Count islands before exploring their routes.
+ const unvisited=new Set(keys);let largest=0;
+ for(const p of cells){
+   if(!unvisited.delete(cellKey(p.x,p.y)))continue;
+   const queue=[p];for(let i=0;i<queue.length;i++)for(const [dx,dy] of dirs){
+     const x=queue[i].x+dx,y=queue[i].y+dy;if(unvisited.delete(cellKey(x,y)))queue.push(P(x,y));
+   }
+   largest=Math.max(largest,queue.length);
+ }
+ const pitches=new Set(),blocked=goal.find(g=>pitches.add(g.pitch).size>largest);
+ if(blocked)return failure('到第 '+blocked.id+' 音已需要 '+pitches.size+' 种音砖，最大的连通涂区只有 '+largest+' 格。');
+ function admit(path,tiles,name){
+   if(!land.legalPath(path)||!tiles.every(land.tile))return false;
+   const plan=checkedPlan(goal,path,tiles,cfg);if(!plan||routeLength(plan.segs)<end-EPS)return false;
+   const audit=handAudit(score,cfg,plan),issues=limits?violations(audit,limits):[];
+   if(!limits&&options.strategy==='wide'&&audit.minRun!==null&&audit.minRun<12)issues.push('宽敞少拐要求两次转向间至少直跑 3 砖');
+   if(issues.length){if(!closest||issues.length<closest.length)closest=issues;return false}
+   const r=rank(audit,baseline,options,limits);
+   if(!bestRank||better(r,bestRank)){
+     bestRank=r;best={name,region,feasible:true,status:'feasible',preference:options.preference??'timing',strategy:options.strategy,path,plan,baseline,stats:usage(plan),hand:true,handStats:audit,limits,issues:[],phrases:audit.phrases,shared:!!audit.repeatBars};
+   }
+   return true;
+ }
+ const seen=new Set(),budget=goal.length>160?24:goal.length>48?70:260;
+ let trials=0,preciseAttempts=0;
+ function trial(points,name){
+   const p=cleanPath(points);if(p.length<2||!land.legalPath(p))return;
+   const k=JSON.stringify(p);if(seen.has(k)||trials>=budget)return;seen.add(k);trials++;
+   const segs=segments(p);
+   if(routeLength(segs)<end-EPS||limits&&(segs.length-1>limits.maxTurns||segs.slice(1,-1).some(s=>s.len<limits.minRun)))return;
+   const quick=arrangeOnRoute({goal},p,cfg,WINDOW,land.tile);
+   const ok=quick&&admit(p,quick.tiles,name);
+   if(ok&&nearestEntries(quick,cfg))return;
+   if(segs.length>1&&preciseAttempts++<(goal.length>96?12:36)){
+     const fitted=fitIntegerRoute(goal,segs,cfg,{tolerance:Math.min(.5,limits?limits.maxMs*cfg.speed/1000:WINDOW),allowTile:land.tile,budget:180});
+     if(fitted){admit(p,fitted.tiles,name);return}
+     if(!ok){const relaxed=fitIntegerRoute(goal,segs,cfg,{allowTile:land.tile,tolerance:WINDOW,budget:90});if(relaxed)admit(p,relaxed.tiles,name)}
+   }
+ }
+ // Maximal straight corridors. A one-brick corridor has exactly one legal
+ // transverse centre coordinate, and still allows turns at integer subcells.
+ const lanes=[];
+ // The brush remains 4×4. Walk the *eroded* mask on every integer row and
+ // column: off-centre straights and corners do not snap to painted brick centres.
+ for(const [dx,dy] of dirs.slice(0,2)){
+   const outer=dx?land.h:land.w,inner=dx?land.w:land.h;
+   for(let v=0;v<outer;v++){let from=-1;
+     for(let u=0;u<=inner;u++){
+       const legal=u<inner&&land.walk[dx?v*land.w+u:u*land.w+v];
+       if(legal&&from<0)from=u;
+       if(!legal&&from>=0){
+         if(u-from>1)lanes.push({p:P(land.origin.x+(dx?from:v),land.origin.y+(dx?v:from)),dx,dy,span:u-from-1});
+         from=-1;
+       }
+     }
+   }
+ }
+ lanes.sort((a,b)=>b.span-a.span);
+ const laneWalk=(lane,first,low,high)=>{
+   let d=0,at=0,target=first;const {p,dx,dy}=lane,path=[p];
+   while(d<end&&path.length<2048){
+     const step=Math.min(end-d,Math.abs(target-at));if(!step)return [];
+     at+=Math.sign(target-at)*step;d+=step;path.push(P(p.x+dx*at,p.y+dy*at));
+     target=target===low?high:low;
+   }
+   return d===end?path:[];
+ };
+ // A straight candidate needs sufficient continuous clearance for the whole score.
+ const eligible=lanes.filter(l=>l.span>=end),sample=eligible.length>24?Array.from({length:24},(_,i)=>eligible[Math.round(i*(eligible.length-1)/23)]):eligible;
+ for(const l of sample){
+   trial(laneWalk(l,end,0,l.span),'区内直线');
+   if(best&&nearestEntries(best.plan,cfg))break;
+   const flip={p:P(l.p.x+l.dx*l.span,l.p.y+l.dy*l.span),dx:-l.dx,dy:-l.dy,span:l.span};
+   trial(laneWalk(flip,end,0,l.span),'区内直线');
+ }
+ const branches=cells.some(p=>[0,2].some(i=>has(p.x+dirs[i][0],p.y))&&[1,3].some(i=>has(p.x,p.y+dirs[i][1])));
+ if(!options.straightOnly){
+   if(cfg.retrigger&&groups.length>1){
+     const pairs=groups.filter((g,i)=>i&&g.length===groups[i-1].length&&g.every((n,k)=>n.pitch===groups[i-1][k].pitch)).length;
+     // Sample how many pairs to reuse, so wider strips can buy fewer turns.
+     const caps=new Set([pairs,...Array.from({length:Math.min(pairs,8)},(_,i)=>Math.ceil(pairs*(i+1)/Math.min(pairs,8)))]);
+     for(const cap of caps)for(const inset of [1,2,3,4]){
+       const c=gradualFolds(base,groups,cfg,end,inset,cap);
+       if(c)fitLayout(c.path,c.plan.tiles,cells,land,(p,ts)=>admit(p,ts,'区内同音折返'));
+     }
+   }
+   // Prioritize corners and endpoints; follow fresh edges with few turns.
+   if(branches){
+     const degree=p=>dirs.reduce((v,[x,y])=>v+has(p.x+x,p.y+y),0);
+     const starts=cells.filter(p=>degree(p)===1).concat(cells.filter(p=>degree(p)===2),cells.filter(p=>degree(p)>2));
+     const sample=starts.length<=32?starts:[...starts.slice(0,8),...Array.from({length:24},(_,i)=>starts[Math.floor(i*starts.length/24)])];
+     for(const bias of [0,1,2,3])for(const start of sample){
+       if(trials>=Math.ceil(budget*.37))break;
+       const path=[center(start)],visits=new Map();let p=start,heading=bias,left=end;
+       for(let steps=0;left>0&&steps<4096;steps++){
+         let bestMove=null;
+         for(let j=0;j<4;j++){
+           const i=(bias+j)%4,[dx,dy]=dirs[i],q=P(p.x+dx,p.y+dy);
+           if(!has(q.x,q.y))continue;
+           const k=[cellKey(p.x,p.y),cellKey(q.x,q.y)].sort().join('/'),count=visits.get(k)||0;
+           const cost=count*8+(i===heading?0:(i+2)%4===heading?3:1);
+           if(!bestMove||cost<bestMove.cost)bestMove={q,i,k,cost};
+         }
+         if(!bestMove)break;
+         const {q,i,k}=bestMove,step=Math.min(left,SIZE),at=center(p);
+         appendPoint(path,at.x+dirs[i][0]*step,at.y+dirs[i][1]*step);
+         visits.set(k,(visits.get(k)||0)+1);left-=step;heading=i;p=q;
+       }
+       if(!left)trial(path,'沿涂区转弯');
+     }
+   }
+   // Returning past the opposite face triggers the earlier tile again. Target
+   // spacings predict useful first turning points and full round-trip periods.
+   const fold=new Map(),period=new Map(),sig=groups.map(g=>g.map(n=>n.pitch).sort().join(','));
+   for(let i=0;i<groups.length;i++)for(let j=i+1;j<Math.min(groups.length,i+100);j++)if(sig[i]===sig[j]){
+     const a=groups[i][0].d,b=groups[j][0].d,r=Math.round((a+b+SIZE+2*BODY_HALF)/2),span=Math.round((b-a)/2);
+     fold.set(r,1+(fold.get(r)||0));period.set(span,1+(period.get(span)||0));
+   }
+   const top=m=>[...m].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(o=>o[0]).slice(0,16);
+   const novel=new Set();
+   for(const l of lanes.slice(0,48)){
+     // Equivalent strips need not consume the candidate budget.
+     const key=l.dx+','+l.span;if(novel.has(key)&&!branches)continue;novel.add(key);
+     const n=l.span;
+     if(n<Math.min(4,end))continue;
+     for(const first of new Set([...top(fold),n,...top(period),...Array.from({length:Math.min(n,20)},(_,i)=>n-i)])){
+       if(first<=0||first>n||first>=end)continue;
+       // A single return may end behind the starting position. Reserve that
+       // space by shifting the starting point inside the corridor.
+       const tail=2*first-end,offset=Math.max(0,-tail);
+       if(first+offset<=n){
+         const point=d=>P(l.p.x+l.dx*(d+offset),l.p.y+l.dy*(d+offset));
+         trial([point(0),point(first),point(tail)],'区内直道折返复用');
+       }
+       for(const low of new Set([0,Math.max(0,first-(end-first)),...top(period).map(s=>first-s),Math.round((groups[0]?.[0].d||0)+SIZE/2+BODY_HALF)])){
+         if(low<0||low>=first)continue;
+         trial(laneWalk(l,first,low,first),'区内直道折返复用');
+         if(trials>=budget)break;
+       }
+       if(trials>=budget)break;
+     }
+     if(trials>=budget)break;
+   }
+   // Use the existing phrase/serpentine optimizer as another source of 2D
+   // layouts, but place them in the actual world coordinates of this mask.
+   if(branches&&cells.length>=new Set(goal.map(n=>n.pitch)).size){
+     const free=autoPlanRoute(score,cfg,{base,strategy:options.strategy,preference:options.preference,useLimits:options.useLimits,limits:options.limits});
+     if(free.feasible){let refits=0;
+       fitLayout(free.path,free.plan.tiles,cells,land,(p,ts)=>admit(p,ts,'区内'+free.name),p=>{
+         if(++refits>16)return false;
+         const fitted=fitIntegerRoute(goal,segments(p),cfg,{allowTile:land.tile,tolerance:.5,budget:180});
+         return fitted&&admit(p,fitted.tiles,'区内'+free.name);
+       });
+     }
+   }
+ }
+ if(best){const refined=refinePlacement(best.plan,cfg,land.tile,limits?.priority==='tiles'||['reuse','shared'].includes(options.strategy));if(refined)admit(best.path,refined.tiles,best.name)}
+ return best??failure(closest?'区内候选超出限制：'+closest.join('；'):options.straightOnly?'涂区中未找到能完整演奏的直线。可加长长条，或选自动规划尝试折返。':'在当前涂区和搜索预算内未找到完整跑法。可加长通道或涂宽转角，再试一次。');
+}

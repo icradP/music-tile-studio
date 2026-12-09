@@ -1,0 +1,370 @@
+import {BODY_HALF} from './runner.js';
+import {compareTiming,nearestEntries} from './timing.js';
+import {fitIntegerRoute,precisionTurns,splicePrecisionSuffix} from './precision-layout.js';
+import {refinePlacement} from './fixed-route.js';
+// Universal automatic 2D route & tile-reuse planner.
+// Enumerate, verify and rank routes. An incomplete or out-of-limits preview is always marked as such.
+import {P,SIZE,EPS,WINDOW,straightPath,arrange,groupOnsets,segments,routeLength,simulate,compare,overlaps,metrics} from './model.js';
+import {compactPlan,usage} from './compact.js';
+import {planHand,handAudit,violations,handConstraints} from './hand-plan.js';
+import {findMotifs,arrangeOnRoute,lassoPath,appendPoint} from './hand-route.js';
+import {sharedFieldCandidates} from './shared-field.js';
+import {quietTail} from './quiet-tail.js';
+import {compileLand,rasterizeRegion} from './land.js';
+import {searchBoard} from './board-search.js';
+import {cleanPath,checkedPlan,complete,improveWalk,refineCorridors} from './route-improve.js';
+import {loopExitPaths,evenSweeps} from './loop-exit.js';
+
+const signature=g=>g.map(t=>t.pitch).sort((a,b)=>a-b).join('.');
+
+function maxLinearSpan(u){return Math.max(u.siteWidth,u.siteHeight)}
+
+function cornerClearance(ds,chords,d){
+ let l=0,r=ds.length;
+ while(l<r){const mid=(l+r)>>1;if(ds[mid]<d)l=mid+1;else r=mid}
+ let best=Infinity;
+ for(let k=Math.max(0,l-2);k<=Math.min(ds.length-1,l+1);k++){
+   const dist=Math.abs(ds[k]-d)-(chords[k]?1.8:0);
+   if(dist<best)best=dist;
+ }
+ return best;
+}
+
+// Build quiet-corner 2D serpentine (S-curve) paths with >= 1 full brick clear grass between rows.
+export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=null){
+ const out=[],seen=new Set();
+ const add=(path,name)=>{
+   if(!path||path.length<2)return;
+   const key=JSON.stringify(path);
+   if(!seen.has(key)){seen.add(key);out.push({path,name})}
+ };
+ if(totalLen<=Math.max(20,minRun*2+4))return out;
+ const ds=gs.map(g=>g[0].d),chords=gs.map(g=>g.length>1);
+ const stepSize=1;
+ const scales=totalLen>600?[0.9,1.25]:[0.85,1.05,1.35,1.75];
+
+ for(const laneGap of [12,16]){
+   if(laneGap<minRun)continue;
+   const idealSquare=Math.sqrt(totalLen*laneGap*1.25);
+   const widths=scales.map(scale=>Math.round(idealSquare*scale));
+   if(strategy==='wide')for(const rows of [4,6,8,12])widths.push(Math.ceil((totalLen-(rows-1)*laneGap)/rows));
+   if(limits?.maxWidth)widths.unshift(limits.maxWidth-8);
+   for(const requested of new Set(widths)){
+     const baseW=Math.max(minRun+4,requested);
+     if(baseW>=totalLen-minRun)continue;
+
+     const path=[P(0,2)];
+     let curX=0,curY=2,dir=1,s=0,ok=true;
+     while(totalLen-s>baseW+laneGap+minRun){
+       const rem=totalLen-s;
+       const lo=Math.max(minRun,Math.floor(baseW*0.72));
+       const hi=Math.min(rem-laneGap-minRun,Math.ceil(baseW*1.28));
+       if(hi<lo){ok=false;break}
+
+       let bestLen=Math.min(hi,Math.max(lo,baseW)),bestScore=-Infinity;
+       for(let cand=lo;cand<=hi;cand+=stepSize){
+         const nextX=curX+dir*cand;
+         if(dir>0&&nextX>baseW+8||dir<0&&nextX<-8)continue;
+         const c1=cornerClearance(ds,chords,s+cand);
+         const c2=cornerClearance(ds,chords,s+cand+laneGap);
+         const widthPreference=-Math.abs(cand-baseW)*0.025;
+         const sc=Math.min(c1,c2)*2.4+Math.min(4,c1+c2)*0.4+widthPreference;
+         if(sc>bestScore){bestScore=sc;bestLen=cand}
+       }
+       curX+=dir*bestLen;
+       appendPoint(path,curX,curY);
+       curY+=laneGap;
+       appendPoint(path,curX,curY);
+       s+=bestLen+laneGap;
+       dir=-dir;
+     }
+     if(!ok)continue;
+     const tail=totalLen-s;
+     if(tail>=1){
+       appendPoint(path,curX+dir*tail,curY);
+       add(path,'自动盘绕回路');
+     }
+   }
+ }
+ return out;
+}
+
+// Extended periodic loop & shuttle search (supports up to 180 onset groups with >= 2-brick lane height)
+function extendedReusePaths(gs,cfg,end,minRun=8){
+ const pairs=new Map(),folds=new Map(),pad=BODY_HALF;
+ const cap=Math.min(gs.length,180);
+ for(let i=0;i<cap;i++)for(let j=i+1;j<cap;j++){
+   if(signature(gs[i])!==signature(gs[j]))continue;
+   const a=gs[i][0].d,b=gs[j][0].d,period=2*Math.round((b-a)/2);
+   if(period>=minRun*2)pairs.set(period,(pairs.get(period)||0)+1);
+   const r=Math.round((a+b+SIZE+2*pad)/2);
+   if(r>=minRun)folds.set(r,(folds.get(r)||0)+1);
+ }
+ const top=(m,n)=>[...m].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,n).map(x=>x[0]);
+ const out=[],seen=new Set();
+ const walk=(first,legs)=>{
+   const p=[P(0,2)];let left=end,i=0;
+   while(left>0&&p.length<140){
+     const [dx,dy,len]=i===0?first:legs[(i-1)%legs.length];
+     const n=Math.min(len,left),a=p.at(-1);
+     if(n<=0)return null;
+     appendPoint(p,a.x+dx*n,a.y+dy*n);left-=n;i++;
+   }
+   return left===0?p:null;
+ };
+ const add=(p,name)=>{if(!p||p.length<3)return;const k=JSON.stringify(p);if(!seen.has(k)){seen.add(k);out.push({path:p,name})}};
+
+ const left=Math.round(gs[0][0].d+SIZE/2+pad);
+ for(const r of top(folds,6)){
+   const span=r-left;
+   if(r>=end||span<minRun)continue;
+   add(walk([1,0,r],[[-1,0,end]]),'折返复用');
+   add(walk([1,0,r],[[-1,0,span],[1,0,span]]),'往返复用');
+ }
+ for(const perimeter of top(pairs,4)){
+   if(perimeter>=end||perimeter<Math.max(24,minRun*4))continue;
+   const semi=perimeter/2;
+   for(const height of new Set([Math.max(8,minRun,Math.floor(semi/3)),Math.max(12,minRun,Math.floor(semi/2))])){
+     const width=semi-height;
+     if(width<minRun||height<8)continue;
+     for(const lead of new Set([Math.max(minRun,width-4),Math.max(minRun,Math.ceil(width/2))])){
+       add(walk([1,0,lead],[[0,1,height],[-1,0,width],[0,-1,height],[1,0,width]]),'环形复用');
+     }
+   }
+ }
+ for(const run of findMotifs(gs).sort((a,b)=>b.n-a.n).slice(0,8)){
+   for(const h of new Set([Math.max(8,minRun),Math.max(12,minRun)]))for(const bias of [-2,0,2]){
+     const a=Math.max(0,Math.round(gs[run.i][0].d)+bias),b=Math.ceil(gs[run.i+run.n-1][0].d)+3;
+     add(lassoPath(a,b,2*Math.round(run.p/2),h,end,1),'乐句回环复用');
+   }
+ }
+ return out;
+}
+
+export function autoPlanRoute(score,cfg,options={}){
+ const strategy=options.strategy||'balanced';
+ if(options.board){
+   const c=options.useLimits?handConstraints(options.limits):null;
+   const b={...options.board};if(c){b.minRun=Math.max(b.minRun??1,c.minRun);b.maxTurns=Math.min(b.maxTurns??Infinity,c.maxTurns);b.tolerance=Math.min(b.tolerance??1,c.maxMs*cfg.speed/1000,WINDOW)}
+   const result=searchBoard(score,cfg,b),s=usage(result.plan),a=handAudit(score,cfg,result.plan);
+   const issues=c?violations(a,c):[],ok=result.feasible&&!issues.length;
+   return {...result,region:b.region,name:ok?'固定砖区演奏路线':'固定砖区（未找到合规跑法）',strategy,
+     feasible:ok,status:result.feasible&&!ok?'unknown':result.status,baseline:s,stats:s,handStats:a,hand:true,shared:s.reused>0,phrases:a.phrases,limits:c,issues};
+ }
+ const region=options.region?(options.region.rows?options.region:rasterizeRegion(options.region)):null;
+ const land=region?compileLand(region):null;
+ const legal=(path,tiles)=>!land||(land.legalPath(path)&&tiles.every(t=>land.tile(t)));
+ const basePath=straightPath(score,cfg);
+ const base=options.base||arrange(score,basePath,cfg);
+ const baseline=usage(base);
+ const gs=groupOnsets(base.goal);
+
+ // A noncompliant reference preview stays editable, but is never a feasible result.
+ const customLimits=options.useLimits?handConstraints(options.limits):null;
+ function outside(){
+   const reason='本轮未找到完整身位在场地内且可布砖的路线';
+   const plan={segs:[],goal:base.goal,events:[],tiles:[],report:compare(base.goal,[]),reasons:new Map()};
+   return {name:reason,reason,region,status:'unknown',feasible:false,strategy,path:[],plan,stats:usage(plan),baseline,issues:[reason],phrases:[]};
+ }
+ if(!gs.length){
+   if(!legal(basePath,base.tiles))return outside();
+   const audit=handAudit(score,cfg,base),issues=customLimits?violations(audit,customLimits):[];
+   return {region,name:issues.length?'静音直线（参考预览，超出限制）':'静音直线',strategy,feasible:!issues.length,status:issues.length?'unknown':'feasible',issues,limits:customLimits,path:basePath,plan:base,baseline,stats:baseline,handStats:audit,phrases:[]};
+ }
+ const minRun=customLimits?customLimits.minRun:(strategy==='wide'?12:strategy==='reuse'?4:8);
+ const totalLen=Math.max(basePath[1].x,Math.ceil(gs.at(-1)[0].d)+4);
+ let partial=null;
+ const cache=new Set();
+
+ const candidates=[],preciseSuffixes=[];
+
+
+ function admit(path,plan,name,meta={}){
+   if(!path||!plan)return;
+   path=cleanPath(path);
+   if(routeLength(plan.segs)<basePath[1].x-EPS&&complete(plan.report,plan.goal)){
+     path=quietTail(path,plan.tiles,cfg,basePath[1].x,Math.max(1,customLimits?.minRun??1));if(!path)return;
+   }
+   if(!legal(path,plan.tiles))return;
+   const key=JSON.stringify([path,plan.tiles.map(t=>[t.x,t.y,t.pitch])]);
+   const r=plan.report;
+   if(!complete(r,plan.goal)){
+     const defects=r.missing.length+r.extra.length+r.split.length;
+     if(!partial||defects<partial.defects)partial={path,plan,name,defects};
+     return;
+   }
+   if(cache.has(key))return;
+   const checked=checkedPlan(base.goal,path,plan.tiles,cfg);
+   if(!checked)return;
+   const st=usage(checked),audit=handAudit(score,cfg,checked);
+   const candidate={name,path,plan:checked,stats:st,minSeg:audit.minRun??routeLength(checked.segs),
+      meanMs:audit.meanMs,maxMs:audit.maxMs,phrases:audit.phrases,
+      shared:!!(meta.shared||audit.phrases.length||st.reused>0),handStats:audit};
+   cache.add(key);candidates.push(candidate);
+ }
+
+ // 1. Always include straight baseline as last-resort safety net
+ admit(basePath,base,'直线基准');
+
+ // Same precision pass for library songs, typed scores, MIDI and generated
+ // duets. Only propose extra bends when the baseline sacrifices onset timing.
+ if(!nearestEntries(base,cfg)){
+   for(const path of precisionTurns(base,totalLen,cfg,{minRun,maxTurns:customLimits?.maxTurns})){
+     const p=fitIntegerRoute(base.goal,segments(path),cfg,{allowTile:land?.tile,tolerance:Math.min(.5,customLimits?customLimits.maxMs*cfg.speed/1000:WINDOW),budget:320});
+     if(p){admit(path,p,'按起音间距转弯');if(preciseSuffixes.length<2)preciseSuffixes.push(path)}
+   }
+ }
+ // 2. Built-in local fold & compact loop search
+ const localCompact=compactPlan(score,cfg,base,false);
+ if(localCompact?.plan)admit(localCompact.path,localCompact.plan,localCompact.name);
+
+ // 3. Expose verified circuit alternatives to this strategy under its own limits.
+ let foundLongCircuit=false;
+ if(cfg.retrigger&&gs.length>=12){
+   const prio=strategy==='reuse'?'tiles':strategy==='wide'?'turns':'balanced';
+   const handLimits=customLimits||{minRun:Math.max(4,minRun),
+      maxTurns:strategy==='wide'?160:90,maxTiles:Math.max(500,base.goal.length),
+      maxArea:Math.min(10000000,Math.max(90000,Math.ceil(baseline.siteArea*2))),
+      maxMs:52,minBars:0,priority:prio};
+   const handRes=planHand(score,cfg,handLimits,base,{local:localCompact,
+     onCandidate:c=>admit(c.path,c.plan,c.name)});
+
+   if(handRes?.feasible&&handRes.plan){
+     admit(handRes.path,handRes.plan,handRes.name);
+     foundLongCircuit=handRes.plan.tiles.length<baseline.tiles*0.9;
+   }
+ }
+
+ // 4. Quiet-corner 2D serpentine folding (works on ANY song, with or without repeated bars)
+ if(!foundLongCircuit||gs.length<=140||strategy==='wide'){
+   const maxSerp=strategy==='wide'?12:gs.length>140?2:4;
+   for(const cand of serpentinePaths(gs,totalLen,Math.max(4,minRun),strategy,customLimits)){
+     const p=gs.length>140?arrangeOnRoute(base,cand.path,cfg,WINDOW):arrange(score,cand.path,cfg,{probe:true});
+     if(p)admit(cand.path,p,cand.name);
+     if((!p||!complete(p.report,base.goal)||!nearestEntries(p,cfg))&&(!land||land.legalPath(cand.path))){
+       const precise=fitIntegerRoute(base.goal,segments(cand.path),cfg,{tolerance:.5,allowTile:land?.tile,budget:90});
+       if(precise)admit(cand.path,precise,cand.name);
+     }
+     if(candidates.filter(c=>c.name==='自动盘绕回路').length>=maxSerp)break;
+   }
+ }
+
+ if(strategy==='wide'||customLimits?.maxWidth||customLimits?.maxHeight){
+   for(const path of evenSweeps(base.goal,totalLen,Math.max(4,minRun),customLimits?.maxWidth,customLimits?.maxHeight)){
+     const p=arrangeOnRoute(base,path,cfg,WINDOW);if(p)admit(path,p,'长直道等距盘绕');
+   }
+ }
+
+ // 5. Extended motif & periodic reuse search for short/medium scores
+ if(cfg.retrigger&&gs.length>2&&gs.length<=140){
+   const end=Math.min(basePath[1].x,Math.ceil(gs.at(-1)[0].d)+3);
+   for(const cand of extendedReusePaths(gs,cfg,end,Math.max(4,minRun))){
+     const p=arrangeOnRoute(base,cand.path,cfg,WINDOW)||(gs.length<=64?arrange(score,cand.path,cfg,{repair:false}):null);
+     if(p)admit(cand.path,p,cand.name);
+   }
+ }
+
+ if(gs.length<=180)for(const path of loopExitPaths(base.goal,cfg,totalLen)){
+   const p=arrangeOnRoute(base,path,cfg,WINDOW);if(p)admit(path,p,'循环后分支退出');
+ }
+
+ // 6. Cross-bar dense shared tile field (when strategy is 'shared' or 'reuse')
+ if(strategy==='shared'||strategy==='reuse'){
+   for(const sh of sharedFieldCandidates(score,base,cfg,basePath[1].x)){
+     admit(sh.path,sh.plan,sh.name,{shared:true});
+   }
+ }
+
+ if(preciseSuffixes.length){
+   const paths=new Map();
+   for(const c of [...candidates.filter(c=>c.stats.turns>0).sort((a,b)=>a.stats.siteArea-b.stats.siteArea),...serpentinePaths(gs,totalLen,Math.max(4,minRun),strategy,customLimits)])
+     if(!paths.has(JSON.stringify(c.path)))paths.set(JSON.stringify(c.path),c.path);
+   for(const pre of [...paths.values()].slice(0,6))for(const suffix of preciseSuffixes)for(const p of splicePrecisionSuffix(pre,suffix,minRun)){
+     if(land&&!land.legalPath(p))continue;
+     const fit=fitIntegerRoute(base.goal,segments(p),cfg,{tolerance:.5,allowTile:land?.tile,budget:100});if(fit)admit(p,fit.tiles,'错位布砖与分段折回');
+   }
+ }
+ // Filter by explicit user limits if custom limit drawer was applied
+ const pool=customLimits?candidates.filter(c=>!violations(c.handStats,customLimits).length):candidates.slice();
+ // Rank according to selected strategy
+ const baseSpan=Math.max(16,maxLinearSpan(baseline));
+ const scoreCandidate=c=>{
+   const s=c.stats;
+   const spanRatio=maxLinearSpan(s)/baseSpan;
+   const tileRatio=s.tiles/Math.max(1,baseline.tiles);
+   const shortPenalty=c.minSeg<minRun?(minRun-c.minSeg)*0.35:0;
+   const straightPenalty=(totalLen>24&&s.turns===0)?0.65:0;
+
+   if(strategy==='shared'){
+     return tileRatio*5 + spanRatio*0.4 + s.turns*0.0005 + c.meanMs*0.002;
+   }
+   if(strategy==='reuse'){
+     return tileRatio*3.6 + spanRatio*0.65 + (s.siteArea/Math.max(1,baseline.siteArea))*0.35 + shortPenalty + straightPenalty*0.5 + s.turns*0.004;
+   }
+   if(strategy==='wide'){
+     const tooTight=c.minSeg<12?(12-c.minSeg)*0.9:0;
+     return tooTight + tileRatio*1.1 + spanRatio*0.85 + s.turns*0.018 + straightPenalty;
+   }
+   // 'balanced': compact 2D shape + reasonable turns + tile reuse bonus
+   return .42*tileRatio+.36*s.siteArea/Math.max(1,baseline.siteArea)+.1*spanRatio+.22*s.turns/90+shortPenalty+straightPenalty*.5+c.meanMs*.0005;
+ };
+
+ const explicitKey={turns:'turns',tiles:'tiles',space:'siteArea'}[customLimits?.priority];
+ const strategyRank=(a,b)=>(explicitKey?a.stats[explicitKey]-b.stats[explicitKey]:0)||scoreCandidate(a)-scoreCandidate(b);
+ const rank=(a,b)=>options.preference==='route'?strategyRank(a,b)||compareTiming(a.handStats,b.handStats):compareTiming(a.handStats,b.handStats)||strategyRank(a,b);
+ // A recipe can contribute a useful walk even when its proposed brick array
+ // is imprecise. Refit representative alternative walks before choosing one.
+ const tested=new Set();let remaining=5;
+ for(const c of [...candidates].sort((a,b)=>customLimits?violations(a.handStats,customLimits).length-violations(b.handStats,customLimits).length||rank(a,b):rank(a,b))){
+   const key=JSON.stringify(c.path);
+   if(!remaining||c.plan.segs.length===1||tested.has(key)||nearestEntries(c.plan,cfg))continue;
+   tested.add(key);remaining--;
+   const p=fitIntegerRoute(base.goal,c.plan.segs,cfg,{allowTile:land?.tile,tolerance:Math.min(.5,customLimits?customLimits.maxMs*cfg.speed/1000:WINDOW),budget:200});
+   if(!p)continue;
+   const a=handAudit(score,cfg,p);if(customLimits&&violations(a,customLimits).length)continue;
+   pool.push({...c,plan:p,stats:usage(p),handStats:a,meanMs:a.meanMs,maxMs:a.maxMs,shared:a.reused>0,phrases:a.phrases});
+ }
+ // Keep the existing editable preview on failure; never report it as a feasible answer.
+ if(!pool.length){
+   if(land&&!candidates.length&&!partial)return outside();
+   const c=candidates.slice().sort((a,b)=>customLimits?violations(a.handStats,customLimits).length-violations(b.handStats,customLimits).length:0)[0]||partial||{name:'直线基准',path:basePath,plan:base};
+   const issues=customLimits&&c.handStats?violations(c.handStats,customLimits):[];
+   return {...c,region,name:c.name+'（参考预览，'+(issues.length?issues.join('，'):'未找到完整匹配')+'）',
+     status:'unknown',feasible:false,strategy,baseline,stats:usage(c.plan),limits:customLimits,issues,phrases:c.phrases||[]};
+ }
+ pool.sort(rank);
+ let best=pool[0];
+ const walk=improveWalk(best,cfg,{minRun:customLimits?.minRun||0});
+ const improved=refineCorridors(walk,cfg,{objective:strategy,passes:4,accept:p=>{
+   const a=handAudit(score,cfg,p);return (!customLimits||!violations(a,customLimits).length)&&a.repeatBars>=best.handStats.repeatBars;
+ }});
+ if(improved!==best&&legal(improved.path,improved.plan.tiles)){
+   const audit=handAudit(score,cfg,improved.plan);
+   const candidate={...improved,stats:usage(improved.plan),meanMs:audit.meanMs,maxMs:audit.maxMs,handStats:audit,phrases:audit.phrases};
+   if((!customLimits||!violations(audit,customLimits).length)&&rank(candidate,best)<=EPS)best=candidate;
+ }
+ const refined=refinePlacement(best.plan,cfg,land?.tile,explicitKey==='tiles'||['reuse','shared'].includes(strategy));
+ if(refined){
+   const a=handAudit(score,cfg,refined);
+   if(a.repeatBars>=best.handStats.repeatBars&&(!customLimits||!violations(a,customLimits).length)){
+     const st=usage(refined),candidate={...best,plan:refined,stats:st,handStats:a,meanMs:a.meanMs,maxMs:a.maxMs,phrases:a.phrases,shared:best.shared||st.reused>0};
+     if(rank(candidate,best)<=EPS)best=candidate;
+   }
+ }
+ return {
+   name:best.name,region,status:'feasible',preference:options.preference??'timing',
+   strategy,
+   feasible:true,
+   shared:best.shared,
+   hand:true,
+   path:best.path,
+   plan:best.plan,
+   baseline,
+   stats:best.stats,
+   handStats:best.handStats,
+   phrases:best.phrases,
+   limits:customLimits
+ };
+}
+
+export {searchBoard};

@@ -1,0 +1,642 @@
+{
+  "title": "星砖 · 两圈后向上退出",
+  "physicsVersion": 2,
+  "region": {
+    "origin": {
+      "x": -2,
+      "y": -12
+    },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      ".....####.......",
+      ".....####.......",
+      ".....####.......",
+      ".....####.......",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "runner": {
+    "shape": "square",
+    "width": 4,
+    "height": 4,
+    "waypointAnchor": "center",
+    "triggerWidth": 4,
+    "edgeTolerance": 0
+  },
+  "siteBounds": {
+    "x": -2,
+    "y": -12,
+    "X": 14,
+    "Y": 14,
+    "area": 416,
+    "span": 26
+  },
+  "solverStatus": "feasible",
+  "issues": [],
+  "units": "小格；左上角为砖坐标，X 向右、Y 向下",
+  "settings": {
+    "speed": 19.4,
+    "bpm": 97,
+    "width": 4,
+    "edge": 0,
+    "cooldown": 0,
+    "retrigger": true,
+    "voices": 0
+  },
+  "beats": 9.25,
+  "planningLimits": null,
+  "handAudit": {
+    "tiles": 5,
+    "width": 15,
+    "height": 23,
+    "area": 345,
+    "occupied": 80,
+    "siteWidth": 16,
+    "siteHeight": 26,
+    "siteArea": 416,
+    "turns": 7,
+    "reused": 4,
+    "revisits": 4,
+    "minRun": 12,
+    "meanMs": 1.2208638071479384e-13,
+    "maxMs": 8.881784197001252e-13,
+    "repeatBars": 0,
+    "reversals": 0,
+    "missed": 0,
+    "extra": 0,
+    "split": 0
+  },
+  "stats": {
+    "tiles": 5,
+    "width": 15,
+    "height": 23,
+    "area": 345,
+    "occupied": 80,
+    "siteWidth": 16,
+    "siteHeight": 26,
+    "siteArea": 416,
+    "turns": 7,
+    "reused": 4,
+    "revisits": 4
+  },
+  "check": {
+    "bodyInRegion": true,
+    "controlsReplayed": true,
+    "targets": 9,
+    "triggers": 9,
+    "missing": 0,
+    "extra": 0,
+    "split": 0,
+    "meanAbsoluteMs": 1.2208638071479384e-13,
+    "maxAbsoluteMs": 7.325182842887631e-13
+  },
+  "phrases": [],
+  "tiles": [
+    {
+      "id": 1,
+      "pitch": 4,
+      "x": 1,
+      "y": -9
+    },
+    {
+      "id": 2,
+      "pitch": 0,
+      "x": 5,
+      "y": -1
+    },
+    {
+      "id": 3,
+      "pitch": 3,
+      "x": -1,
+      "y": 3
+    },
+    {
+      "id": 4,
+      "pitch": 1,
+      "x": 10,
+      "y": 5
+    },
+    {
+      "id": 5,
+      "pitch": 2,
+      "x": 3,
+      "y": 10
+    }
+  ],
+  "path": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 12,
+      "y": 0
+    },
+    {
+      "x": 12,
+      "y": 12
+    },
+    {
+      "x": 0,
+      "y": 12
+    },
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 12,
+      "y": 0
+    },
+    {
+      "x": 12,
+      "y": 12
+    },
+    {
+      "x": 0,
+      "y": 12
+    },
+    {
+      "x": 0,
+      "y": -10
+    }
+  ],
+  "segments": [
+    {
+      "order": 1,
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "to": {
+        "x": 12,
+        "y": 0
+      },
+      "key": "向右 D",
+      "keys": [
+        "D"
+      ],
+      "distance": 12,
+      "seconds": 0.6185567010309279,
+      "at": 0,
+      "until": 0.6185567010309279,
+      "next": "S",
+      "notes": [
+        {
+          "tile": 2,
+          "pitch": 1,
+          "distance": 3,
+          "seconds": 0.15463917525773196
+        }
+      ],
+      "junctionVisits": [
+        {
+          "x": 0,
+          "y": 0,
+          "at": 0,
+          "seconds": 0,
+          "visit": 1,
+          "from": null,
+          "next": "D",
+          "action": "起跑"
+        }
+      ]
+    },
+    {
+      "order": 2,
+      "from": {
+        "x": 12,
+        "y": 0
+      },
+      "to": {
+        "x": 12,
+        "y": 12
+      },
+      "key": "向下 S",
+      "keys": [
+        "S"
+      ],
+      "distance": 12,
+      "seconds": 0.6185567010309279,
+      "at": 12,
+      "until": 1.2371134020618557,
+      "next": "A",
+      "notes": [
+        {
+          "tile": 4,
+          "pitch": 2,
+          "distance": 15,
+          "seconds": 0.7731958762886598
+        }
+      ],
+      "junctionVisits": []
+    },
+    {
+      "order": 3,
+      "from": {
+        "x": 12,
+        "y": 12
+      },
+      "to": {
+        "x": 0,
+        "y": 12
+      },
+      "key": "向左 A",
+      "keys": [
+        "A"
+      ],
+      "distance": 12,
+      "seconds": 0.6185567010309279,
+      "at": 24,
+      "until": 1.8556701030927836,
+      "next": "W",
+      "notes": [
+        {
+          "tile": 5,
+          "pitch": 3,
+          "distance": 27,
+          "seconds": 1.3917525773195878
+        }
+      ],
+      "junctionVisits": []
+    },
+    {
+      "order": 4,
+      "from": {
+        "x": 0,
+        "y": 12
+      },
+      "to": {
+        "x": 0,
+        "y": 0
+      },
+      "key": "向上 W",
+      "keys": [
+        "W"
+      ],
+      "distance": 12,
+      "seconds": 0.6185567010309279,
+      "at": 36,
+      "until": 2.4742268041237114,
+      "next": "D",
+      "notes": [
+        {
+          "tile": 3,
+          "pitch": 4,
+          "distance": 39,
+          "seconds": 2.0103092783505154
+        }
+      ],
+      "junctionVisits": [
+        {
+          "x": 0,
+          "y": 0,
+          "at": 48,
+          "seconds": 2.4742268041237114,
+          "visit": 2,
+          "from": "W",
+          "next": "D",
+          "action": "换 D"
+        }
+      ]
+    },
+    {
+      "order": 5,
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "to": {
+        "x": 12,
+        "y": 0
+      },
+      "key": "向右 D",
+      "keys": [
+        "D"
+      ],
+      "distance": 12,
+      "seconds": 0.6185567010309279,
+      "at": 48,
+      "until": 3.0927835051546393,
+      "next": "S",
+      "notes": [
+        {
+          "tile": 2,
+          "pitch": 1,
+          "distance": 51,
+          "seconds": 2.6288659793814433
+        }
+      ],
+      "junctionVisits": []
+    },
+    {
+      "order": 6,
+      "from": {
+        "x": 12,
+        "y": 0
+      },
+      "to": {
+        "x": 12,
+        "y": 12
+      },
+      "key": "向下 S",
+      "keys": [
+        "S"
+      ],
+      "distance": 12,
+      "seconds": 0.6185567010309279,
+      "at": 60,
+      "until": 3.711340206185567,
+      "next": "A",
+      "notes": [
+        {
+          "tile": 4,
+          "pitch": 2,
+          "distance": 63,
+          "seconds": 3.2474226804123716
+        }
+      ],
+      "junctionVisits": []
+    },
+    {
+      "order": 7,
+      "from": {
+        "x": 12,
+        "y": 12
+      },
+      "to": {
+        "x": 0,
+        "y": 12
+      },
+      "key": "向左 A",
+      "keys": [
+        "A"
+      ],
+      "distance": 12,
+      "seconds": 0.6185567010309279,
+      "at": 72,
+      "until": 4.3298969072164954,
+      "next": "W",
+      "notes": [
+        {
+          "tile": 5,
+          "pitch": 3,
+          "distance": 75,
+          "seconds": 3.8659793814432994
+        }
+      ],
+      "junctionVisits": []
+    },
+    {
+      "order": 8,
+      "from": {
+        "x": 0,
+        "y": 12
+      },
+      "to": {
+        "x": 0,
+        "y": -10
+      },
+      "key": "向上 W",
+      "keys": [
+        "W"
+      ],
+      "distance": 22,
+      "seconds": 1.1340206185567012,
+      "at": 84,
+      "until": 5.463917525773196,
+      "next": null,
+      "notes": [
+        {
+          "tile": 3,
+          "pitch": 4,
+          "distance": 87,
+          "seconds": 4.484536082474227
+        },
+        {
+          "tile": 1,
+          "pitch": 5,
+          "distance": 99,
+          "seconds": 5.103092783505155
+        }
+      ],
+      "junctionVisits": [
+        {
+          "x": 0,
+          "y": 0,
+          "at": 96,
+          "seconds": 4.948453608247423,
+          "visit": 3,
+          "from": "W",
+          "next": "W",
+          "action": "保持 W"
+        }
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 0,
+      "y": 0,
+      "visits": [
+        {
+          "at": 0,
+          "seconds": 0,
+          "visit": 1,
+          "from": null,
+          "next": "D",
+          "action": "起跑"
+        },
+        {
+          "at": 48,
+          "seconds": 2.4742268041237114,
+          "visit": 2,
+          "from": "W",
+          "next": "D",
+          "action": "换 D"
+        },
+        {
+          "at": 96,
+          "seconds": 4.948453608247423,
+          "visit": 3,
+          "from": "W",
+          "next": "W",
+          "action": "保持 W"
+        }
+      ]
+    }
+  ],
+  "measures": [
+    {
+      "bar": 1,
+      "from": 0,
+      "until": 51,
+      "visits": [
+        2,
+        4,
+        5,
+        3
+      ]
+    },
+    {
+      "bar": 2,
+      "from": 51,
+      "until": 99,
+      "visits": [
+        2,
+        4,
+        5,
+        3
+      ]
+    },
+    {
+      "bar": 3,
+      "from": 99,
+      "until": 106,
+      "visits": [
+        1
+      ]
+    }
+  ],
+  "onsets": [
+    {
+      "note": 1,
+      "beat": 0.25,
+      "length": 1,
+      "pitch": 1,
+      "part": "主旋律",
+      "goalSeconds": 0.15463917525773196,
+      "actualSeconds": 0.15463917525773196,
+      "tile": 2
+    },
+    {
+      "note": 2,
+      "beat": 1.25,
+      "length": 1,
+      "pitch": 2,
+      "part": "主旋律",
+      "goalSeconds": 0.7731958762886598,
+      "actualSeconds": 0.7731958762886598,
+      "tile": 4
+    },
+    {
+      "note": 3,
+      "beat": 2.25,
+      "length": 1,
+      "pitch": 3,
+      "part": "主旋律",
+      "goalSeconds": 1.3917525773195876,
+      "actualSeconds": 1.3917525773195878,
+      "tile": 5
+    },
+    {
+      "note": 4,
+      "beat": 3.25,
+      "length": 1,
+      "pitch": 4,
+      "part": "主旋律",
+      "goalSeconds": 2.0103092783505154,
+      "actualSeconds": 2.0103092783505154,
+      "tile": 3
+    },
+    {
+      "note": 5,
+      "beat": 4.25,
+      "length": 1,
+      "pitch": 1,
+      "part": "主旋律",
+      "goalSeconds": 2.6288659793814433,
+      "actualSeconds": 2.6288659793814433,
+      "tile": 2
+    },
+    {
+      "note": 6,
+      "beat": 5.25,
+      "length": 1,
+      "pitch": 2,
+      "part": "主旋律",
+      "goalSeconds": 3.247422680412371,
+      "actualSeconds": 3.2474226804123716,
+      "tile": 4
+    },
+    {
+      "note": 7,
+      "beat": 6.25,
+      "length": 1,
+      "pitch": 3,
+      "part": "主旋律",
+      "goalSeconds": 3.865979381443299,
+      "actualSeconds": 3.8659793814432994,
+      "tile": 5
+    },
+    {
+      "note": 8,
+      "beat": 7.25,
+      "length": 1,
+      "pitch": 4,
+      "part": "主旋律",
+      "goalSeconds": 4.484536082474227,
+      "actualSeconds": 4.484536082474227,
+      "tile": 3
+    },
+    {
+      "note": 9,
+      "beat": 8.25,
+      "length": 1,
+      "pitch": 5,
+      "part": "主旋律",
+      "goalSeconds": 5.103092783505154,
+      "actualSeconds": 5.103092783505155,
+      "tile": 1
+    }
+  ],
+  "layoutStatus": "OPTIMAL",
+  "layoutScope": "本候选路线、当前匹配域内的整数模型",
+  "assignmentEnumerationTruncated": false,
+  "initialCandidate": {
+    "tiles": 5,
+    "turns": 7
+  },
+  "pipeline": {
+    "w9Calls": 63,
+    "layouts": 28,
+    "verified": 1,
+    "repairs": 20,
+    "cpSatStatuses": {
+      "UNCOVERED": 27,
+      "OPTIMAL": 1
+    },
+    "alnsWeights": {
+      "destroy": [
+        0.2959556579589844,
+        0.17990970611572266
+      ],
+      "repair": [
+        0.14901065826416016,
+        0.3070793151855469
+      ]
+    },
+    "seed": 42,
+    "elapsedSeconds": 0.057
+  }
+}

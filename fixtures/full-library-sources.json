@@ -1,0 +1,166 @@
+{
+  "canon": {
+    "file": "canon.mxl",
+    "edition": "MuseTrainer · D 大调钢琴编配",
+    "url": "https://musetrainer.github.io/library/scores/Canon_in_D.mxl",
+    "shift": -2,
+    "measures": 102,
+    "handCounts": [
+      786,
+      803
+    ],
+    "notes": 1589,
+    "sha256": "23762273abf1d6bd7001c89dc620bee6accf0045573078e2865e086df2f1bb14",
+    "staffInfo": "两个记录声部 · 1589 音"
+  },
+  "elise": {
+    "file": "elise.mxl",
+    "edition": "MuseTrainer · WoO 59",
+    "url": "https://musetrainer.github.io/library/scores/Fur_Elise.mxl",
+    "shift": 0,
+    "measures": 106,
+    "handCounts": [
+      514,
+      387
+    ],
+    "notes": 901,
+    "sha256": "21787ffe3196193718ecfdca7c8b631d63d7fe66b532635f4c5e9cab039c524f",
+    "staffInfo": "两个记录声部 · 901 音"
+  },
+  "minuet": {
+    "file": "minuet.mxl",
+    "edition": "MuseTrainer · BWV Anh. 114",
+    "url": "https://musetrainer.github.io/library/scores/Bach_Minuet_in_G_Major_BWV_Anh._114.mxl",
+    "shift": -7,
+    "measures": 32,
+    "handCounts": [
+      129,
+      75
+    ],
+    "notes": 204,
+    "sha256": "490aba9a679e06429e0b7e6e58e50701658389d64c3b5c91511af3ec68355b4d",
+    "staffInfo": "两个记录声部 · 204 音"
+  },
+  "mariage": {
+    "file": "mariage.mxl",
+    "edition": "MuseTrainer · Mariage d’amour",
+    "url": "https://musetrainer.github.io/library/scores/Mariage_dAmour.mxl",
+    "shift": 2,
+    "measures": 83,
+    "handCounts": [
+      911,
+      715
+    ],
+    "notes": 1626,
+    "sha256": "e67e5ad00bd058d51fad7c8a8773fac584d56e35e330870762115e858823f0ea",
+    "staffInfo": "两个记录声部 · 1626 音"
+  },
+  "mozart-k545": {
+    "file": "mozart-k545.mxl",
+    "edition": "K.545 第一乐章 · musetrainer / Piano: Soloist",
+    "url": "https://pianosoloist.app/songs/mozart-sonata-k545-1st",
+    "shift": 0,
+    "measures": 73,
+    "handCounts": [
+      696,
+      678
+    ],
+    "notes": 1374,
+    "sha256": "6bba95fc4775431e91f1003deefe991ec9e0d0333f1e08d2390d2d80fe236486",
+    "staffInfo": "两个记录声部 · 1374 音"
+  },
+  "summer": {
+    "file": "summer.mid",
+    "edition": "fkxxyz · 独立旋律轨与伴奏轨",
+    "url": "https://github.com/fkxxyz/simp-score",
+    "shift": -2,
+    "measures": 54,
+    "handCounts": [
+      701,
+      537
+    ],
+    "notes": 1238,
+    "sha256": "f671a51fc893fdfe4aaad4257e47089ebc5fe203a06c5aff3baf462b31ade6ce",
+    "staffInfo": "两个记录声部 · 1238 音"
+  },
+  "laputa": {
+    "file": "laputa.mid",
+    "edition": "Ichigo’s Sheet Music · Laputa Theme 钢琴版",
+    "url": "https://ichigos.com/sheets/36",
+    "shift": -3,
+    "measures": 55,
+    "handCounts": [
+      159,
+      197
+    ],
+    "notes": 356,
+    "sha256": "0b347620ddc517df28358c729fe46b2dee2ab1e9243abe02f06793f8e10591a3",
+    "staffInfo": "两个记录声部 · 356 音"
+  },
+  "childhood": {
+    "file": "childhood.mxl",
+    "edition": "Thulium Music · 双钢琴声部记谱版",
+    "url": "https://github.com/obstudio/ThuliumMusic-WL/blob/9c379d479a54767e6aa4c7215287fc741fc32b04/Songs/Souvenirs_D%27enfance.tm",
+    "shift": -7,
+    "measures": 52,
+    "handCounts": [
+      399,
+      389
+    ],
+    "notes": 788,
+    "sha256": "8285b236b27eb18f063f24d04ff11af2f05d72b96c5c72d43eb4c9f22b73449e",
+    "staffInfo": "两个记录声部 · 788 音",
+    "warning": "按两条钢琴声部转换，琶音保留和弦音，不额外模拟滚奏延迟。"
+  },
+  "river": {
+    "file": "river.mxl",
+    "edition": "PDMX · 谱号 5905914 · A 调双谱表",
+    "url": "https://zenodo.org/records/15571083",
+    "shift": 3,
+    "measures": 46,
+    "handCounts": [
+      528,
+      297
+    ],
+    "notes": 825,
+    "sha256": "15f4d7c47004ba92f409bb545e3a09cf2e8e7c2bc7d33675204f45b46233d05f",
+    "staffInfo": "两个记录声部 · 825 音",
+    "datasetRecord": "10.5281/zenodo.15571083"
+  },
+  "kiss": {
+    "file": "kiss.mxl",
+    "edition": "Shigeo Ida 编配 · PDMX 谱号 5981064 · G 调",
+    "url": "https://zenodo.org/records/15571083",
+    "shift": -7,
+    "measures": 68,
+    "handCounts": [
+      595,
+      469
+    ],
+    "notes": 1064,
+    "sha256": "bd49ea79cae80115d12576d9939628c15b5c0ceab223990fff8c8cf81b13cf61",
+    "staffInfo": "两个记录声部 · 1064 音",
+    "datasetRecord": "10.5281/zenodo.15571083"
+  },
+  "wind": {
+    "file": "wind.mid",
+    "edition": "荼苏 · 双琴键盘编配（SkyStudio v3）",
+    "url": "https://github.com/Ai-Vonie/Sky1984-Sheets-Collection/blob/fdf69c6ed0ba8e9804a03e3e240eec31fb3056ea/Songs/Chinese/F/%E9%A3%8E%E5%B1%85%E4%BD%8F%E7%9A%84%E8%A1%97%E9%81%93%20_~%7B%5B%23v3%5D%7D~_.txt",
+    "shift": 2,
+    "measures": 83,
+    "handCounts": [
+      450,
+      591
+    ],
+    "notes": 1041,
+    "sha256": "f6d853f8676b6424e384181a4da9e023e9a5f65b5e9254f6b44e028e064eab84",
+    "staffInfo": "两个记录声部 · 1041 音",
+    "labels": [
+      "琴轨一",
+      "琴轨二"
+    ],
+    "warning": "此键盘编配保留两轨实录起音。文件没有释键时刻，试听用一列（¼ 拍）发音，首键按 B♭3 定位。",
+    "referenceUrl": "https://flandre-scarlet.moe/blog/music-room/",
+    "attackOnly": true
+  }
+}

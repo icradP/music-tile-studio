@@ -1,0 +1,73 @@
+// Closed returns between occurrences of a motif, with long straight approaches.
+// The same fixed physical tiles must play both visits. All candidates are
+// independently replayed against the complete score before they are admitted.
+import {P,SIZE,EPS,candidates,groupOnsets,segments,routeLength,simulate,compare,overlaps} from './model-core.js';
+import {freeStraight} from './free-straight.js';
+import {phraseIndex} from './phrase-index.js';
+const sig=g=>g.map(n=>n.pitch+':'+n.length.toFixed(5)).sort().join('+');
+export function findMotifs(gs){
+ const word=gs.map(sig),pairs=[],postings=new Map(),keys=[];
+ for(let i=0;i+2<gs.length;i++){
+   const k=word[i]+'|'+word[i+1]+'|'+word[i+2];keys[i]=k;
+   if(!postings.has(k))postings.set(k,[]);postings.get(k).push(i);
+ }
+ for(let i=0;i<keys.length;i++)for(const j of postings.get(keys[i])){
+   if(j<i+3)continue;
+   const p=gs[j][0].d-gs[i][0].d;
+   if(i&&word[i-1]===word[j-1]&&Math.abs(gs[j-1][0].d-gs[i-1][0].d-p)<EPS)continue;
+   let n=0;while(i+n<j&&j+n<gs.length&&word[i+n]===word[j+n]&&Math.abs(gs[j+n][0].d-gs[i+n][0].d-p)<EPS)n++;
+   if(n>=3)pairs.push({i,j,n,p});
+ }
+ return pairs;
+}
+export function arrangeOnRoute(base,path,cfg,limit=1,allowTile=null){
+ const segs=Array.isArray(path)?segments(path):path.segs,goal=base.goal,len=routeLength(segs),tiles=[],notesByPitch=Array.from({length:8},()=>[]),matched=new Set(),atBeat=new Map(),sides=new Map();
+ if(segs.length===1){const p=freeStraight(goal,segs,cfg,{allowTile,tolerance:limit});if(p)return p}
+ for(const g of groupOnsets(goal))g.forEach((n,i)=>{notesByPitch[n.pitch].push(n);sides.set(n.id,(i-(g.length-1)/2)*SIZE)});
+ // Four-cell hash buckets accelerate overlap queries; candidate coordinates remain integer small cells.
+ const byCell=new Map(),cell=(x,y)=>Math.floor(x/4)+','+Math.floor(y/4);
+ for(const t of goal){
+   if(matched.has(t.id))continue;
+   let best=null;
+   for(const c of candidates(t,segs,cfg,sides.get(t.id),limit)){
+     if(allowTile&&!allowTile(c))continue;
+     const existing=byCell.get(cell(c.x,c.y));if(existing?.some(o=>overlaps(o,c)))continue;
+     const tile={id:tiles.length+1,pitch:t.pitch,x:c.x,y:c.y};
+     const hits=simulate([tile],segs,cfg),taken=[];let worst=0,sum=0,valid=true;
+     for(const e of hits){
+       const pool=notesByPitch[t.pitch];let l=0,r=pool.length;
+       while(l<r){const mid=(l+r)>>1;if(pool[mid].d<e.d)l=mid+1;else r=mid}
+       let pick=null,delta=Infinity;
+       for(let k=Math.max(0,l-1);k<=Math.min(l,pool.length-1);k++){
+         const q=pool[k],v=Math.abs(q.d-e.d);
+         if(v<=limit+EPS&&v<delta&&!matched.has(q.id)&&!taken.some(a=>a.q.id===q.id)&&(!atBeat.has(q.beat)||Math.abs(atBeat.get(q.beat)-e.d)<EPS)){pick=q;delta=v}
+       }
+       if(!pick){valid=false;break}taken.push({q:pick,d:e.d});worst=Math.max(worst,delta);sum+=delta;
+     }
+     if(!valid||!taken.some(o=>o.q.id===t.id))continue;
+     const cost=worst*10+sum/taken.length+c.cost;
+     if(!best||cost<best.cost)best={tile,taken,cost};
+     if(c.cost===0&&worst<=.5+EPS)break;
+   }
+   if(!best)return null;
+   const {tile,taken}=best;tiles.push(tile);
+   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const key=cell(tile.x+i*4,tile.y+j*4);if(!byCell.has(key))byCell.set(key,[]);byCell.get(key).push(tile)}
+   for(const o of taken){matched.add(o.q.id);atBeat.set(o.q.beat,o.d)}
+ }
+ const events=simulate(tiles,segs,cfg),report=compare(goal,events,len);
+ if(report.extra.length||report.split.length||report.missing.length)return null;
+ return {tiles,segs,events,report,goal,reasons:new Map()};
+}
+export function appendPoint(path,x,y){
+ const a=path.at(-1),p=P(x,y);if(a&&a.x===x&&a.y===y)return;
+ const b=path.at(-2);if(b&&((b.x===x&&a.x===x&&(y-a.y)*(a.y-b.y)>0)||(b.y===y&&a.y===y&&(x-a.x)*(a.x-b.x)>0)))path.pop();
+ path.push(p);
+}
+// A straight motif is played eastbound; its interlude leads back to its entrance.
+// On the second visit, continue east instead of turning at the end of the motif.
+export function lassoPath(a,b,period,h,end,sign){
+ const R=b-a,K=period/2-R-2*h,path=[P(0,0)];
+ if(K<1)return null;
+ appendPoint(path,b,0);appendPoint(path,b,sign*h);appendPoint(path,b+K,sign*h);appendPoint(path,b+K,sign*2*h);
+ appendPoint(path,a,sign*2*h);appendPoint(path,a,0);appendPoint(path,end-period,0);return path;
+}
