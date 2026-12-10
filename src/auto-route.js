@@ -290,7 +290,7 @@ export function autoPlanRoute(score,cfg,options={}){
      if(!paths.has(JSON.stringify(c.path)))paths.set(JSON.stringify(c.path),c.path);
    for(const pre of [...paths.values()].slice(0,6))for(const suffix of preciseSuffixes)for(const p of splicePrecisionSuffix(pre,suffix,minRun)){
      if(land&&!land.legalPath(p))continue;
-     const fit=fitIntegerRoute(base.goal,segments(p),cfg,{tolerance:.5,allowTile:land?.tile,budget:100});if(fit)admit(p,fit.tiles,'错位布砖与分段折回');
+     const fit=fitIntegerRoute(base.goal,segments(p),cfg,{tolerance:.5,allowTile:land?.tile,budget:100});if(fit)admit(p,fit,'错位布砖与分段折回');
    }
  }
  // Filter by explicit user limits if custom limit drawer was applied

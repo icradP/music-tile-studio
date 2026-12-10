@@ -142,7 +142,11 @@ try{
  await click('#auto-chord');
  const chordStr=await js('document.querySelector("#accompaniment").value');
  assert.match(chordStr,/\|/);
- assert.match(await txt('#score-count'),/双音步/);
+ assert.match(await txt('#score-count'),/^11 音 · 8 拍 · 3 双音步$/);
+ await click('#voice-texture [data-texture="solo"]');
+ assert.match(await txt('#score-count'),/^8 音 · 8 拍$/);
+ await click('#voice-texture [data-texture="full"]');
+ assert.match(await txt('#score-count'),/^16 音 · 8 拍 · 8 双音步$/);
  // Rearrange already-converted dual-track song on timeline: cut bar 2 [2.0s .. 4.0s] -> 1 bar (4 beats), then undo!
  const tlBox2=await js('(()=>{const r=document.querySelector("#timeline").getBoundingClientRect();return {x:r.x,y:r.y+r.height*0.65,w:r.width}})()');
  const cutX0=tlBox2.x+16+(2.0/4.0)*(tlBox2.w-32),cutX1=tlBox2.x+16+(4.0/4.0)*(tlBox2.w-32);
@@ -458,7 +462,13 @@ try{
  const fLong=join(tmp,'整首回归.musicxml');await writeFile(fLong,longXml);
  const dt=await rpc('DOM.getDocument'),wholeInput=await rpc('DOM.querySelector',{nodeId:dt.root.nodeId,selector:'#whole-file'});
  await rpc('DOM.setFileInputFiles',{files:[fLong],nodeId:wholeInput.nodeId});await waitText('#piano-detail',/170 小节 \/ 850 个原谱音/);
- await waitText('#status',/850 \/ 850/);const localUrl=await js('location.href');assert.match(localUrl,/example=local-/);
+ await waitText('#status',/850 \/ 850/);assert.match(await txt('#fit-summary'),/突出主旋律·轻伴奏：保留主旋律 680 音＋低位轻伴奏 170 音/);
+ assert.match(await txt('#score-count'),/170 双音步/);
+ await click('#piano-texture [data-texture="solo"]');await waitText('#status',/680 \/ 680/);
+ assert.match(await txt('#fit-summary'),/纯主旋律：保留单线条主旋律 680 音/);
+ await click('#piano-texture [data-texture="full"]');
+ await waitText('#status',/850 \/ 850/);assert.doesNotMatch(await txt('#score-count'),/双音步/);
+ const localUrl=await js('location.href');assert.match(localUrl,/example=local-/);assert.match(localUrl,/texture=full/);
  await rpc('Page.navigate',{url:localUrl});await waitText('#piano-detail',/170 小节 \/ 850 个原谱音/);await waitText('#status',/850 \/ 850/);
  await fill('#piano-from','169');await fill('#piano-to','170');await click('#piano-range');await click('#convert-solo');
  assert.match(await txt('#voice-method'),/主旋律 8 音，伴奏 0 音/);await click('#convert-dual');assert.equal(await js(q('#voice-second-wrap')+'.hidden'),false);

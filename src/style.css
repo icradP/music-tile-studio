@@ -1101,6 +1101,7 @@ textarea[readonly] { background-color: #f4efe1; color: var(--ink-soft); }
   border-radius: 999px;
 }
 .segmented.mini button { padding: 4px 10px; font-size: 11.5px; }
+.segmented.texture-switch { flex-wrap: wrap; max-width: 100%; }
 .segmented .active {
   background: var(--paper);
   color: var(--clover-deep);

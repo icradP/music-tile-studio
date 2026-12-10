@@ -108,6 +108,11 @@
 
       <div class="piano-row piano-row-split">
         <div class="piano-fit-controls">
+          <div class="segmented mini texture-switch" id="piano-texture" role="group" aria-label="单八度主旋律保护档位">
+            <button type="button" data-texture="melody-first" class="active" title="严禁伴奏音高于主旋律；旋律密集处只留强拍低音，长音与休止处轻补分解音">突出主旋律·轻伴奏</button>
+            <button type="button" data-texture="solo" title="只保留单线条主旋律铺砖，剔除全部伴奏与内声部填充">纯主旋律</button>
+            <button type="button" data-texture="full" title="完整保留原谱双轨与多音和弦折叠进单八度">原谱全双轨</button>
+          </div>
           <label class="select-pill compact-pill"><span class="pill-prefix">跑砖用谱</span><select id="score-fit"><option value="playable">自动适配八音砖</option><option value="transpose">只移调，保留原节奏</option><option value="strict">谱源原设定</option></select></label>
           <label id="score-key-wrap" class="select-pill compact-pill"><span class="pill-prefix">移调</span><select id="score-key" aria-label="跑砖移调半音"><option value="auto">自动选调</option></select></label>
         </div>
@@ -206,6 +211,11 @@
         <span id="voice-count" class="meta-pill"></span>
       </div>
       <div class="voice-actions">
+        <div class="segmented mini texture-switch" id="voice-texture" role="group" aria-label="跑砖声部主次档位">
+          <button type="button" data-texture="melody-first" class="active">突出主旋律·轻伴奏</button>
+          <button type="button" data-texture="solo">纯主旋律</button>
+          <button type="button" data-texture="full">原谱全双轨</button>
+        </div>
         <label class="select-pill compact-pill"><span class="pill-prefix">旋律来源</span><select id="melody-source"><option value="auto">自动选主轨</option><option value="0">第一轨</option><option value="1">第二轨</option></select></label>
         <button type="button" id="convert-solo" class="chip-action">提取单轨主旋律</button>
         <button type="button" id="convert-dual" class="chip-action">主旋律配成双轨</button>

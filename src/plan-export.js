@@ -19,7 +19,7 @@ export function constructionData(title,score,cfg,result){
   ...(score.adaptation?{adaptation:score.adaptation}:{}),planningPreference:result.preference??'timing',timing:timingAudit(p,cfg),stats:usage(p),straightBaseline:result.baseline,previous:result.previous,
   check:{bodyInRegion,tilesInRegion,controlsReplayed:controls.verified,targets:p.goal.length,triggers:p.events.length,missing:p.report.missing.length,extra:p.report.extra.length,split:p.report.split.length,
     meanAbsoluteMs:metrics(p,cfg).mean,maxAbsoluteMs:Math.max(0,...p.goal.map(n=>p.report.matched.has(n.id)?Math.abs(n.d-p.report.matched.get(n.id).d)*ms:0))},
-  ...(score.voiceConversion?{voiceConversion:score.voiceConversion}:{}),...(score.arrangement?{arrangement:score.arrangement}:{}),
+  ...(score.voiceConversion?{voiceConversion:score.voiceConversion}:{}),...(score.arrangement?{arrangement:score.arrangement}:{}),...(score.texture?{texture:score.texture}:{}),
   plateContacts:pressureSpans(p.tiles,p.segs,cfg).map(e=>({tile:e.tile,pitch:e.pitch+1,pressSeconds:e.time,pressDistance:e.d,releaseAfterSeconds:e.endInside&&e.exit===routeLength(p.segs)?null:e.exit/cfg.speed,heldAtEnd:e.endInside&&e.exit===routeLength(p.segs)})),
   phrases:result.phrases||[],tiles:p.tiles,path:result.path,
   segments:controls.runs,junctions:controls.junctions,
