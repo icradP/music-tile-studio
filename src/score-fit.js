@@ -8,16 +8,44 @@ const blackIndex=Array.from({length:12},(_,i)=>black.indexOf(i));
 export function chooseTileKey(notes,preset=0,manual=null){
  const counts=Array(12).fill(0),lead=Array(12).fill(0);
  for(const n of notes){counts[pc(n.midi)]++;if(!n.hand)lead[pc(n.midi)]++}
- const rank=k=>[counts.reduce((v,n,i)=>v+(blackIndex[pc(i+k)]>=0?n:0),0),
-   lead.reduce((v,n,i)=>v+(blackIndex[pc(i+k)]>=0?n:0),0),Math.abs(k-preset),Math.abs(k),k];
+ const sorted=[...notes].sort((a,b)=>a.beat-b.beat);
+ const groups=groupOnsets(sorted);
+ const leadLine=[];
+ for(const g of groups){
+   const upper=g.filter(n=>!n.hand);
+   const pool=upper.length?upper:g;
+   leadLine.push(Math.max(...pool.map(n=>n.midi)));
+ }
+ const snapMidi=m=>{
+   const p=pc(m),nat=blackIndex[p]<0?m:m-1,np=pc(nat);
+   return tileMidi[np===0&&nat>=72?7:white.indexOf(np)];
+ };
+ const contourCost=k=>{
+   let inv=0,leadFold=0,allFold=0;
+   for(let i=0;i<leadLine.length;i++){
+     const m=leadLine[i]+k,s=snapMidi(m);
+     if(s!==m)leadFold++;
+     if(i>0&&leadLine[i]!==leadLine[i-1]){
+       const prevS=snapMidi(leadLine[i-1]+k);
+       if((leadLine[i]-leadLine[i-1])*(s-prevS)<=0)inv++;
+     }
+   }
+   for(const n of notes){const m=n.midi+k;if(snapMidi(m)!==m)allFold++}
+   return [inv,leadFold,allFold];
+ };
+ const rank=k=>{
+   const allBlack=counts.reduce((v,n,i)=>v+(blackIndex[pc(i+k)]>=0?n:0),0);
+   const topBlack=lead.reduce((v,n,i)=>v+(blackIndex[pc(i+k)]>=0?n:0),0);
+   return [allBlack,topBlack,...contourCost(k),Math.abs(k-preset),Math.abs(k),k];
+ };
  const cmp=(a,b)=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]-b[i];return 0};
- const shifts=Array.from(new Set([0,preset,...Array.from({length:12},(_,i)=>i-6)]));
+ const shifts=Array.from(new Set([0,preset,...Array.from({length:25},(_,i)=>i-12)]));
  const shift=Number.isInteger(manual)?manual:shifts.sort((a,b)=>cmp(rank(a),rank(b)))[0];
  // Use one alteration per pitch class throughout the piece. Prefer choices
- // that preserve distinct tones in written chords, then melodic direction.
+ // that preserve distinct tones in written chords, then melodic direction & contour.
  const pairs=Array.from({length:12},()=>Array(12).fill(0)),motion=Array.from({length:12},()=>Array(12).fill(0));
- const sorted=[...notes].sort((a,b)=>a.beat-b.beat),last=new Map();
- for(const g of groupOnsets(sorted)){
+ const last=new Map();
+ for(const g of groups){
    const pcs=[...new Set(g.map(n=>pc(n.midi+shift)))];
    for(let i=0;i<pcs.length;i++)for(let j=0;j<i;j++)pairs[pcs[i]][pcs[j]]++;
    for(const hand of new Set(g.map(n=>n.hand))){
@@ -28,10 +56,19 @@ export function chooseTileKey(notes,preset=0,manual=null){
  }
  let best=null,mask=0;
  for(let m=0;m<32;m++){
-   const map=Array.from({length:12},(_,i)=>i+(blackIndex[i]<0?0:m&(1<<blackIndex[i])?1:-1));
-   let chords=0,flat=0;
+   const adj=Array.from({length:12},(_,i)=>blackIndex[i]<0?0:m&(1<<blackIndex[i])?1:-1);
+   const map=Array.from({length:12},(_,i)=>i+adj[i]);
+   let chords=0,flat=0,flips=0;
    for(let i=0;i<12;i++)for(let j=0;j<12;j++)if(map[i]===map[j]){chords+=pairs[i][j];flat+=motion[i][j]}
-   const r=[chords,flat,m];if(!best||cmp(r,best)<0){best=r;mask=m}
+   for(let i=1;i<leadLine.length;i++){
+     const a=leadLine[i-1]+shift,b=leadLine[i]+shift;
+     if(a===b)continue;
+     const na=a+adj[pc(a)],nb=b+adj[pc(b)];
+     const sa=tileMidi[pc(na)===0&&na>=72?7:white.indexOf(pc(na))];
+     const sb=tileMidi[pc(nb)===0&&nb>=72?7:white.indexOf(pc(nb))];
+     if((b-a)*(sb-sa)<0)flips++;
+   }
+   const r=[chords,flat,flips,m];if(!best||cmp(r,best)<0){best=r;mask=m}
  }
  return {shift,adjust:Array.from({length:12},(_,i)=>blackIndex[i]<0?0:mask&(1<<blackIndex[i])?1:-1)};
 }
@@ -46,7 +83,11 @@ function orderedChord(g){
  const low=n=>n.written?.length?Math.min(...n.written.map(w=>w.midi)):tileMidi[n.pitch];
  const lead=g.filter(n=>n.written?.some(w=>w.hand===0)||n.parts?.some(p=>p.role==='lead'));
  const top=[...(lead.length?lead:g)].sort((a,b)=>reg(b)-reg(a))[0];
- return [top,...g.filter(n=>n!==top).sort((a,b)=>low(a)-low(b))];
+ const rest=g.filter(n=>n!==top).sort((a,b)=>low(a)-low(b));
+ if(rest.length<=1)return [top,...rest];
+ const bass=rest[0],outerPcs=new Set([pc(tileMidi[top.pitch]),pc(tileMidi[bass.pitch])]);
+ const inner=rest.slice(1).sort((a,b)=>Number(outerPcs.has(pc(tileMidi[a.pitch])))-Number(outerPcs.has(pc(tileMidi[b.pitch])))||low(a)-low(b));
+ return [top,bass,...inner];
 }
 // Two rows on opposite sides of a seam suffice when consecutive chords
 // satisfy these spacing bounds. The actual planner still replays every tile.

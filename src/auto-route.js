@@ -9,6 +9,7 @@ import {compactPlan,usage} from './compact.js';
 import {planHand,handAudit,violations,handConstraints} from './hand-plan.js';
 import {findMotifs,arrangeOnRoute,lassoPath,appendPoint} from './hand-route.js';
 import {sharedFieldCandidates} from './shared-field.js';
+import {foldedReusePaths} from './folded-reuse.js';
 import {quietTail} from './quiet-tail.js';
 import {compileLand,rasterizeRegion} from './land.js';
 import {searchBoard} from './board-search.js';
@@ -236,8 +237,8 @@ export function autoPlanRoute(score,cfg,options={}){
  }
 
  // 4. Quiet-corner 2D serpentine folding (works on ANY song, with or without repeated bars)
- if(!foundLongCircuit||gs.length<=140||strategy==='wide'){
-   const maxSerp=strategy==='wide'?12:gs.length>140?2:4;
+ {
+   const maxSerp=strategy==='wide'?12:gs.length>140?4:6;
    for(const cand of serpentinePaths(gs,totalLen,Math.max(4,minRun),strategy,customLimits)){
      const p=gs.length>140?arrangeOnRoute(base,cand.path,cfg,WINDOW):arrange(score,cand.path,cfg,{probe:true});
      if(p)admit(cand.path,p,cand.name);
@@ -246,6 +247,14 @@ export function autoPlanRoute(score,cfg,options={}){
        if(precise)admit(cand.path,precise,cand.name);
      }
      if(candidates.filter(c=>c.name==='自动盘绕回路').length>=maxSerp)break;
+   }
+ }
+
+ // 4b. Planar stacked multi-motif 2D square-folded reuse circuits
+ if(cfg.retrigger&&gs.length>=16&&(strategy==='reuse'||strategy==='shared')){
+   for(const cand of foldedReusePaths(gs,totalLen,Math.max(8,minRun))){
+     const p=arrangeOnRoute(base,cand.path,cfg,1,land?.tile)||arrangeOnRoute(base,cand.path,cfg,WINDOW,land?.tile);
+     if(p)admit(cand.path,p,cand.name,{shared:true});
    }
  }
 
@@ -292,26 +301,39 @@ export function autoPlanRoute(score,cfg,options={}){
    const s=c.stats;
    const spanRatio=maxLinearSpan(s)/baseSpan;
    const tileRatio=s.tiles/Math.max(1,baseline.tiles);
+   const minDim=Math.max(16,Math.min(s.siteWidth,s.siteHeight));
+   const aspect=Math.max(1,maxLinearSpan(s)/minDim);
+   const aspectPenalty=Math.max(0,Math.log2(aspect)-0.7)*0.18;
    const shortPenalty=c.minSeg<minRun?(minRun-c.minSeg)*0.35:0;
    const straightPenalty=(totalLen>24&&s.turns===0)?0.65:0;
 
    if(strategy==='shared'){
-     return tileRatio*5 + spanRatio*0.4 + s.turns*0.0005 + c.meanMs*0.002;
+     return tileRatio*6.0 + spanRatio*0.55 + aspectPenalty*0.5 + s.turns*0.0004 + c.meanMs*0.0015;
    }
    if(strategy==='reuse'){
-     return tileRatio*3.6 + spanRatio*0.65 + (s.siteArea/Math.max(1,baseline.siteArea))*0.35 + shortPenalty + straightPenalty*0.5 + s.turns*0.004;
+     return tileRatio*3.8 + spanRatio*0.9 + aspectPenalty*0.8 + (s.siteArea/Math.max(1,baseline.siteArea))*0.3 + shortPenalty + straightPenalty*0.5 + s.turns*0.0025;
    }
    if(strategy==='wide'){
      const tooTight=c.minSeg<12?(12-c.minSeg)*0.9:0;
      return tooTight + tileRatio*1.1 + spanRatio*0.85 + s.turns*0.018 + straightPenalty;
    }
    // 'balanced': compact 2D shape + reasonable turns + tile reuse bonus
-   return .42*tileRatio+.36*s.siteArea/Math.max(1,baseline.siteArea)+.1*spanRatio+.22*s.turns/90+shortPenalty+straightPenalty*.5+c.meanMs*.0005;
+   const balAspect=options.preference==='route'?0:aspectPenalty*.45;
+   return .42*tileRatio+.36*s.siteArea/Math.max(1,baseline.siteArea)+.1*spanRatio+balAspect+.22*s.turns/90+shortPenalty+straightPenalty*.5+c.meanMs*.0005;
  };
 
  const explicitKey={turns:'turns',tiles:'tiles',space:'siteArea'}[customLimits?.priority];
  const strategyRank=(a,b)=>(explicitKey?a.stats[explicitKey]-b.stats[explicitKey]:0)||scoreCandidate(a)-scoreCandidate(b);
- const rank=(a,b)=>options.preference==='route'?strategyRank(a,b)||compareTiming(a.handStats,b.handStats):compareTiming(a.handStats,b.handStats)||strategyRank(a,b);
+ const oneCellMs=1000/cfg.speed+1e-3;
+ const rank=(a,b)=>{
+   if(options.preference==='route')return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
+   if((strategy==='reuse'||strategy==='shared')&&(a.stats.reused>0||b.stats.reused>0)){
+     const tierA=a.maxMs<=oneCellMs?0:1,tierB=b.maxMs<=oneCellMs?0:1;
+     if(tierA!==tierB)return tierA-tierB;
+     if(tierA===0)return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
+   }
+   return compareTiming(a.handStats,b.handStats)||strategyRank(a,b);
+ };
  // A recipe can contribute a useful walk even when its proposed brick array
  // is imprecise. Refit representative alternative walks before choosing one.
  const tested=new Set();let remaining=5;
