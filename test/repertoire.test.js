@@ -6,14 +6,16 @@ import {pianoSlice,referenceEvents} from '../src/piano-score.js';
 import {defaults,straightPath,arrange,simulate} from '../src/model.js';
 import {constructionData} from '../src/plan-export.js';
 import {usage} from '../src/compact.js';
+import {autoPlanRoute} from '../src/auto-route.js';
 // Long window source counts; null means the written chromatic notes must
 // remain audible in reference playback, without a fabricated tile solution.
 const expected={
  canon:[112,160,252,40],elise:[146,123,null,34],minuet:[65,37,99,22],laputa:[43,39,null,41],summer:[80,80,144,36],
- mariage:[80,68,null,16],childhood:[71,50,111,53],wind:[34,53,84,50],river:[52,36,87,32],kiss:[43,43,83,34]
+ mariage:[80,68,null,16],childhood:[71,50,111,53],wind:[34,53,84,50],river:[52,36,87,32],kiss:[43,43,83,34],
+ 'tori-no-uta':[67,58,119,36],'tooi-sora':[34,40,69,27],kioku:[45,59,98,44],juebieshu:[64,69,130,62],luvsic:[67,104,149,52]
 };
-test('ten continuous long excerpts with independent source staves and a verified runnable practice range each',()=>{
- assert.equal(pianoRepertoire.length,10);
+test('fifteen continuous long excerpts with independent source staves and a verified runnable practice range each',()=>{
+ assert.equal(pianoRepertoire.length,15);
  for(const e of pianoRepertoire){
    assert.equal(examples.filter(n=>n.id===e.id).length,1);assert.ok(e.source.startsWith('https://'));
    for(const [range,long] of [[e.window,true],[e.practiceWindow,false]]){
@@ -29,7 +31,7 @@ test('ten continuous long excerpts with independent source staves and a verified
      assert.equal(p.goal.length,long?hits:practiceHits,e.id);
      // On a straight after the starting footprint, three fresh tones on a
      // single beat cannot all have positive overlap on the leading face.
-     if(long&&['canon','summer','childhood','wind','river','kiss'].includes(e.id)){
+     if(long&&['canon','summer','childhood','wind','river','kiss','tori-no-uta','tooi-sora','kioku','juebieshu','luvsic'].includes(e.id)){
        assert.ok(p.report.missing.length,e.id);assert.deepEqual(p.events,simulate(p.tiles,p.segs,cfg));
        const out=constructionData(e.name,score,cfg,{plan:p,path,baseline:usage(p)});
        assert.equal(out.solverStatus,'unverified');assert.equal(out.onsets.flatMap(n=>n.written).length,upper.length+lower.length);
@@ -57,7 +59,25 @@ test('ground bass, chromatic notes, tie across a bar and slow LH vs sixteenths s
 test('aliases, case, spellings and old ids resolve to one card without erasing distinct exercises',()=>{
  assert.equal(resolveExample('雨的印记'),resolveExample('KISS THE RAIN'));assert.equal(resolveExample('風の住む街').name,'风居住的街道');
  assert.equal(resolveExample("Mariage d’Amour").name,'梦中的婚礼');
+ assert.equal(resolveExample('鳥の詩').id,'tori-no-uta');assert.equal(resolveExample('Tori no Uta').name,'鸟之诗');
+ assert.equal(resolveExample('飞向遥远的天空').id,'tooi-sora');assert.equal(resolveExample('Old Memory').id,'kioku');
+ assert.notEqual(resolveExample('遠い空へ'),resolveExample('記憶'));
+ assert.equal(resolveExample('Farewell Book').id,'juebieshu');assert.equal(resolveExample('lusic'),resolveExample('Luv(sic) Part 2'));
  const {list,ids}=uniqueWorks([{id:'minuet',workKey:'bwv114',name:'小步舞曲'},{id:'old-bach',workKey:'bwv114',name:'Minuet in G'}]);
  assert.equal(list.length,1);assert.equal(ids.get('old-bach'),ids.get('minuet'));
  assert.notEqual(resolveExample('return'),resolveExample('pressure-duet'));
+});
+test('featured additions preserve ties, 3/4 waltz meter, F-major shift and feasible route plans',()=>{
+ const tori=resolveExample('鸟之诗'),ts=pianoSlice(tori.pianoDocument,...tori.practiceWindow);
+ assert.equal(ts.tileTranspose,-2);assert.equal(ts.source.find(n=>n.hand===0&&n.length===3.25)?.midi,66);
+ const sora=resolveExample('遠い空へ'),ss=pianoSlice(sora.pianoDocument,...sora.practiceWindow);
+ assert.equal(ss.measures[0].end-ss.measures[0].beat,3);
+ const jue=resolveExample('诀别书'),js=pianoSlice(jue.pianoDocument,...jue.practiceWindow);
+ assert.equal(js.tileTranspose,-5);assert.deepEqual(js.source.filter(n=>n.hand===0).slice(0,4).map(n=>n.midi),[74,81,79,81]);
+ for(const id of ['tori-no-uta','tooi-sora','kioku','juebieshu','luvsic']){
+   const e=resolveExample(id),s=pianoSlice(e.pianoDocument,...e.practiceWindow),cfg={...defaults,bpm:e.practiceBpm};
+   const r=autoPlanRoute(s,cfg,{strategy:'balanced'});
+   assert.ok(r.feasible,id);assert.equal(r.plan.report.matched.size,r.plan.goal.length,id);
+   assert.equal(r.plan.report.extra.length+r.plan.report.missing.length+r.plan.report.split.length,0,id);
+ }
 });

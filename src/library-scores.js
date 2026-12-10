@@ -2,6 +2,7 @@
 // in quarter-note beats. A tie is one note and may cross a measure boundary.
 import {longPassages} from './long-passages.js';
 import {classicalBars} from './classical-bars.js';
+import {featuredPassages} from './featured-passages.js';
 const seq=(pitches,durations,start=0)=>{let at=start;return pitches.map((p,i)=>{const d=Array.isArray(durations)?durations[i]:durations,o=[at,p,d];at+=d;return o}).filter(n=>n[1]!==null)};
 const short={
  // Everyone Piano, numbered and staff previews, source edition ids below.
@@ -28,7 +29,7 @@ const short={
    ['2',4,seq([74,76,76,null,72,74,76],[.5,.5,2,.25,.25,.25,.25]),seq([48,55,60,62,64],.5)]
  ]
 };
-const bars={...longPassages(short,seq),...classicalBars};
+const bars={...longPassages(short,seq),...classicalBars,...featuredPassages(seq)};
 const muse='https://musetrainer.github.io/library/scores/';
 const preview=id=>'https://www.everyonepiano.cn/Number-'+id+'-1.html';
 // Id, title, credits, edition, public reference, default excerpt, tile-only
@@ -43,7 +44,12 @@ const specs=[
  ['childhood','童年的回忆','理查德·克莱德曼演奏版','《Souvenirs d’enfance》· EOP 10/8 教学谱',preview(1498),[1,8],-7,100,97,["Souvenirs d'enfance",'Childhood Memory','爱的纪念','爱的克里斯汀']],
  ['wind','风居住的街道','矶村由纪子','《風の住む街》· 双手钢琴编配',preview(8664),[1,8],2,96,96,['風の住む街','Kaze no Sumu Machi']],
  ['river','River Flows in You','李闰珉 Yiruma','《你的心河》· EOP A 调双手谱',preview(75),[1,8],3,66,66,['你的心河','River Flows In You']],
- ['kiss','Kiss the Rain','李闰珉 Yiruma','《雨的印记》· EOP C 调双手谱',preview(2),[1,8],0,75,72.8,['雨的印记','雨的印迹','Kiss The Rain']]
+ ['kiss','Kiss the Rain','李闰珉 Yiruma','《雨的印记》· EOP C 调双手谱',preview(2),[1,8],0,75,72.8,['雨的印记','雨的印迹','Kiss The Rain']],
+ ['tori-no-uta','鸟之诗','折户伸治','《鳥の詩》· AIR 主题曲 EOP 双手谱',preview(17609),[1,11],-2,108,96,['鳥の詩','Tori no Uta','AIR','折戸伸治','Lia']],
+ ['tooi-sora','遠い空へ','三轮学 · Bruno Wen-li','《願い - 遠い空へ》·《缘之空》OST 双手谱',preview(1784),[1,14],-2,92,92,['飞向遥远的天空','远空','远い空へ','Tooi Sora e','Toui Sora He','缘之空 遠い空へ']],
+ ['kioku','記憶','三轮学','《Old Memory》·《缘之空》EOP 双手谱',preview(2110),[1,8],-2,86,86,['Old Memory','记忆','ヨスガノソラ 記憶','Yosuga no Sora Old Memory','Manabu Miwa','Manack']],
+ ['juebieshu','诀别书','邓垚','《诀别书》· 乐音音 EOP F 调双手谱',preview(16458),[1,8],-5,68,68,['邓垚 诀别书','Farewell Book','Farewell Letter']],
+ ['luvsic','Luv(sic) pt2','Nujabes · Shing02','《Luv(sic) Part 2》· Haruka Nakamura Acoustica 双声部编配','https://flat.io/score/61c4f0027b636a0013e0cb03-luv-sic-pt2-acoustica',[1,13],-2,93,72.8,['Luv(sic)','Luv(sic) Part 2','Luv sic','Luvsic','lusic','Nujabes Luv(sic)']]
 ];
 
 function documentFor(id,title,tempo,transpose){
@@ -63,7 +69,7 @@ export const pianoRepertoire=specs.map(([id,name,credit,edition,source,window,sh
  const passage=(labels[0]==='弱起'||labels[0]==='0')?'弱起至第 '+labels[1]+' 小节':labels[0]===labels[1]?'第 '+labels[0]+' 小节':'第 '+labels[0]+'–'+labels[1]+' 小节';
  pianoDocument.provenance={work:id,title:name,credit,edition,url:source};
  const seconds=(pianoDocument.measures[window[1]-1].end-pianoDocument.measures[window[0]-1].beat)*60/(tempo||bpm);
- const practiceWindow={canon:[5,8],elise:[10,14],minuet:[1,4],laputa:[1,7],summer:[1,4],mariage:[1,2],childhood:[1,4],wind:[4,8],river:[1,4],kiss:[1,3]}[id];
+ const practiceWindow={canon:[5,8],elise:[10,14],minuet:[1,4],laputa:[1,7],summer:[1,4],mariage:[1,2],childhood:[1,4],wind:[4,8],river:[1,4],kiss:[1,3],'tori-no-uta':[2,5],'tooi-sora':[1,7],kioku:[5,8],juebieshu:[1,4],luvsic:[2,6]}[id];
  return {id,name,credit,edition,source,window,practiceWindow,passage,compact:true,bpm:tempo||bpm,practiceBpm:bpm,aliases,pianoDocument,workKey:id,text:'',tag:'双手谱 · '+passage+' · '+Math.round(seconds)+' 秒',
    description:credit+' · '+edition+(id==='elise'?'。长段保留原谱半音，跑砖练习从第 9 小节起。':'')};
 });

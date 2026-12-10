@@ -1639,7 +1639,7 @@ $('file').onchange=async()=>{
 
 $('examples').onclick=()=>{
   const card=e=>'<button class="example '+(ex?.id===e.id||ex?.full&&e.full?'current':'')+'" type="button" data-ex="'+esc(e.id)+'"><span class="ex-title"><b>'+esc(e.name)+'</b><em>'+esc(e.tag)+'</em></span><small>'+esc(e.description)+'</small></button>';
-  modal('曲目库',(wholeLibraryNotice?'<p class="library-notice">'+esc(wholeLibraryNotice)+'</p>':'')+'<label class="library-search" for="library-query">'+icon('search',16)+'<input id="library-query" type="search" placeholder="搜索曲名或别名，例如：雨的印记 / Summer" /></label><div id="library-results"></div>','is-library');
+  modal('曲目库',(wholeLibraryNotice?'<p class="library-notice">'+esc(wholeLibraryNotice)+'</p>':'')+'<label class="library-search" for="library-query">'+icon('search',16)+'<input id="library-query" type="search" placeholder="搜索曲名、作曲或别名，例如：鸟之诗 / 三轮学 / 诀别书 / Luv(sic)" /></label><div id="library-results"></div>','is-library');
   const paint=()=>{
     const filter=titleKey($('library-query').value),extra=savedSongs.filter(e=>!e.workId&&!Object.values(wholeManifest).some(a=>a.sha256===e.fileHash)),found=[...extra,...examples.map(e=>wholeManifest[e.id]?{...e,tag:'整曲 · '+wholeManifest[e.id].measures+' 小节',description:wholeManifest[e.id].edition+' · '+wholeManifest[e.id].staffInfo}:(savedSongs.find(v=>v.workId===e.id)||e))].filter(e=>[e.name,e.id,e.credit,e.edition,...(e.aliases||[])].some(n=>n&&titleKey(n).includes(filter)));
     const whole=found.filter(e=>wholeManifest[e.id]||e.imported||e.full),scores=found.filter(e=>!whole.includes(e)&&(e.source||e.pianoExample)),other=found.filter(e=>!whole.includes(e)&&!scores.includes(e));

@@ -378,13 +378,17 @@ try{
  await rpc('Page.navigate',{url:url+'/?library=1&page=1'});
  await waitText('#library-results',/River Flows in You/);
  assert.equal(await js('document.querySelectorAll("[data-ex=river]").length'),1);
+ await fill('#library-query','三轮学');
+ assert.deepEqual(await js('Array.from(document.querySelectorAll("#library-results [data-ex]"),b=>b.dataset.ex)'),['tooi-sora','kioku']);
+ await fill('#library-query','lusic');
+ assert.deepEqual(await js('Array.from(document.querySelectorAll("#library-results [data-ex]"),b=>b.dataset.ex)'),['luvsic']);
  await fill('#library-query','雨的印记');assert.equal(await js('document.querySelectorAll("#library-results [data-ex]").length'),1);
  await click('[data-ex="kiss"]');await page(1);
- const nativeCases=[['canon',112,160,252,40],['elise',146,123,null,34],['minuet',65,37,99,22],['laputa',43,39,null,41],['summer',80,80,144,36],['mariage',80,68,null,16],['childhood',71,50,111,53],['wind',34,53,84,50],['river',52,36,87,32],['kiss',43,43,83,34]];
+ const nativeCases=[['canon',112,160,252,40],['elise',146,123,null,34],['minuet',65,37,99,22],['laputa',43,39,null,41],['summer',80,80,144,36],['mariage',80,68,null,16],['childhood',71,50,111,53],['wind',34,53,84,50],['river',52,36,87,32],['kiss',43,43,83,34],['tori-no-uta',67,58,119,36],['tooi-sora',34,40,69,27],['kioku',45,59,98,44],['juebieshu',64,69,130,62],['luvsic',67,104,149,52]];
  for(const [id,upper,lower,hits,practiceHits] of nativeCases){
    await sample(id);await waitText('#piano-detail',new RegExp('上谱表 '+upper+' 音，下谱表 '+lower+' 音'));
    if(hits!==null)await compactReady();
-   const canBuild=hits!==null&&!['canon','summer','childhood','wind','river','kiss'].includes(id);
+   const canBuild=hits!==null&&!['canon','summer','childhood','wind','river','kiss','tori-no-uta','tooi-sora','kioku','juebieshu','luvsic'].includes(id);
    assert.equal(await js(q('#duet-mode')+'.value'),'source');assert.equal(await js(q('#hear-tiles')+'.disabled'),!canBuild,id);
    if(id==='summer'){
      assert.equal(await js(q('#bpm')+'.valueAsNumber'),90);
@@ -414,7 +418,7 @@ try{
  }
  await sample('elise');assert.equal(await js(q('#piano-from')+'.valueAsNumber'),0);await fill('#piano-from','0');await fill('#piano-to','2');await click('#piano-range');
  assert.equal(await js(q('#hear-both')+'.disabled'),false);assert.equal(await js(q('#hear-tiles')+'.disabled'),true);
- console.log('✓ 十首双手谱分轨试听、练习段跑砖、过密原谱拒绝误报、异名去重及半音原谱保留');
+ console.log('✓ 十五首双手谱分轨试听、练习段跑砖、过密原谱拒绝误报、异名去重及半音原谱保留');
  await sample('offset-t');await page(3);await report('events');
  assert.match((await rows())[2].at(-1),/1 小格 \/ 51.5 ms/);
  await report('path');assert.equal((await rows()).length,1);assert.match((await rows())[0].join(' '),/W/);
