@@ -11,6 +11,8 @@ import {autoPlanRoute} from './auto-route.js';
 import {compileLand} from './land.js';
 import {cellKey,cellBounds,paintedRegion} from './area-grid.js';
 import {siteBounds} from './runner.js';
+import {getHighs} from './highs-loader.js';
+import {createPathfinder,solvePlacementMilp,solveRegionJob} from './region-solver.js';
 
 const dirs=[[1,0],[0,1],[-1,0],[0,-1]];
 const center=p=>P(p.x*SIZE+SIZE/2,p.y*SIZE+SIZE/2);
@@ -236,4 +238,118 @@ export function planPaintedArea(score,cfg,cells,options={}){
  }
  if(best){const refined=refinePlacement(best.plan,cfg,land.tile,limits?.priority==='tiles'||['reuse','shared'].includes(options.strategy));if(refined)admit(best.path,refined.tiles,best.name)}
  return best??failure(closest?'区内候选超出限制：'+closest.join('；'):options.straightOnly?'涂区中未找到能完整演奏的直线。可加长长条，或选自动规划尝试折返。':'在当前涂区和搜索预算内未找到完整跑法。可加长通道或涂宽转角，再试一次。');
+}
+
+// Asynchronous Web Worker entrypoint: upgrades painted-area solving with
+// HiGHS WebAssembly 0-1 MILP brick placement + Space-Time A* + ALNS search.
+export async function planPaintedAreaWithMilp(score,cfg,cells,options={}){
+ const syncRes=planPaintedArea(score,cfg,cells,options);
+ if(!cells?.length)return syncRes;
+ let region;
+ try{region=paintedRegion(cells)}catch{return syncRes}
+ if(!region)return syncRes;
+
+ const base=options.base??arrange(score,straightPath(score,cfg),cfg);
+ const baseline=usage(base),goal=base.goal;
+ if(!goal.length)return syncRes;
+ const land=compileLand(region),groups=groupOnsets(goal),end=Math.round(straightPath(score,cfg)[1].x);
+ const limits=options.useLimits?handConstraints(options.limits):null;
+ if(cfg.voices&&groups.some(g=>g.length>cfg.voices))return syncRes;
+
+ let best=syncRes.feasible?syncRes:null;
+ let bestRank=best?rank(best.handStats,baseline,options,limits):null;
+ const tol=Math.min(WINDOW,limits?limits.maxMs*cfg.speed/1000:1);
+
+ function tryUpgrade(path,tiles,name,extra={}){
+  if(!land.legalPath(path)||!tiles.every(land.tile))return false;
+  const plan=checkedPlan(goal,path,tiles,cfg);
+  if(!plan||routeLength(plan.segs)<end-EPS)return false;
+  const audit=handAudit(score,cfg,plan),issues=limits?violations(audit,limits):[];
+  if(!limits&&options.strategy==='wide'&&audit.minRun!==null&&audit.minRun<12)return false;
+  if(issues.length)return false;
+  const r=rank(audit,baseline,options,limits);
+  if(!bestRank||better(r,bestRank)){
+   bestRank=r;
+   best={name,region,feasible:true,status:'feasible',preference:options.preference??'timing',strategy:options.strategy,path,plan,baseline,stats:usage(plan),hand:true,handStats:audit,limits,issues:[],phrases:audit.phrases,shared:!!audit.repeatBars,...extra};
+   return true;
+  }
+  return false;
+ }
+
+ let highs;
+ try{highs=await getHighs()}catch{return syncRes}
+
+ // 1. Global HiGHS MILP placement optimization on the best discovered route
+ if(best&&goal.length<=220){
+  const milp=solvePlacementMilp(highs,{
+   goal,
+   groups,
+   segs:best.plan.segs,
+   cfg,
+   allowTile:land.tile,
+   tolerance:tol,
+   maxTiles:limits?.maxTiles??Infinity,
+   timeLimit:0.45,
+   seed:42
+  });
+  if(milp.tiles)tryUpgrade(best.path,milp.tiles,best.name,{layoutStatus:milp.status});
+ }
+
+ // 2. Full Space-Time A* + HiGHS MILP + ALNS search when heuristics fail on holed/irregular masks
+ //    or when reuse/shared strategies can compress short/medium scores further.
+ const distinctPitches=new Set(goal.map(n=>n.pitch)).size;
+ const wantDeepSearch=!options.straightOnly&&end>=1&&end<=1400&&goal.length<=72&&(!best||(['reuse','shared'].includes(options.strategy)&&best.stats.tiles>distinctPitches+2&&goal.length<=36));
+ if(wantDeepSearch){
+  const pf=createPathfinder(land);
+  if(pf.cells.length>=2){
+   const sortedCells=cells.slice().sort((a,b)=>a.y-b.y||a.x-b.x);
+   const keys=new Set(sortedCells.map(p=>cellKey(p.x,p.y))),has=(x,y)=>keys.has(cellKey(x,y));
+   const deg=p=>dirs.reduce((v,[dx,dy])=>v+Number(has(p.x+dx,p.y+dy)),0);
+   const anchors=[];
+   const pushAnchor=pt=>{
+    if(pf.inBounds(pt.x,pt.y)&&land.walk[land.index(pt.x,pt.y)]&&!anchors.some(q=>q.x===pt.x&&q.y===pt.y))anchors.push(pt);
+   };
+   for(const c of sortedCells.filter(p=>deg(p)<=2))pushAnchor(center(c));
+   pushAnchor(pf.cells[0]);
+   pushAnchor(pf.cells.at(-1));
+   pushAnchor(pf.cells[pf.cells.length>>1]);
+
+   const pairs=[];
+   const preferLoop=['reuse','shared'].includes(options.strategy)&&(end&1)===0;
+   if(preferLoop&&anchors.length)pairs.push([anchors[0],anchors[0],1e6]);
+   for(const s of anchors.slice(0,5)){
+    const sIdx=pf.toIdx(s.x,s.y);
+    for(const f of [...anchors].reverse()){
+     if(preferLoop&&s.x===f.x&&s.y===f.y)continue;
+     const fIdx=pf.toIdx(f.x,f.y),d=pf.bfsTo(fIdx)[sIdx];
+     if(d>=0&&d<=end&&((end-d)&1)===0){
+      pairs.push([s,f,Math.abs(s.x-f.x)+Math.abs(s.y-f.y)]);
+      if(pairs.length>=4)break;
+     }
+    }
+    if(pairs.length>=4)break;
+   }
+   pairs.sort((a,b)=>b[2]-a[2]);
+
+   for(const [startPt,endPt] of pairs.slice(0,3)){
+    const jobRes=await solveRegionJob({
+     region,
+     score,
+     settings:cfg,
+     start:startPt,
+     end:endPt,
+     distance:end,
+     tolerance:tol,
+     priority:options.strategy==='wide'?'turns':'tiles',
+     ...(limits?{limits}:{})
+    },{seed:42,seconds:0.75,iterations:8});
+    if(jobRes.solverStatus==='feasible'&&jobRes.path?.length&&jobRes.tiles?.length){
+     tryUpgrade(jobRes.path,jobRes.tiles,'区内时空寻路与整数规划',{layoutStatus:jobRes.layoutStatus,pipeline:jobRes.pipeline});
+     if(best)break;
+    }
+   }
+  }
+ }
+
+ return best??syncRes;
 }

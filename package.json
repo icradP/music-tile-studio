@@ -12,7 +12,11 @@
     "test": "node --test test/*.test.js",
     "test:score-fit": "node scripts/browser-check.mjs --score-fit",
     "test:browser": "node scripts/browser-check.mjs",
-    "plan:region": "sh scripts/run-region.sh",
+    "plan:region": "node scripts/plan-region.mjs",
+    "plan:region:py": "sh scripts/run-region.sh",
     "bench:routes": "node scripts/bench-planner.mjs"
+  },
+  "dependencies": {
+    "highs": "^1.16.0"
   }
 }

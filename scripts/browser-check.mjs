@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {auditScoreFit} from './score-fit-audit.mjs';
 import {spawn,execFileSync} from 'node:child_process';
-import {mkdtemp,mkdir,access,rm,writeFile} from 'node:fs/promises';
+import {mkdtemp,mkdir,access,rm,writeFile,readFile} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {once} from 'node:events';
 import {renderPianoPreview} from './render-piano.mjs';
@@ -403,6 +403,20 @@ try{
  assert.ok(await js(q('#voice-second')+'.value.length>0'));await click('#voice-listen');await nap(50);await click('#voice-listen');
  await click('#convert-solo');assert.equal(await js(q('#voice-second-wrap')+'.hidden'),true);await click('#convert-restore');
  console.log('✓ 所有整曲文件校验、850 音整首跑砖、本机曲库刷新恢复、双改单、单配双和另存版本');
+ // Real browser Web Worker execution of Space-Time A* + HiGHS WASM MILP + ALNS
+ const loopJob=JSON.parse(await readFile(new URL('../fixtures/loop-region.json',import.meta.url),'utf8'));
+ const workerRes=await js(`new Promise((resolve,reject)=>{
+   const w=new Worker(new URL('/src/compact-worker.js',location.href),{type:'module'});
+   w.onmessage=e=>{w.terminate();resolve({solverStatus:e.data.solverStatus,tiles:e.data.stats?.tiles,turns:e.data.stats?.turns,optimal:e.data.pipeline?.highsStatuses?.OPTIMAL||0,repairs:e.data.pipeline?.repairs})};
+   w.onerror=err=>{w.terminate();reject(new Error(err.message||'worker failed'))};
+   w.postMessage({type:'region-job',job:${JSON.stringify(loopJob)},solverOptions:{iterations:5,seed:42}});
+ })`);
+ assert.equal(workerRes.solverStatus,'feasible');
+ assert.equal(workerRes.tiles,5);
+ assert.equal(workerRes.turns,7);
+ assert.ok(workerRes.optimal>0);
+ assert.equal(workerRes.repairs,5);
+ console.log('✓ 浏览器 Web Worker 内置时空 A* + HiGHS WASM 整数规划 + ALNS 全闭环验证通过');
  // Mobile responsive check across all 3 pages
  await rpc('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  for(const p of [1,2,3]){

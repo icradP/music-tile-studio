@@ -3,7 +3,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const root=new URL('./',import.meta.url),port=Number(process.env.PORT||4173);
-const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',jpg:'image/jpeg',mp4:'video/mp4',wav:'audio/wav',json:'application/json; charset=utf-8'};
+const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',wasm:'application/wasm',css:'text/css; charset=utf-8',svg:'image/svg+xml',jpg:'image/jpeg',mp4:'video/mp4',wav:'audio/wav',json:'application/json; charset=utf-8'};
 const server=http.createServer(async(req,res)=>{
  try{
   let p=new URL(req.url,'http://localhost').pathname;
@@ -22,7 +22,7 @@ const server=http.createServer(async(req,res)=>{
     res.end(req.method==='HEAD'?undefined:buf);return;
   }
   if(p==='/')p='/index.html';
-  if(!/^\/(index\.html|src\/[\w-]+\.(js|svg|css)|assets\/(original-review\.mp4|onsets\.jpg|C4-C5\.wav|tile-[CDEF]4\.wav)|scores\/haruhikage\.json)$/.test(p))throw Error();
+  if(!/^\/(index\.html|src\/[\w-]+\.(js|svg|css)|vendor\/highs\.(mjs|wasm)|assets\/(original-review\.mp4|onsets\.jpg|C4-C5\.wav|tile-[CDEF]4\.wav)|scores\/haruhikage\.json)$/.test(p))throw Error();
   if(p==='/index.html'){
    const rawPrefix=String(req.headers['x-forwarded-prefix']||'').trim().replace(/\/+$/,'');
    if(/^\/[\w/-]+$/.test(rawPrefix)){
@@ -34,6 +34,8 @@ const server=http.createServer(async(req,res)=>{
    }
   }
   if(p==='/scores/haruhikage.json')p='/.local-scores/haruhikage.json';
+  if(p==='/vendor/highs.mjs')p='/node_modules/highs/build/highs.mjs';
+  if(p==='/vendor/highs.wasm')p='/node_modules/highs/build/highs.wasm';
   const file=fileURLToPath(new URL('.'+p,root)),size=(await stat(file)).size;
   const headers={'Content-Type':types[p.split('.').pop()],'Cache-Control':'no-cache','Accept-Ranges':'bytes'};
   let first=0,last=size-1,status=200;

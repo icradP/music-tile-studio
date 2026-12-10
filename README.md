@@ -4,11 +4,12 @@
 
 ## 快速启动
 
-需要 Node.js 20 及以上版本。项目基于原生 ES Module、Canvas 2D 与 Web Audio，无第三方依赖，无需构建。
+需要 Node.js 20 及以上版本。项目基于原生 ES Module、Canvas 2D、Web Audio 与 `HiGHS` WebAssembly 整数规划求解器，无需打包构建，也不依赖 Python 环境。
 
 ```sh
 git clone https://github.com/icradP/music-tile-studio.git
 cd music-tile-studio
+npm install
 npm start
 ```
 
@@ -48,8 +49,9 @@ npm start
 ## 测试与进阶说明
 
 ```sh
-npm test              # 物理压板、双轨编排与路径规划单元测试
-npm run test:browser  # 无头 Chrome 三页全流程回归测试
+npm test              # 物理压板、双轨编排、整数规划与路径规划单元测试
+npm run test:browser  # 无头 Chrome 三页全流程与 Worker WASM 回归测试
+npm run plan:region -- fixtures/loop-region.json --out 施工图.json
 ```
 
 - 路径求解与区域规划细节见 [PLANNER.md](PLANNER.md)。

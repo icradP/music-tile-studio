@@ -26,18 +26,18 @@
 
 网页第 2 页的「限定区域」使用整砖画笔。每格展开为 4×4 小格。未涂的格子不可走、不可摆砖。橡皮能擦出孔洞，两块只在角上相连的地面不能通行。
 
-浏览器在 Worker 中沿连续直道试排，并根据音符间距寻找折返点。在带转角的区域，还会沿相邻方块寻找连续路线，尝试把乐句复用方案旋转、平移到涂区内。候选必须走完谱末余拍，经过全曲回放和身位校验，再按用砖、占地、操作难度和起音偏差比较。设置的转向次数等上限仍然生效。限定区域内没找到合规跑法时，页面不会显示区外方案，施工导出也会停用。
+浏览器在 Worker 中运行纯前端 `定步数时空 A* + HiGHS WebAssembly 0-1 整数规划 + ALNS 大邻域拆修` 管线（`src/region-solver.js`）：先沿连续直道与折返走廊试排，再用 `HiGHS` WASM 求解全局无重叠最优布砖；遇到带孔洞或不规则涂区时，自动启动时空 A* 定步数绕障与 ALNS 拆修闭环，无需本地 Python 环境。候选必须走完谱末余拍，经过全曲回放和身位校验，再按用砖、占地、操作难度和起音偏差比较。设置的转向次数等上限仍然生效。限定区域内没找到合规跑法时，页面不会显示区外方案，施工导出也会停用。
 
 在 19.4 小格/秒、116.4 BPM 下，5×1 砖的区域可以用两块音砖演奏 `1 2 1`，途中折返一次。在 97 BPM 下，《小星星》的 [91×1 单行场地](http://127.0.0.1:4173/?example=twinkle&page=2&area=91x1)能容纳 24 块音砖的折返方案。[46×6 场地](http://127.0.0.1:4173/?example=twinkle&page=2&area=46x6)能容纳 28 块、6 次转向的乐句复用方案。两条路线都已按 42 次起音验证。
 
-下面是可选的 Python 文件工作流，使用 w9、OR-Tools 和 ALNS。区域可以用多边形坐标表示，也可以直接提供栅格。日常网页涂选不依赖 Python。
+同一套 `时空 A* + HiGHS WASM + ALNS` 求解器也提供零 Python 依赖的命令行入口。区域可以用多边形坐标表示，也可以直接提供栅格：
 
 ```sh
 cd /Volumes/ssd01/Code/play_think_project/music-tile-studio
 npm run plan:region -- fixtures/loop-region.json --out 我的施工图.json
 ```
 
-脚本使用 `uv`、Python 3.12 和 Node。首次运行需要联网取依赖。若本机已有包含 `w9-pathfinding==0.1.4`、`ortools==9.15.6755`、`alns==7.0.0` 的 Python 环境，可设置 `REGION_PYTHON` 直接使用。启动器将临时环境、构建和缓存放在已挂载的 SSD，并在退出时清理。普通网页使用不需要这些包。
+`npm run plan:region` 直接在 Node.js 内调用与浏览器 Web Worker 相同的 `src/region-solver.js` 与 `HiGHS` WebAssembly 引擎，开箱即用。仓库仍保留可选的旧版 Python 对照入口 `npm run plan:region:py`（调用 `w9-pathfinding`、`ortools` 与 `alns`）。
 
 1. 读取 `region.outer`、`holes` 和 `walkOnly`，按小格中心栅格化。也可用 `region.origin` 与 `rows`，字符 `.` 可走可摆，`~` 仅通行，`#` 禁入。分别对禁摆和不可通行的小格建二维前缀和。先把地图转为能放下 4 × 4 身体的合法中心位置，再做定步数寻路。复核时检查每条直线扫过的完整矩形。边界以离散栅格为准。
 2. 读取 `text`、可选的 `accompaniment`、`settings`、`start`、`end`、`distance` 与 `heading`。按累计拍数计算起音距离。自动路线用 [w9-pathfinding 的定步数接口](https://w9-pathfinding.readthedocs.io/stable/mapf/SpaceTimeAStar.html) 产生候选，禁用等待和斜跑。候选包括直接到达、中途经点，以及谱面重复提示的绕圈和出口。
