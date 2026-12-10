@@ -1,4 +1,4 @@
-import {projectTile} from './score-fit.js';
+import {projectTile,projectNoteSequence} from './score-fit.js';
 import {performanceOrder} from './performed-score.js';
 // Score time is in quarter notes. Preserve each staff/voice before any game adaptation.
 import {tileMidi} from './model-core.js';
@@ -99,10 +99,20 @@ export function pianoSlice(doc,first=1,last=doc.measures.length,fit=null){
  const measures=doc.measures.slice(first-1,last).map(m=>({...m,beat:m.beat-from,end:m.end-from}));
  const notes=[],errors=[],unsupported=[],folded=[],byKey=new Map();let merged=0;
  const key=fit?.key||{shift:doc.tileTranspose||0},replaced=[];
- for(const original of source){
-   const mapped=projectTile(original.midi,key,fit?.mode==='playable');
+ const allowReplace=fit?.mode==='playable'||fit?.mode==='phrase';
+ const projected=fit?projectNoteSequence(source,key,allowReplace):{items:source.map(o=>projectTile(o.midi,key,false)),pivotFolds:0};
+ const sliceSections=key.sections?.filter(s=>s.toBar>=first&&s.fromBar<=last).map(s=>({
+   fromBar:Math.max(first,s.fromBar),
+   toBar:Math.min(last,s.toBar),
+   from:doc.measures[Math.max(first,s.fromBar)-1]?.label??String(Math.max(first,s.fromBar)),
+   to:doc.measures[Math.min(last,s.toBar)-1]?.label??String(Math.min(last,s.toBar)),
+   shift:s.shift
+ }));
+ const sliceShift=sliceSections?.[0]?.shift??key.barShifts?.[first-1]??key.shift;
+ for(let idx=0;idx<source.length;idx++){
+   const original=source[idx],mapped=projected.items[idx];
    if(!mapped){unsupported.push(original);continue}
-   const {pitch,diff}=mapped,n=fit?{...original,tileMidi:tileMidi[pitch],alteration:diff}:original;
+   const {pitch,diff}=mapped,n=fit?{...original,tileMidi:tileMidi[pitch],alteration:diff,...(mapped.shift!==sliceShift?{shift:mapped.shift}:{})}:original;
    if(diff)replaced.push(n);
    if(mapped.folded)folded.push(n);
    const part=doc.labels?.[n.hand]??(n.hand===0?'上谱表':'下谱表'),k=Math.round(n.beat*1e7)+'/'+pitch,old=byKey.get(k);
@@ -111,7 +121,7 @@ export function pianoSlice(doc,first=1,last=doc.measures.length,fit=null){
  }
  if(unsupported.length)errors.push('所选小节有 '+unsupported.length+' 个黑键音，首处在第 '+unsupported[0].label+' 小节（'+midiName(unsupported[0].midi)+'）。可听原谱，当前八种音砖无法照谱摆放。');
  if(!source.length)errors.push('所选小节没有新起音。');
- return {notes,source,beats,measures,errors,...(doc.provenance?{scoreSource:{...doc.provenance,firstMeasure:measures[0].label,lastMeasure:measures.at(-1).label}}:{}),tileTranspose:key.shift,...(fit?{adaptation:{mode:fit.mode,shift:key.shift,sourceNotes:source.length,replaced:replaced.length,folded:folded.length,merged,unmapped:unsupported.length}}:{}),folded:folded.length,unsupported:unsupported.length,merged};
+ return {notes,source,beats,measures,errors,...(doc.provenance?{scoreSource:{...doc.provenance,firstMeasure:measures[0].label,lastMeasure:measures.at(-1).label}}:{}),tileTranspose:sliceShift,...(fit?{adaptation:{mode:fit.mode,shift:sliceShift,...(sliceSections?.length>1?{keySections:sliceSections}:{}),...(projected.pivotFolds?{pivotFolds:projected.pivotFolds}:{}),sourceNotes:source.length,replaced:replaced.length,folded:folded.length,merged,unmapped:unsupported.length}}:{}),folded:folded.length,unsupported:unsupported.length,merged};
 }
 export function describeStaff(slice,hand){
  const byBar=new Map();

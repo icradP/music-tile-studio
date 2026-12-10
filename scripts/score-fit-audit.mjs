@@ -35,19 +35,23 @@ export async function auditScoreFit({rpc,js,url,nap}){
  assert.equal(await js("document.querySelector('#hear-tiles').disabled"),false);
  assert.match(await js("location.search"),/key=-4/);
  console.log('✓ 自动适配、只移调与手动降调可切换，原谱始终可试听');
- // Verify default melody-first guard and 3-tier switch (melody-first / solo / full)
+ // Verify default melody-first guard, 3-tier switch, and phrase-contour dynamic mode
  await rpc('Page.navigate',{url:url+'/?example=juebieshu&page=1'});
- for(let i=0;i<300&&!await js("document.querySelector('#piano-detail')?.textContent.includes('整份已载入')&&document.querySelector('#hear-tiles')?.disabled===false&&document.querySelector('#status')?.textContent.includes('356 / 356')");i++)await nap(35);
+ for(let i=0;i<300&&!await js("document.querySelector('#piano-detail')?.textContent.includes('整份已载入')&&document.querySelector('#hear-tiles')?.disabled===false&&document.querySelector('#status')?.textContent.includes('352 / 352')");i++)await nap(35);
  assert.match(await js("document.querySelector('#fit-summary').textContent"),/突出主旋律·轻伴奏/);
- assert.match(await js("document.querySelector('#status').textContent"),/356 \/ 356/);
+ assert.match(await js("document.querySelector('#fit-summary').textContent"),/支点折八度/);
+ assert.match(await js("document.querySelector('#status').textContent"),/352 \/ 352/);
  await js("document.querySelector('#piano-texture [data-texture=\"solo\"]').click()");
  for(let i=0;i<250&&!await js("document.querySelector('#status')?.textContent.includes('335 / 335')");i++)await nap(30);
  assert.match(await js("document.querySelector('#fit-summary').textContent"),/纯主旋律/);
  assert.match(await js("location.search"),/texture=solo/);
  await js("document.querySelector('#piano-texture [data-texture=\"full\"]').click()");
- for(let i=0;i<300&&!await js("document.querySelector('#status')?.textContent.includes('586 / 586')");i++)await nap(35);
+ for(let i=0;i<300&&!await js("document.querySelector('#status')?.textContent.includes('587 / 587')");i++)await nap(35);
  assert.match(await js("location.search"),/texture=full/);
- console.log('✓ 默认突出主旋律·轻伴奏防越顶，三档一键切换（轻伴奏 / 纯主旋律 / 原谱全双轨）验证通过');
+ await rpc('Page.navigate',{url:url+'/?example=summer&fit=phrase&page=1'});
+ for(let i=0;i<300&&!await js("document.querySelector('#piano-detail')?.textContent.includes('整份已载入')&&document.querySelector('#hear-tiles')?.disabled===false&&document.querySelector('#status')?.textContent.includes('乐句动态换挡')");i++)await nap(35);
+ assert.match(await js("document.querySelector('#fit-summary').textContent"),/乐句动态换挡/);
+ console.log('✓ 默认突出主旋律·轻伴奏防越顶、维特比支点折八度与乐句动态换挡验证通过');
  const demos=await js("(async()=>{const m=await import('/src/examples.js');return [...m.examples.filter(e=>!e.pianoDocument&&!e.pianoExample),...m.recordingTakes].map(e=>e.id)})()");
  for(const id of demos){
    await rpc('Page.navigate',{url:url+'/?example='+id+'&page=3'});let status='';

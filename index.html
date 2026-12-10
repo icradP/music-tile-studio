@@ -113,7 +113,7 @@
             <button type="button" data-texture="solo" title="只保留单线条主旋律铺砖，剔除全部伴奏与内声部填充">纯主旋律</button>
             <button type="button" data-texture="full" title="完整保留原谱双轨与多音和弦折叠进单八度">原谱全双轨</button>
           </div>
-          <label class="select-pill compact-pill"><span class="pill-prefix">跑砖用谱</span><select id="score-fit"><option value="playable">自动适配八音砖</option><option value="transpose">只移调，保留原节奏</option><option value="strict">谱源原设定</option></select></label>
+          <label class="select-pill compact-pill"><span class="pill-prefix">跑砖用谱</span><select id="score-fit"><option value="playable">自动适配八音砖</option><option value="phrase">乐句动态换挡（保起伏）</option><option value="transpose">只移调，保留原节奏</option><option value="strict">谱源原设定</option></select></label>
           <label id="score-key-wrap" class="select-pill compact-pill"><span class="pill-prefix">移调</span><select id="score-key" aria-label="跑砖移调半音"><option value="auto">自动选调</option></select></label>
         </div>
         <div class="piano-audition">
@@ -191,7 +191,7 @@
       <div class="conv-actions">
         <label class="input-pill"><span>BPM</span><input type="number" id="conv-bpm" min="20" max="400" step="0.5" value="116.4"></label>
         <label class="select-pill compact-pill"><span class="pill-prefix">精度</span><select id="conv-grid"><option value="source" selected>保留起音（1/960 拍）</option><option value="0.0625">1/16 拍</option><option value="0.125">1/8 拍</option><option value="0.5">半拍 1/2</option><option value="0.25">四分 1/4</option><option value="1">整拍 1</option></select></label>
-        <label class="select-pill compact-pill"><span class="pill-prefix">移调</span><select id="conv-transpose"><option value="auto">自动适配</option><option value="0">原调 0</option><option value="1">+1 半音</option><option value="2">+2 半音</option><option value="3">+3 半音</option><option value="4">+4 半音</option><option value="5">+5 半音</option><option value="-1">-1 半音</option><option value="-2">-2 半音</option><option value="-3">-3 半音</option><option value="-4">-4 半音</option><option value="-5">-5 半音</option></select></label>
+        <label class="select-pill compact-pill"><span class="pill-prefix">移调</span><select id="conv-transpose"><option value="auto">自动适配</option><option value="phrase">乐句动态换挡</option><option value="0">原调 0</option><option value="1">+1 半音</option><option value="2">+2 半音</option><option value="3">+3 半音</option><option value="4">+4 半音</option><option value="5">+5 半音</option><option value="-1">-1 半音</option><option value="-2">-2 半音</option><option value="-3">-3 半音</option><option value="-4">-4 半音</option><option value="-5">-5 半音</option></select></label>
         <button id="convert-btn" class="primary" type="button">转为简谱</button>
       </div>
     </div>

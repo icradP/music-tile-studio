@@ -2,6 +2,7 @@ import {formatTicks} from './note-duration.js';
 // Song importer (Audio PCM pitch transcription, Standard MIDI File parser, and score clips)
 // plus non-destructive timeline trim, middle-section splice/pitch-adjust, and Jianpu converter.
 import {pitches,tileMidi} from './model.js';
+import {chooseTileKey,projectNoteSequence} from './score-fit.js';
 
 const WHITE_TO_DEG=new Map([[0,0],[2,1],[4,2],[5,3],[7,4],[9,5],[11,6]]);
 const SNAP_DEG=[0,0,1,2,2,3,3,4,4,5,6,6];
@@ -522,16 +523,42 @@ export function convertClipToJianpu(clip,options={}){
  const lead=source?0:picked[0].startSec;
  picked.forEach(n=>{n.startSec=Math.max(0,n.startSec-lead)});
 
- const shift=options.transpose==='auto'||options.transpose===undefined
-   ?bestTransposeForWhiteKeys(picked)
-   :Number(options.transpose)||0;
+ const beatFactor=bpm/60;
+ const totalTicks=Math.round((trimEnd-trimStart)*beatFactor*ppq);
+ const hasDualVoice=options.preservePolyphony&&clip.notes.some(n=>n.hand===1);
+ const pickHand=h=>clip.notes
+   .filter(n=>(n.hand??0)===h&&n.startSec+n.durSec>trimStart&&n.startSec<trimEnd)
+   .map(n=>{const s=Math.max(trimStart,n.startSec),e=Math.min(trimEnd,n.startSec+n.durSec);return {startSec:Math.max(0,s-trimStart-lead),durSec:e-s,midi:n.midi,hand:h}});
+
+ const trOpt=options.transpose;
+ const isPhrase=trOpt==='phrase';
+ const isAuto=isPhrase||trOpt==='auto'||trOpt===undefined;
+ const manual=isAuto?null:(Number(trOpt)||0);
+ const keyPool=(hasDualVoice?[...pickHand(0),...pickHand(1)]:picked).map(n=>({
+   midi:n.midi,
+   hand:n.hand??0,
+   beat:n.startSec*beatFactor,
+   length:Math.max(0.05,n.durSec*beatFactor),
+   bar:Math.floor(n.startSec*beatFactor/4)
+ }));
+ const key=chooseTileKey(keyPool,0,manual,{mode:isPhrase?'phrase':'playable'});
+ const shift=key.shift;
 
  // Format helper supporting optional simultaneous dyads (1+3) per track
- function formatVoiceEvents(voiceNotes,totalTicks){
+ function formatVoiceEvents(voiceNotes,totalTicks,hand=0){
+   const seqInput=voiceNotes.map(n=>({
+     midi:n.midi,
+     hand,
+     beat:n.startSec*beatFactor,
+     length:Math.max(0.05,n.durSec*beatFactor),
+     bar:Math.floor(n.startSec*beatFactor/4)
+   }));
+   const projected=projectNoteSequence(seqInput,key,true);
    const byGrid=new Map();
-   for(const n of voiceNotes){
+   for(let idx=0;idx<voiceNotes.length;idx++){
+     const n=voiceNotes[idx];
      const tick=Math.round(n.startSec*beatFactor*ppq),dur=Math.max(1,Math.round(n.durSec*beatFactor*ppq));
-     const pitch=midiToTilePitch(n.midi+shift);
+     const pitch=projected.items[idx]?.pitch??midiToTilePitch(n.midi+shift);
      if(options.preservePolyphony){
        let g=byGrid.get(tick);
        if(!g)byGrid.set(tick,g={tick,dur,pitches:new Set()});
@@ -569,30 +596,26 @@ export function convertClipToJianpu(clip,options={}){
    if(curBar.length)bars.push(curBar.join(' '));
    const lines=[];
    for(let i=0;i<bars.length;i+=4)lines.push(bars.slice(i,i+4).join(' | '));
-   return {text:lines.join('\n'),noteCount:emitted,truncated};
+   return {text:lines.join('\n'),noteCount:emitted,truncated,pivotFolds:projected.pivotFolds};
  }
 
- const beatFactor=bpm/60;
- const totalTicks=Math.round((trimEnd-trimStart)*beatFactor*ppq);
- const hasDualVoice=options.preservePolyphony&&clip.notes.some(n=>n.hand===1);
  if(hasDualVoice){
-   const pickHand=h=>clip.notes
-     .filter(n=>(n.hand??0)===h&&n.startSec+n.durSec>trimStart&&n.startSec<trimEnd)
-     .map(n=>{const s=Math.max(trimStart,n.startSec),e=Math.min(trimEnd,n.startSec+n.durSec);return {startSec:Math.max(0,s-trimStart-lead),durSec:e-s,midi:n.midi}});
-   const leadRes=formatVoiceEvents(pickHand(0),totalTicks);
+   const leadRes=formatVoiceEvents(pickHand(0),totalTicks,0);
    const accNotes=pickHand(1);
-   const accRes=accNotes.length?formatVoiceEvents(accNotes,totalTicks):{text:'',noteCount:0,truncated:false};
+   const accRes=accNotes.length?formatVoiceEvents(accNotes,totalTicks,1):{text:'',noteCount:0,truncated:false,pivotFolds:0};
    return {
      text:leadRes.text,
      accompanimentText:accRes.text,
      hasAccompaniment:true,
      shift,
+     ...(key.sections?.length>1?{keySections:key.sections}:{}),
+     pivotFolds:leadRes.pivotFolds+accRes.pivotFolds,
      noteCount:leadRes.noteCount+accRes.noteCount,
      truncated:leadRes.truncated||accRes.truncated,
      bpm
    };
  }
 
- const monoRes=formatVoiceEvents(picked,totalTicks);
- return {text:monoRes.text,shift,noteCount:monoRes.noteCount,truncated:monoRes.truncated,bpm};
+ const monoRes=formatVoiceEvents(picked,totalTicks,0);
+ return {text:monoRes.text,shift,...(key.sections?.length>1?{keySections:key.sections}:{}),pivotFolds:monoRes.pivotFolds,noteCount:monoRes.noteCount,truncated:monoRes.truncated,bpm};
 }

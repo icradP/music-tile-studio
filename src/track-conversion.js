@@ -1,6 +1,6 @@
 // Keep a source-register line alongside its eight-key projection. No left-hand
 // replacement or octave folding is committed back to the loaded file.
-import {projectTile} from './score-fit.js';
+import {projectNoteSequence} from './score-fit.js';
 import {EPS,tileMidi} from './model-core.js';
 import {formatTicks,timedToken} from './note-duration.js';
 export function melodyLine(input,beats){
@@ -20,6 +20,8 @@ export function melodyLine(input,beats){
 }
 export function leadForConversion(input,template,shift=0,fit=null){
  const line=melodyLine(input,template.beats);let unsupported=0,replaced=0,folded=0;
+ const allowReplace=fit?.mode==='playable'||fit?.mode==='phrase';
+ const projected=fit?projectNoteSequence(line,fit.key,allowReplace):null;
  const notes=line.map((n,i)=>{
    const m=n.midi+shift,pc=(m%12+12)%12;
    let pitch=tileMidi.indexOf(m);if(pitch<0)pitch=tileMidi.findIndex(k=>k%12===pc);
@@ -28,8 +30,8 @@ export function leadForConversion(input,template,shift=0,fit=null){
    // whenever an actual melody note cannot be played by the eight tiles.
    if(pitch<0){unsupported++;pitch=[0,0,1,2,2,3,3,4,4,5,6,6][pc]}
    let written=n;
-   if(fit){const v=projectTile(n.midi,fit.key,fit.mode==='playable');if(v){
-     if(v.diff){unsupported--;replaced++}if(v.folded)folded++;
+   if(fit){const v=projected.items[i];if(v){
+     if(v.diff){if(tileMidi.findIndex(k=>k%12===pc)<0)unsupported--;replaced++}if(v.folded)folded++;
      pitch=v.pitch;written={...n,tileMidi:tileMidi[pitch],alteration:v.diff};
    }}
    return {id:i+1,pitch,beat:n.beat,length:n.length,bar:n.label??n.bar+1,part:'提取主旋律',written:[written]};

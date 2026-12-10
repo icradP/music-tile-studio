@@ -278,9 +278,10 @@ function undoTimelineEdit(){
 
 function applyEditedPianoDoc(nextDoc,actionLabel){
   if(!nextDoc||nextDoc===pianoDoc)return;
-  const prevKey=keyMemo?.key||chooseTileKey(pianoDoc.notes,pianoDoc.tileTranspose||0,manualKey);
+  const keyMode=fitMode==='phrase'?'phrase':'playable',effManual=fitMode==='phrase'?null:manualKey;
+  const prevKey=keyMemo?.key||chooseTileKey(pianoDoc.notes,pianoDoc.tileTranspose||0,effManual,{measures:pianoDoc.measures,mode:keyMode});
   pianoDoc=nextDoc;
-  keyMemo={doc:pianoDoc,manual:manualKey,key:prevKey};
+  keyMemo={doc:pianoDoc,manual:effManual,mode:keyMode,key:prevKey};
   if(ex)ex={...ex,pianoDocument:pianoDoc,completeFile:false,window:[1,pianoDoc.measures.length],practiceWindow:null};
   setPianoRange(1,pianoDoc.measures.length);
   clipModified=true;
@@ -343,9 +344,10 @@ timeline=createTimeline($('timeline'),syncTimelineControls,{
     clipModified=true;
     if(pianoDoc&&activeClip){
       const nextDoc=editPianoDocByTime(pianoDoc,pianoFrom,pianoTo,cfg.bpm,'syncNotes',0,0,activeClip.notes);
-      const prevKey=keyMemo?.key||chooseTileKey(pianoDoc.notes,pianoDoc.tileTranspose||0,manualKey);
+      const keyMode=fitMode==='phrase'?'phrase':'playable',effManual=fitMode==='phrase'?null:manualKey;
+      const prevKey=keyMemo?.key||chooseTileKey(pianoDoc.notes,pianoDoc.tileTranspose||0,effManual,{measures:pianoDoc.measures,mode:keyMode});
       pianoDoc=nextDoc;
-      keyMemo={doc:pianoDoc,manual:manualKey,key:prevKey};
+      keyMemo={doc:pianoDoc,manual:effManual,mode:keyMode,key:prevKey};
       if(ex)ex={...ex,pianoDocument:pianoDoc,completeFile:false,window:[1,pianoDoc.measures.length],practiceWindow:null};
       setPianoRange(1,pianoDoc.measures.length);
       compactCache=null;lockedTiles=null;history=[];
@@ -462,7 +464,8 @@ function convertActiveClip(opts={}){
   mode='compact';customPath=[];edit=false;compactCache=null;
   lockedTiles=null;selected=null;history=[];
   setPendingConvert(false);
-  $('clip-meta').textContent='已转换 '+res.noteCount+' 音'+(res.shift?'（移调 '+(res.shift>0?'+':'')+res.shift+' 半音）':'')+(res.truncated?' · 已按上限截断':'');
+  const trText=res.keySections?.length>1?'（分段换挡 '+res.keySections.length+' 段）':res.shift?'（移调 '+(res.shift>0?'+':'')+res.shift+' 半音）':'';
+  $('clip-meta').textContent='已转换 '+res.noteCount+' 音'+trText+(res.truncated?' · 已按上限截断':'');
   rebuild(true);
 }
 
@@ -583,8 +586,9 @@ function barIndexFor(value){
   return pianoDoc.measures.findIndex((_,i)=>printedBar(i+1)===value)+1;
 }
 let rawRunScore=null,fitMode='playable',manualKey=null,activeFit=null,keyMemo=null,tileTexture='melody-first';
+const isPlayableFit=m=>m==='playable'||m==='phrase';
 const defaultTexture=item=>(item?.pianoExample||item?.pianoDocument||item?.imported)?'melody-first':'full';
-const effectiveTexture=()=>(pianoDoc&&fitMode!=='playable')?'full':tileTexture;
+const effectiveTexture=()=>(pianoDoc&&!isPlayableFit(fitMode))?'full':tileTexture;
 function syncTextureButtons(){
   const active=conversion==='solo'?'solo':effectiveTexture();
   document.querySelectorAll('[data-texture]').forEach(btn=>{
@@ -597,12 +601,12 @@ for(let i=-12;i<=12;i++)$('score-key').add(new Option((i>0?'+':'')+i+' 半音',S
 enhanceAllMenus();
 function setFitControls(){
   $('score-fit').value=fitMode;$('score-key').value=manualKey===null?'auto':String(manualKey);
-  $('score-key-wrap').hidden=fitMode==='strict';
+  $('score-key-wrap').hidden=fitMode==='strict'||fitMode==='phrase';
   syncTextureButtons();
 }
 function fitParams(url){
   if(pianoDoc&&fitMode!=='playable')url.searchParams.set('fit',fitMode);else url.searchParams.delete('fit');
-  if(pianoDoc&&fitMode!=='strict'&&manualKey!==null)url.searchParams.set('key',String(manualKey));else url.searchParams.delete('key');
+  if(pianoDoc&&fitMode!=='strict'&&fitMode!=='phrase'&&manualKey!==null)url.searchParams.set('key',String(manualKey));else url.searchParams.delete('key');
   const defTex=defaultTexture(ex);
   if(tileTexture!==defTex)url.searchParams.set('texture',tileTexture);else url.searchParams.delete('texture');
 }
@@ -612,7 +616,7 @@ document.querySelectorAll('[data-texture]').forEach(btn=>{
     if(!Object.hasOwn(TEXTURE_MODES,next))return;
     tileTexture=next;
     if(conversion!=='source'){conversion='source';converted=null;convertedLower=[];$('duet-mode').value='source';duetMode='source'}
-    if(pianoDoc&&fitMode!=='playable'&&next!=='full'){
+    if(pianoDoc&&!isPlayableFit(fitMode)&&next!=='full'){
       fitMode='playable';setFitControls();applyPianoRange(pianoFrom,pianoTo);
     }else{
       syncTextureButtons();compactCache=null;lockedTiles=null;history=[];rebuild(true);
@@ -621,11 +625,17 @@ document.querySelectorAll('[data-texture]').forEach(btn=>{
   };
 });
 for(const id of ['score-fit','score-key'])$(id).onchange=()=>{
-  fitMode=$('score-fit').value;manualKey=$('score-key').value==='auto'?null:Number($('score-key').value);setFitControls();
+  fitMode=$('score-fit').value;
+  if(fitMode==='phrase'){$('score-key').value='auto';manualKey=null}
+  else manualKey=$('score-key').value==='auto'?null:Number($('score-key').value);
+  setFitControls();
   applyPianoRange(pianoFrom,pianoTo);const url=new URL(location.href);fitParams(url);historyReplace(url);
 };
 function setPianoRange(first,last){
-  if(!keyMemo||keyMemo.doc!==pianoDoc||keyMemo.manual!==manualKey)keyMemo={doc:pianoDoc,manual:manualKey,key:chooseTileKey(pianoDoc.notes,pianoDoc.tileTranspose||0,manualKey)};
+  const keyMode=fitMode==='phrase'?'phrase':'playable',effManual=fitMode==='phrase'?null:manualKey;
+  if(!keyMemo||keyMemo.doc!==pianoDoc||keyMemo.manual!==effManual||keyMemo.mode!==keyMode){
+    keyMemo={doc:pianoDoc,manual:effManual,mode:keyMode,key:chooseTileKey(pianoDoc.notes,pianoDoc.tileTranspose||0,effManual,{measures:pianoDoc.measures,mode:keyMode})};
+  }
   activeFit=fitMode==='strict'?null:{key:keyMemo.key,mode:fitMode};setFitControls();
   pianoPart=pianoSlice(pianoDoc,first,last,activeFit);pianoFrom=first;pianoTo=last;
   $('piano-from').min=$('piano-to').min=printedBar(1);$('piano-from').max=$('piano-to').max=printedBar(pianoDoc.measures.length);
@@ -685,8 +695,9 @@ function syncPiano(){
     const beats=pianoDoc.measures[b-1].end-pianoDoc.measures[a-1].beat;
     btn.textContent=label+' · '+fmt(beats*60/cfg.bpm,1)+' 秒';btn.setAttribute('aria-pressed',String(on));btn.classList.toggle('active',on);
   }
-  const shift=pianoPart.tileTranspose;
-  $('piano-detail').textContent=passage+'选段时长 '+fmt(pianoPart.beats*60/cfg.bpm,1)+' 秒。'+upperName+' '+upper+' 音，'+(lowerName||'第二轨')+' '+lower+' 音。'+(pianoDoc.attackOnly?'两条琴轨按文件起音播放，音长为试听设置。':'原谱试听保留音区和时值，使用合成钢琴。')+(pianoDoc.bpm?'谱中速度 '+pianoDoc.bpm+' BPM，':'')+'当前原谱试听为 '+cfg.bpm+' BPM。'+(shift?'跑砖两轨一同移 '+(shift>0?'+':'')+shift+' 半音，原谱试听保持原调。':'')+'地砖限 C4–C5，'+pianoPart.folded+' 音移了八度，'+pianoPart.merged+' 个同拍同砖音合并。'+(pianoPart.errors.length?pianoPart.errors.join(' '):'')+pianoDoc.warnings.join('。');
+  const shift=pianoPart.tileTranspose,keySecs=pianoPart.adaptation?.keySections;
+  const shiftNote=keySecs?.length>1?'跑砖分 '+keySecs.length+' 段移调，原谱试听保持原调。':(shift?'跑砖两轨一同移 '+(shift>0?'+':'')+shift+' 半音，原谱试听保持原调。':'');
+  $('piano-detail').textContent=passage+'选段时长 '+fmt(pianoPart.beats*60/cfg.bpm,1)+' 秒。'+upperName+' '+upper+' 音，'+(lowerName||'第二轨')+' '+lower+' 音。'+(pianoDoc.attackOnly?'两条琴轨按文件起音播放，音长为试听设置。':'原谱试听保留音区和时值，使用合成钢琴。')+(pianoDoc.bpm?'谱中速度 '+pianoDoc.bpm+' BPM，':'')+'当前原谱试听为 '+cfg.bpm+' BPM。'+shiftNote+'地砖限 C4–C5，'+pianoPart.folded+' 音移了八度，'+pianoPart.merged+' 个同拍同砖音合并。'+(pianoPart.errors.length?pianoPart.errors.join(' '):'')+pianoDoc.warnings.join('。');
   if(duetMode!=='source')$('piano-detail').append(' 分谱与合奏按钮仍播放原谱，跑砖按钮使用当前试编。');
   $('hear-upper').disabled=!upper;$('hear-lower').disabled=!lower;$('hear-both').disabled=!pianoPart.source.length;
 }
@@ -1144,18 +1155,21 @@ function rebuild(refit=false){
     textured=pianoDoc?applyPianoTexture(textured,tex,{melodySource:$('melody-source').value}):applyJianpuTexture(textured,baseScore,tex);
   }
   score=textured;
-  rawRunScore=(pianoDoc&&fitMode==='playable'||ex?.full&&$('full-fit').checked&&!baseScore.unsupported.length)?score:null;
+  rawRunScore=(pianoDoc&&isPlayableFit(fitMode)||ex?.full&&$('full-fit').checked&&!baseScore.unsupported.length)?score:null;
   if(rawRunScore)score=fitTileTiming(rawRunScore,cfg);
   if(ex?.full&&score.adaptation?.shifted)$('full-summary').append(' · 微调 '+score.adaptation.shifted+' 个起音'+(score.adaptation.slowerBars?'，'+score.adaptation.slowerBars+' 个小节放慢':''));
 
   if(pianoDoc){
     const a=score.adaptation,tx=score.texture;
-    const msg=a?[(a.shift?'两轨整体'+(a.shift<0?'降':'升')+Math.abs(a.shift)+' 半音':'两轨不移调'),'八度折叠 '+a.folded+' 音',a.replaced?'就近改半音 '+a.replaced+' 个':'未替换半音',score.merged?'同拍同音合并 '+score.merged+' 次':'',a.unmapped?'仍有 '+a.unmapped+' 个音没有对应砖':'',a.splitChords?'拆奏 '+a.splitChords+' 组和弦':'',a.shifted?'微调 '+a.shifted+' 个起音，最大 '+fmt(a.maxOffsetMs,1)+' ms':'',a.slowerBars?a.slowerBars+' 个小节放慢，最慢 '+fmt(a.slowestBpm,1)+' BPM（原速 '+cfg.bpm+' BPM）':''].filter(Boolean).join(' · '):'按谱源设定移调并折叠八度，不替换半音，不拆奏。';
+    const shiftSummary=a?.keySections?.length>1?((a.mode==='phrase'?'乐句动态换挡 ':'转调分段移调 ')+a.keySections.length+' 段'):(a?.shift?'两轨整体'+(a.shift<0?'降':'升')+Math.abs(a.shift)+' 半音':'两轨不移调');
+    const msg=a?[shiftSummary,'八度折叠 '+a.folded+' 音',a.pivotFolds?'支点折八度 '+a.pivotFolds+' 处':'',a.replaced?'就近改半音 '+a.replaced+' 个':'未替换半音',score.merged?'同拍同音合并 '+score.merged+' 次':'',a.unmapped?'仍有 '+a.unmapped+' 个音没有对应砖':'',a.splitChords?'拆奏 '+a.splitChords+' 组和弦':'',a.shifted?'微调 '+a.shifted+' 个起音，最大 '+fmt(a.maxOffsetMs,1)+' ms':'',a.slowerBars?a.slowerBars+' 个小节放慢，最慢 '+fmt(a.slowestBpm,1)+' BPM（原速 '+cfg.bpm+' BPM）':''].filter(Boolean).join(' · '):'按谱源设定移调并折叠八度，不替换半音，不拆奏。';
     const counts=tx&&conversion==='source'&&duetMode==='source'?(tx.mode==='melody-first'?'突出主旋律·轻伴奏：保留主旋律 '+tx.leadNotes+' 音＋低位轻伴奏 '+tx.backingNotes+' 音（滤除 '+tx.droppedNotes+' 个越顶或抢拍伴奏音，跑砖 '+score.notes.length+' 次起音）。':'纯主旋律：保留单线条主旋律 '+tx.leadNotes+' 音（已剔除 '+tx.droppedNotes+' 个伴奏与内声部音，跑砖 '+score.notes.length+' 次起音）。'):(a&&conversion==='source'&&duetMode==='source'?'原谱 '+a.sourceNotes+' 个音，跑砖谱 '+score.notes.length+' 次起音。':'');
     $('fit-summary').textContent=counts+msg+'。原谱分轨试听保留原音。';
-    const changes=score.notes.flatMap(n=>n.written?.filter(w=>w.alteration)||[]),slow=(a?.tempoSections||[]).filter(q=>q.bpm<a.inputBpm);
-    $('fit-details').hidden=!changes.length&&!slow.length;
-    $('fit-changes').textContent=changes.length?'改音举例（前 '+Math.min(changes.length,6)+' 处）　'+changes.slice(0,6).map(w=>'第 '+(w.label??w.bar+1)+' 小节 '+midiName(w.midi)+' → '+midiName(w.tileMidi)).join('，')+'。全部改音可在施工图 JSON 中对照。':'';
+    const changes=score.notes.flatMap(n=>n.written?.filter(w=>w.alteration)||[]),slow=(a?.tempoSections||[]).filter(q=>q.bpm<a.inputBpm),keySecs=a?.keySections?.length>1?a.keySections:[];
+    $('fit-details').hidden=!changes.length&&!slow.length&&!keySecs.length;
+    const secStr=keySecs.length?'分段移调　'+keySecs.map(q=>'第 '+q.from+(q.to!==q.from?'–'+q.to:'')+' 小节 '+(q.shift>0?'+':'')+q.shift+' 半音').join('，')+'。':'';
+    const chgStr=changes.length?'改音举例（前 '+Math.min(changes.length,6)+' 处）　'+changes.slice(0,6).map(w=>'第 '+(w.label??w.bar+1)+' 小节 '+midiName(w.midi)+' → '+midiName(w.tileMidi)).join('，')+'。全部改音可在施工图 JSON 中对照。':'';
+    $('fit-changes').textContent=[secStr,chgStr].filter(Boolean).join(' ');
     $('fit-tempos').textContent=slow.map(q=>'第 '+q.from+(q.to!==q.from?'–'+q.to:'')+' 小节 '+fmt(q.bpm,1)+' BPM').join('，');
 
   }
@@ -1272,7 +1286,7 @@ function rebuild(refit=false){
   $('status').className=invalid||missing.length||extra.length||split.length?'warn':'';
   $('status').innerHTML=invalid?icon('info',14)+'待修正简谱':missing.length||extra.length?icon('info',14)+missing.length+' 漏音 · '+extra.length+' 误触':icon('check',14)+'触发 '+plan.events.length+' / '+plan.goal.length+' · '+plan.tiles.length+' 砖';
   if(split.length){if(!missing.length&&!extra.length)$('status').innerHTML=icon('info',14)+'触发 '+plan.events.length+' / '+plan.goal.length;$('status').append(' · '+split.length+' 双音错开')}
-  if(pianoDoc&&fitMode==='playable'&&!invalid&&!compactJob)$('status').append(' · 自动适配谱');
+  if(pianoDoc&&isPlayableFit(fitMode)&&!invalid&&!compactJob)$('status').append(fitMode==='phrase'?' · 乐句动态换挡':' · 自动适配谱');
   if(ex?.full&&baseScore.unsupported.length){$('status').className='warn';$('status').append(' · '+baseScore.unsupported.length+' 缺砖')}
   if(compactResult?.feasible===false&&!lockedTiles){$('status').className='warn';$('status').append(' · 参考预览，未通过规划校验')}
   if(restricted&&!invalid){
@@ -1718,8 +1732,8 @@ if(rectParam){
 }
 if(pianoDoc&&(entryQuery.has('fit')||entryQuery.has('key'))){
  const value=entryQuery.get('fit'),k=entryQuery.get('key');
- fitMode=['strict','transpose','playable'].includes(value)?value:'playable';
- manualKey=k!==null&&/^[+-]?\d+$/.test(k)&&Math.abs(+k)<=12?+k:null;
+ fitMode=['strict','transpose','playable','phrase'].includes(value)?value:'playable';
+ manualKey=fitMode!=='phrase'&&k!==null&&/^[+-]?\d+$/.test(k)&&Math.abs(+k)<=12?+k:null;
  applyPianoRange(pianoFrom,pianoTo);const u=new URL(location.href);fitParams(u);historyReplace(u);
 }
 const initialDuet=entryQuery.get('duet'),initialConversion=entryQuery.get('convert');
