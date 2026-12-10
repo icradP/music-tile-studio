@@ -5,6 +5,7 @@ import {P,SIZE,EPS,candidates,groupOnsets,segments,routeLength,simulate,compare,
 import {freeStraight} from './free-straight.js';
 import {phraseIndex} from './phrase-index.js';
 const sig=g=>g.map(n=>n.pitch+':'+n.length.toFixed(5)).sort().join('+');
+const onsetSig=g=>g.map(n=>n.pitch).sort((a,b)=>a-b).join('+');
 export function findMotifs(gs){
  const word=gs.map(sig),pairs=[],postings=new Map(),keys=[];
  for(let i=0;i+2<gs.length;i++){
@@ -20,10 +21,50 @@ export function findMotifs(gs){
  }
  return pairs;
 }
-export function arrangeOnRoute(base,path,cfg,limit=1,allowTile=null){
- const segs=Array.isArray(path)?segments(path):path.segs,goal=base.goal,len=routeLength(segs),tiles=[],notesByPitch=Array.from({length:8},()=>[]),matched=new Set(),atBeat=new Map(),sides=new Map();
- if(segs.length===1){const p=freeStraight(goal,segs,cfg,{allowTile,tolerance:limit});if(p)return p}
- for(const g of groupOnsets(goal))g.forEach((n,i)=>{notesByPitch[n.pitch].push(n);sides.set(n.id,(i-(g.length-1)/2)*SIZE)});
+export function findOnsetMotifs(gs,tol=0.35){
+ const word=gs.map(onsetSig),pairs=[],postings=new Map(),keys=[];
+ for(let i=0;i+2<gs.length;i++){
+   const k=word[i]+'|'+word[i+1]+'|'+word[i+2];keys[i]=k;
+   if(!postings.has(k))postings.set(k,[]);postings.get(k).push(i);
+ }
+ for(let i=0;i<keys.length;i++){
+   const hits=postings.get(keys[i]);
+   let checked=0;
+   for(const j of hits){
+     if(j<i+3)continue;
+     if(++checked>36)break;
+     const p0=gs[j][0].d-gs[i][0].d;
+     if(i&&word[i-1]===word[j-1]&&Math.abs(gs[j-1][0].d-gs[i-1][0].d-p0)<=tol)continue;
+     let n=0,sumP=0;
+     while(i+n<j&&j+n<gs.length&&word[i+n]===word[j+n]&&Math.abs(gs[j+n][0].d-gs[i+n][0].d-p0)<=tol){
+       sumP+=gs[j+n][0].d-gs[i+n][0].d;
+       n++;
+     }
+     if(n>=4)pairs.push({i,j,n,p:sumP/n});
+   }
+ }
+ return pairs;
+}
+function arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,staggerClose){
+ const tiles=[],notesByPitch=Array.from({length:8},()=>[]),matched=new Set(),atBeat=new Map(),sides=new Map();
+ const ogs=groupOnsets(goal);
+ let laneFlip=1;
+ for(let gi=0;gi<ogs.length;gi++){
+   const g=ogs[gi];
+   if(g.length>1||!staggerClose){
+     g.forEach((n,i)=>{notesByPitch[n.pitch].push(n);sides.set(n.id,(i-(g.length-1)/2)*SIZE)});
+   }else{
+     const prevGap=gi>0?g[0].d-ogs[gi-1][0].d:99;
+     const nextGap=gi+1<ogs.length?ogs[gi+1][0].d-g[0].d:99;
+     if(Math.min(prevGap,nextGap)<SIZE+0.35){
+       if(prevGap>=SIZE+0.35)laneFlip=1;else laneFlip=-laneFlip;
+       sides.set(g[0].id,laneFlip*3);
+     }else{
+       sides.set(g[0].id,0);
+     }
+     notesByPitch[g[0].pitch].push(g[0]);
+   }
+ }
  // Four-cell hash buckets accelerate overlap queries; candidate coordinates remain integer small cells.
  const byCell=new Map(),cell=(x,y)=>Math.floor(x/4)+','+Math.floor(y/4);
  for(const t of goal){
@@ -57,6 +98,12 @@ export function arrangeOnRoute(base,path,cfg,limit=1,allowTile=null){
  const events=simulate(tiles,segs,cfg),report=compare(goal,events,len);
  if(report.extra.length||report.split.length||report.missing.length)return null;
  return {tiles,segs,events,report,goal,reasons:new Map()};
+}
+export function arrangeOnRoute(base,path,cfg,limit=1,allowTile=null){
+ const segs=Array.isArray(path)?segments(path):path.segs,goal=base.goal,len=routeLength(segs);
+ if(segs.length===1){const p=freeStraight(goal,segs,cfg,{allowTile,tolerance:limit});if(p)return p}
+ return arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,false)
+   ||arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,true);
 }
 export function appendPoint(path,x,y){
  const a=path.at(-1),p=P(x,y);if(a&&a.x===x&&a.y===y)return;

@@ -13,7 +13,7 @@ import {getHighs} from './highs-loader.js';
 import {solvePlacementMilp,solveRegionJob} from './region-solver.js';
 
 async function refineRouteWithMilp(score,cfg,res,opts){
- if(!res?.feasible||!res.plan?.goal?.length||res.plan.goal.length>140)return res;
+ if(!res?.feasible||!res.plan?.goal?.length||res.plan.goal.length>260)return res;
  if(!['reuse','shared'].includes(opts.strategy)&&opts.preference!=='route')return res;
  try{
   const highs=await getHighs();
@@ -25,7 +25,7 @@ async function refineRouteWithMilp(score,cfg,res,opts){
    cfg,
    tolerance:tol,
    maxTiles:res.limits?.maxTiles??res.plan.tiles.length,
-   timeLimit:0.35,
+   timeLimit:0.45,
    seed:42
   });
   if(!milp.tiles||milp.tiles.length>=res.plan.tiles.length)return res;

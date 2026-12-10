@@ -2,7 +2,7 @@
 // Reuses multiple disjoint repeated phrases across a long song while folding
 // every prefix, shared motif, return loop, and suffix into a near-square 2D park.
 import {P,segments,routeLength} from './model-core.js';
-import {findMotifs,appendPoint} from './hand-route.js';
+import {findOnsetMotifs,appendPoint} from './hand-route.js';
 
 function makeQuiet(gs){
  const ds=gs.map(g=>g[0].d),chords=gs.map(g=>g.length>1);
@@ -167,7 +167,10 @@ export function foldedReusePaths(gs,totalLen,minRun=8){
  if(gs.length<16||totalLen<120)return [];
  const G=Math.max(16,minRun),mr=Math.max(8,minRun);
  const quietAt=makeQuiet(gs);
- const rawMotifs=findMotifs(gs).filter(m=>m.n>=5);
+ const rawMotifs=findOnsetMotifs(gs,0.35)
+   .filter(m=>m.n>=4)
+   .sort((a,b)=>b.n-a.n||a.i-b.i)
+   .slice(0,48);
  if(!rawMotifs.length)return [];
 
  const idealW=Math.max(120,Math.round(Math.sqrt(totalLen*G*1.15)));
@@ -183,28 +186,36 @@ export function foldedReusePaths(gs,totalLen,minRun=8){
    const candidates=[];
    for(const rawM of rawMotifs){
      const P2=2*Math.round(rawM.p/2);
-     let i0=rawM.i,i1=rawM.i+rawM.n-1,j0=rawM.j;
-     while(i0<i1){
-       const g1=i0>0?gs[i0][0].d-gs[i0-1][0].d:99;
-       const g2=j0>0?gs[j0][0].d-gs[j0-1][0].d:99;
-       if(Math.min(g1,g2)>=9.5)break;
-       i0++;j0++;
-     }
-     while(i1>i0){
+     for(const minGap of [8.5,5.2]){
+       let i0=rawM.i,i1=rawM.i+rawM.n-1,j0=rawM.j;
+       while(i0<i1){
+         const g1=i0>0?gs[i0][0].d-gs[i0-1][0].d:99;
+         const g2=j0>0?gs[j0][0].d-gs[j0-1][0].d:99;
+         if(Math.min(g1,g2)>=minGap)break;
+         i0++;j0++;
+       }
+       while(i1>i0){
+         const j1=j0+(i1-i0);
+         const g1=i1+1<gs.length?gs[i1+1][0].d-gs[i1][0].d:99;
+         const g2=j1+1<gs.length?gs[j1+1][0].d-gs[j1][0].d:99;
+         if(Math.min(g1,g2)>=minGap)break;
+         i1--;
+       }
+       if(i1-i0+1<4)continue;
        const j1=j0+(i1-i0);
-       const g1=i1+1<gs.length?gs[i1+1][0].d-gs[i1][0].d:99;
-       const g2=j1+1<gs.length?gs[j1+1][0].d-gs[j1][0].d:99;
-       if(Math.min(g1,g2)>=9.5)break;
-       i1--;
+       const gStart=Math.min(i0>0?gs[i0][0].d-gs[i0-1][0].d:12,j0>0?gs[j0][0].d-gs[j0-1][0].d:12);
+       const gEnd=Math.min(i1+1<gs.length?gs[i1+1][0].d-gs[i1][0].d:12,j1+1<gs.length?gs[j1+1][0].d-gs[j1][0].d:12);
+       const mL=Math.min(5,Math.max(2,Math.floor(gStart*0.45)));
+       const mR=Math.min(5,Math.max(2,Math.floor(gEnd*0.45)));
+       const a=i0===0?0:Math.max(0,Math.round(gs[i0][0].d-mL)),b=Math.round(gs[i1][0].d+mR);
+       if(a>0&&a<2*G+mr)continue;
+       const R=b-a,B=P2-R,end2=b+P2;
+       const Wm=Math.min(W,Math.max(48,B-3*G-36));
+       if(Wm<48||R<3*mr||B<Wm+2*G+32||end2>totalLen-mr)continue;
+       const saved=gs.slice(i0,i1+1).reduce((s,g)=>s+g.length,0);
+       candidates.push({i0,i1,a,b,P:P2,R,B,Wm,end2,saved});
+       break;
      }
-     if(i1-i0+1<5)continue;
-     const a=Math.max(0,Math.round(gs[i0][0].d-5)),b=Math.round(gs[i1][0].d+5);
-     if(a>0&&a<2*G+mr)continue;
-     const R=b-a,B=P2-R,end2=b+P2;
-     const Wm=Math.min(W,Math.max(48,B-3*G-36));
-     if(Wm<48||R<3*mr||B<Wm+2*G+32||end2>totalLen-mr)continue;
-     const saved=gs.slice(i0,i1+1).reduce((s,g)=>s+g.length,0);
-     candidates.push({i0,i1,a,b,P:P2,R,B,Wm,end2,saved});
    }
    if(!candidates.length)continue;
    candidates.sort((u,v)=>u.end2-v.end2);
@@ -224,8 +235,13 @@ export function foldedReusePaths(gs,totalLen,minRun=8){
    const chain=[];while(idx>=0){chain.push(candidates[idx]);idx=prev[idx]}chain.reverse();
 
    add(buildChainPath(chain,W,G,mr,totalLen,quietAt),chain.length>1?'多段二维折叠复用':'二维折叠回环复用');
-   const topSingle=[...candidates].sort((a,b)=>b.saved-a.saved)[0];
-   if(topSingle&&chain.length>1)add(buildChainPath([topSingle],W,G,mr,totalLen,quietAt),'二维折叠回环复用');
+   if(chain.length>2){
+     const top2=[...chain].sort((a,b)=>b.saved-a.saved).slice(0,2).sort((a,b)=>a.a-b.a);
+     add(buildChainPath(top2,W,G,mr,totalLen,quietAt),'多段二维折叠复用');
+   }
+   for(const single of [...candidates].sort((a,b)=>b.saved-a.saved).slice(0,3)){
+     add(buildChainPath([single],W,G,mr,totalLen,quietAt),'二维折叠回环复用');
+   }
  }
  return out;
 }

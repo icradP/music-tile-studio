@@ -7,7 +7,7 @@ import {refinePlacement} from './fixed-route.js';
 import {P,SIZE,EPS,WINDOW,straightPath,arrange,groupOnsets,segments,routeLength,simulate,compare,overlaps,metrics} from './model.js';
 import {compactPlan,usage} from './compact.js';
 import {planHand,handAudit,violations,handConstraints} from './hand-plan.js';
-import {findMotifs,arrangeOnRoute,lassoPath,appendPoint} from './hand-route.js';
+import {findMotifs,findOnsetMotifs,arrangeOnRoute,lassoPath,appendPoint} from './hand-route.js';
 import {sharedFieldCandidates} from './shared-field.js';
 import {foldedReusePaths} from './folded-reuse.js';
 import {quietTail} from './quiet-tail.js';
@@ -133,7 +133,7 @@ function extendedReusePaths(gs,cfg,end,minRun=8){
      }
    }
  }
- for(const run of findMotifs(gs).sort((a,b)=>b.n-a.n).slice(0,8)){
+ for(const run of [...findMotifs(gs),...findOnsetMotifs(gs,0.3)].sort((a,b)=>b.n-a.n).slice(0,10)){
    for(const h of new Set([Math.max(8,minRun),Math.max(12,minRun)]))for(const bias of [-2,0,2]){
      const a=Math.max(0,Math.round(gs[run.i][0].d)+bias),b=Math.ceil(gs[run.i+run.n-1][0].d)+3;
      add(lassoPath(a,b,2*Math.round(run.p/2),h,end,1),'乐句回环复用');
@@ -279,7 +279,7 @@ export function autoPlanRoute(score,cfg,options={}){
 
  // 6. Cross-bar dense shared tile field (when strategy is 'shared' or 'reuse')
  if(strategy==='shared'||strategy==='reuse'){
-   for(const sh of sharedFieldCandidates(score,base,cfg,basePath[1].x)){
+   for(const sh of sharedFieldCandidates(score,base,cfg,basePath[1].x,{deep:strategy==='shared'})){
      admit(sh.path,sh.plan,sh.name,{shared:true});
    }
  }
@@ -311,7 +311,7 @@ export function autoPlanRoute(score,cfg,options={}){
      return tileRatio*6.0 + spanRatio*0.55 + aspectPenalty*0.5 + s.turns*0.0004 + c.meanMs*0.0015;
    }
    if(strategy==='reuse'){
-     return tileRatio*3.8 + spanRatio*0.9 + aspectPenalty*0.8 + (s.siteArea/Math.max(1,baseline.siteArea))*0.3 + shortPenalty + straightPenalty*0.5 + s.turns*0.0025;
+     return tileRatio*5.2 + spanRatio*0.65 + aspectPenalty*0.55 + (s.siteArea/Math.max(1,baseline.siteArea))*0.25 + shortPenalty + straightPenalty*0.5 + s.turns*0.002;
    }
    if(strategy==='wide'){
      const tooTight=c.minSeg<12?(12-c.minSeg)*0.9:0;
@@ -324,11 +324,11 @@ export function autoPlanRoute(score,cfg,options={}){
 
  const explicitKey={turns:'turns',tiles:'tiles',space:'siteArea'}[customLimits?.priority];
  const strategyRank=(a,b)=>(explicitKey?a.stats[explicitKey]-b.stats[explicitKey]:0)||scoreCandidate(a)-scoreCandidate(b);
- const oneCellMs=1000/cfg.speed+1e-3;
+ const reuseBoundMs=(gs.length>80?WINDOW:1)*1000/cfg.speed+1e-3;
  const rank=(a,b)=>{
    if(options.preference==='route')return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
    if((strategy==='reuse'||strategy==='shared')&&(a.stats.reused>0||b.stats.reused>0)){
-     const tierA=a.maxMs<=oneCellMs?0:1,tierB=b.maxMs<=oneCellMs?0:1;
+     const tierA=a.maxMs<=reuseBoundMs?0:1,tierB=b.maxMs<=reuseBoundMs?0:1;
      if(tierA!==tierB)return tierA-tierB;
      if(tierA===0)return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
    }

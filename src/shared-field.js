@@ -72,15 +72,27 @@ function timetable(groups,runUntil=0){
  const first=groups[0][0].d<EPS?1:0,start=first?names(groups[0]):0;
  const end=Math.max(Math.ceil(groups.at(-1)[0].d)+2,runUntil);
  if(end>18000)return null;
- const want=new Uint16Array(end+1),deadline=new Uint8Array(end+1),target=new Float64Array(end+1),groupAt=new Int32Array(end+1).fill(-1);
- let prev=0;
+ const ivs=[];
  for(let i=first;i<groups.length;i++){
    const d=groups[i][0].d,lo=Math.max(1,Math.ceil(d-1-EPS)),hi=Math.floor(d+1+EPS);
-   if(lo<=prev)return null;prev=hi;
+   if(lo>hi)return null;
+   if(ivs.length&&lo<=ivs.at(-1).hi){
+     const p=ivs.at(-1);
+     let cut=Math.max(p.lo,Math.min(p.hi,Math.floor((p.d+d)/2)));
+     if(cut+1>hi)cut=hi-1;
+     if(cut<p.lo||cut>p.hi||cut+1<lo||cut+1>hi)return null;
+     p.hi=cut;
+     ivs.push({i,d,lo:cut+1,hi});
+   }else{
+     ivs.push({i,d,lo,hi});
+   }
+ }
+ const want=new Uint16Array(end+1),deadline=new Uint8Array(end+1),target=new Float64Array(end+1),groupAt=new Int32Array(end+1).fill(-1);
+ for(const {i,d,lo,hi} of ivs){
    for(let t=lo;t<=hi;t++){want[t]=names(groups[i]);target[t]=d;groupAt[t]=i}
    deadline[hi]=1;
  }
- return {start,end,want,deadline,target,groupAt};
+ return {start,end,want,deadline,target,groupAt,ivs};
 }
 
 function feasible(b,clock){
@@ -211,9 +223,10 @@ function layouts(groups,pad){
  return variants.sort((a,b)=>a.length-b.length);
 }
 
-function synthesizeBoard(gs,clock,seedTiles,budget){
+function synthesizeBoard(gs,clock,seedTiles,budget,maxTiles=31){
  let tiles=seedTiles.map((t,i)=>({...t,id:i+1}));
- for(let iter=0;iter<28&&tiles.length<30;iter++){
+ const maxIter=Math.max(28,maxTiles+6);
+ for(let iter=0;iter<maxIter&&tiles.length<maxTiles;iter++){
    if(budget.ticks>budget.maxTicks||performance.now()>budget.deadline)return null;
    const res=traceFeasible(tiles,clock);
    budget.ticks+=res.tick+1;
@@ -221,7 +234,7 @@ function synthesizeBoard(gs,clock,seedTiles,budget){
    let gi=res.groupIdx;
    if(gi<0){gi=gs.findIndex(g=>g[0].d>=res.tick-2);if(gi<0)return null}
    const need=gs[gi].map(n=>n.pitch).sort((a,b)=>a-b);
-   if(tiles.length+need.length>31)return null;
+   if(tiles.length+need.length>maxTiles)return null;
 
    const candMap=new Map();
    const stride=Math.max(1,Math.floor(res.centers.length/24));
@@ -270,7 +283,8 @@ function replay(base,tiles,path,cfg){
  return {tiles,segs,events,report,goal:base.goal,reasons:new Map()};
 }
 
-export function sharedFieldCandidates(score,base,cfg,runUntil=0){
+export function sharedFieldCandidates(score,base,cfg,runUntil=0,opts={}){
+ const deep=!!opts.deep;
  const gs=groupOnsets(base.goal),pad=BODY_HALF;
  if(gs.length<12||!cfg.retrigger||!Number.isInteger(pad)||gs.some((g,i)=>g.length>(i===0&&g[0].d<EPS?4:2)||cfg.voices&&g.length>cfg.voices))return [];
  const clock=timetable(gs,runUntil);if(!clock)return [];
@@ -278,6 +292,7 @@ export function sharedFieldCandidates(score,base,cfg,runUntil=0){
  const minDistinct=new Set(base.goal.map(n=>n.pitch)).size;
  let best=Infinity;
 
+ const ivByGroup=new Map(clock.ivs?.map(o=>[o.i,o])||[]);
  function admitBoard(rawTiles,name='跨小节共用砖区'){
    if(!rawTiles)return false;
    const key=JSON.stringify(rawTiles.map(t=>[t.x,t.y,t.pitch]));
@@ -295,7 +310,10 @@ export function sharedFieldCandidates(score,base,cfg,runUntil=0){
      const bits=field.big
        ?gs[first[i]].reduce((m,t)=>m|(1n<<BigInt(plan.report.matched.get(t.id).tile-1)),0n)
        :gs[first[i]].reduce((m,t)=>m|1<<(plan.report.matched.get(t.id).tile-1),0)>>>0;
-     for(let t=Math.max(1,Math.ceil(gs[i][0].d-1-EPS));t<=Math.floor(gs[i][0].d+1+EPS);t++)prefer[t]=bits;
+     const iv=ivByGroup.get(i);
+     const lo=iv?iv.lo:Math.max(1,Math.ceil(gs[i][0].d-1-EPS));
+     const hi=iv?iv.hi:Math.floor(gs[i][0].d+1+EPS);
+     for(let t=lo;t<=hi;t++)prefer[t]=bits;
    }
    if(roots.size){
      clock.prefer=prefer;
@@ -322,15 +340,16 @@ export function sharedFieldCandidates(score,base,cfg,runUntil=0){
    if(best===minDistinct)return result;
  }
 
- if(gs.length<=165&&clock.end<=2600&&best>minDistinct){
+ const maxGs=deep?780:220,maxEnd=deep?14500:3400,maxBoardTiles=deep?52:34;
+ if(gs.length<=maxGs&&clock.end<=maxEnd&&best>minDistinct){
    const g0=gs[0].map(n=>n.pitch).sort((a,b)=>a-b);
    const minimalSeed=g0.map((pitch,k)=>({id:k+1,x:(k%2)*4,y:Math.floor(k/2)*4,pitch}));
    const seeds=[minimalSeed];
    if(presetBoards[0])seeds.push(presetBoards[0]);
-   const budget={ticks:0,maxTicks:260000,deadline:performance.now()+6000};
+   const budget={ticks:0,maxTicks:deep?520000:260000,deadline:performance.now()+(deep?2800:1200)};
    for(const seed of seeds){
      if(budget.ticks>budget.maxTicks||performance.now()>budget.deadline)break;
-     const grown=synthesizeBoard(gs,clock,seed,budget);
+     const grown=synthesizeBoard(gs,clock,seed,budget,maxBoardTiles);
      if(grown)admitBoard(grown,'紧凑八音琴盘');
      if(best===minDistinct)break;
    }

@@ -35,15 +35,29 @@ export async function auditScoreFit({rpc,js,url,nap}){
  assert.equal(await js("document.querySelector('#hear-tiles').disabled"),false);
  assert.match(await js("location.search"),/key=-4/);
  console.log('✓ 自动适配、只移调与手动降调可切换，原谱始终可试听');
- // Verify default melody-first guard, 3-tier switch, and phrase-contour dynamic mode
+ // Verify default melody-first guard, live Page 1 C4-C5 strip/text/audition sync, 2D reuse, and phrase mode
  await rpc('Page.navigate',{url:url+'/?example=juebieshu&page=1'});
  for(let i=0;i<300&&!await js("document.querySelector('#piano-detail')?.textContent.includes('整份已载入')&&document.querySelector('#hear-tiles')?.disabled===false&&document.querySelector('#status')?.textContent.includes('352 / 352')");i++)await nap(35);
  assert.match(await js("document.querySelector('#fit-summary').textContent"),/突出主旋律·轻伴奏/);
  assert.match(await js("document.querySelector('#fit-summary').textContent"),/支点折八度/);
- assert.match(await js("document.querySelector('#status').textContent"),/352 \/ 352/);
+ const jueStatus=await js("document.querySelector('#status').textContent");
+ assert.match(jueStatus,/352 \/ 352 · (\d+) 砖/);
+ const jueBricks=Number(/352 \/ 352 · (\d+) 砖/.exec(jueStatus)[1]);
+ assert.ok(jueBricks<352,'整曲默认二维复用应少于一对一直线 352 砖，实际 '+jueBricks);
+ assert.equal(await js("document.querySelector('#music-box-panel').hidden"),false);
+ assert.match(await js("document.querySelector('#music-box-heading').textContent"),/主旋律护航纸带/);
+ const mfAcc=await js("document.querySelector('#accompaniment').value");
+ // Verify #play-clip plays adapted C4-C5 tile samples rather than untouched 5-octave oscillators
+ await js("window.__starts=[];window.__osc=[]");
+ await js("document.querySelector('#play-clip').click()");
+ for(let i=0;i<60&&!(await js("window.__starts.length"));i++)await nap(25);
+ assert.ok((await js("window.__starts.length"))>0,'试听选段应播放改编后的八音地砖采样');
+ assert.equal(await js("window.__osc.length"),0,'试听选段不应回退到五八度原谱振荡器');
+ await js("document.querySelector('#play-clip').click()");
  await js("document.querySelector('#piano-texture [data-texture=\"harmony-dp\"]').click()");
  for(let i=0;i<300&&!await js("document.querySelector('#music-box-panel')?.hidden===false&&document.querySelector('#hear-tiles')?.disabled===false&&document.querySelector('#fit-summary')?.textContent.includes('和声增强')");i++)await nap(35);
  assert.match(await js("document.querySelector('#music-box-meta').textContent"),/重配和弦音/);
+ assert.notEqual(await js("document.querySelector('#accompaniment').value"),mfAcc,'切换和声增强应实时更新伴奏轨显示');
  assert.match(await js("location.search"),/texture=harmony-dp/);
  await js("document.querySelector('#piano-texture [data-texture=\"music-box\"]').click()");
  for(let i=0;i<300&&!await js("document.querySelector('#music-box-panel')?.hidden===false&&document.querySelector('#hear-tiles')?.disabled===false&&document.querySelector('#fit-summary')?.textContent.includes('八音盒编曲')");i++)await nap(35);
@@ -52,7 +66,9 @@ export async function auditScoreFit({rpc,js,url,nap}){
  assert.match(await js("location.search"),/texture=music-box/);
  await js("document.querySelector('#piano-texture [data-texture=\"solo\"]').click()");
  for(let i=0;i<250&&!await js("document.querySelector('#status')?.textContent.includes('335 / 335')");i++)await nap(30);
- assert.equal(await js("document.querySelector('#music-box-panel').hidden"),true);
+ assert.equal(await js("document.querySelector('#music-box-panel').hidden"),false);
+ assert.match(await js("document.querySelector('#music-box-heading').textContent"),/纯主旋律纸带/);
+ assert.match(await js("document.querySelector('#accompaniment').value"),/已静默/);
  assert.match(await js("document.querySelector('#fit-summary').textContent"),/纯主旋律/);
  assert.match(await js("location.search"),/texture=solo/);
  await js("document.querySelector('#piano-texture [data-texture=\"full\"]').click()");

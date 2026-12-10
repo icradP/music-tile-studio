@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pianoSlice} from '../src/piano-score.js';
+import {pianoSlice,describeAdaptedStaff} from '../src/piano-score.js';
 import {chooseTileKey,fitTileTiming} from '../src/score-fit.js';
 import {applyPianoTexture} from '../src/melody-guard.js';
 import {parseMidiBuffer} from '../src/song-import.js';
@@ -117,4 +117,27 @@ test('Oh Sheet 风格多轨 MIDI 与单轨复音 MIDI 自动双手分离：直�
  assert.ok(parsedSingle.pianoDocument);
  assert.equal(parsedSingle.pianoDocument.notes.filter(n=>n.hand===0).length,4);
  assert.equal(parsedSingle.pianoDocument.notes.filter(n=>n.hand===1).length,4);
+});
+
+test('全曲连续乐句二维折叠复用与第一页八音改编分轨文本实时渲染',()=>{
+ for(const [id,minSaved] of [['tooi-sora',50],['juebieshu',25],['kioku',12],['luvsic',50]]){
+   const item=pianoRepertoire.find(e=>e.id===id);
+   assert.ok(item,id);
+   const doc=item.pianoDocument;
+   const cfg={...defaults,bpm:doc.bpm||96};
+   const key=chooseTileKey(doc.notes,doc.tileTranspose||0,null,{measures:doc.measures,mode:'playable'});
+   const slice=pianoSlice(doc,1,doc.measures.length,{key,mode:'playable'});
+   const mf=applyPianoTexture(slice,'melody-first',{cfg});
+   const dp=applyPianoTexture(slice,'harmony-dp',{cfg});
+   const solo=applyPianoTexture(slice,'solo',{cfg});
+   assert.notEqual(describeAdaptedStaff(mf,slice.measures,'backing'),describeAdaptedStaff(dp,slice.measures,'backing'),id+' backing track text reflects DP revoicing');
+   assert.match(describeAdaptedStaff(solo,slice.measures,'backing'),/已静默/);
+
+   const timed=fitTileTiming(mf,cfg);
+   const planned=autoPlanRoute(timed,cfg,{strategy:'reuse'});
+   assert.ok(planned.feasible,id+' 2D reuse feasible');
+   assert.ok(planned.stats.turns>0,id+' folds into 2D circuit');
+   assert.ok(timed.notes.length-planned.plan.tiles.length>=minSaved,id+' expected >='+minSaved+' saved bricks, got '+(timed.notes.length-planned.plan.tiles.length));
+   assert.equal(planned.plan.report.missing.length+planned.plan.report.extra.length+planned.plan.report.split.length,0);
+ }
 });

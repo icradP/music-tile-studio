@@ -1,7 +1,7 @@
 import {projectTile,projectNoteSequence} from './score-fit.js';
 import {performanceOrder} from './performed-score.js';
 // Score time is in quarter notes. Preserve each staff/voice before any game adaptation.
-import {tileMidi} from './model-core.js';
+import {tileMidi,pitches} from './model-core.js';
 const eps=1e-7,stepPc={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 const children=(el,name)=>Array.from(el?.children||[]).filter(n=>n.localName===name);
 const child=(el,name)=>children(el,name)[0];
@@ -131,6 +131,37 @@ export function describeStaff(slice,hand){
    for(const n of byBar.get(m.bar)||[]){
      const at=+(n.beat-m.beat+1).toFixed(3);
      if(!groups.has(at))groups.set(at,[]);groups.get(at).push(midiName(n.midi)+'('+Number(n.length.toFixed(3))+')');
+   }
+   return '第 '+m.label+' 小节　'+([...groups].map(([at,ns])=>at+'拍 '+ns.join('+')).join('　')||'无新起音');
+ }).join('\n');
+}
+export function describeAdaptedStaff(adaptedScore,measures,role='lead'){
+ if(role==='backing'&&adaptedScore?.texture?.mode==='solo'){
+   return '（纯主旋律模式：已静默全部伴奏与内声部，仅铺设上方单线条主旋律地砖）';
+ }
+ const bars=measures?.length?measures:(adaptedScore?.measures||[]);
+ if(!bars.length)return '';
+ const byBar=new Map();
+ let mi=0;
+ const sorted=[...(adaptedScore?.notes||[])].sort((a,b)=>a.beat-b.beat||a.pitch-b.pitch);
+ for(const n of sorted){
+   const match=role==='lead'
+     ?(n.parts?n.parts.some(p=>p.role==='lead'):(n.written?n.written.some(w=>w.hand===0):true))
+     :(n.parts?n.parts.some(p=>p.role==='backing'):(n.written?n.written.some(w=>w.hand===1):false));
+   if(!match)continue;
+   while(mi+1<bars.length&&n.beat>=bars[mi].end-1e-6)mi++;
+   while(mi>0&&n.beat<bars[mi].beat-1e-6)mi--;
+   const barKey=bars[mi].bar;
+   let ns=byBar.get(barKey);if(!ns)byBar.set(barKey,ns=[]);ns.push(n);
+ }
+ return bars.map(m=>{
+   const groups=new Map();
+   for(const n of byBar.get(m.bar)||[]){
+     const at=+(n.beat-m.beat+1).toFixed(3);
+     if(!groups.has(at))groups.set(at,[]);
+     const [deg,name]=pitches[n.pitch]||['?','?'];
+     const mark=(n.parts?.some(p=>p.revoiced)||n.written?.some(w=>w.alteration))?'*':'';
+     groups.get(at).push(deg+'·'+name+mark+'('+Number((n.length||0.5).toFixed(2))+')');
    }
    return '第 '+m.label+' 小节　'+([...groups].map(([at,ns])=>at+'拍 '+ns.join('+')).join('　')||'无新起音');
  }).join('\n');
