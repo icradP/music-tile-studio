@@ -2,7 +2,7 @@ import {BODY_HALF} from './runner.js';
 import {siteBounds as bounds} from './runner.js';
 // Local moves on a time-labelled walk. Only replace an interval if its length
 // and its ordered physical entries (including chord members) are unchanged.
-import {EPS,P,SIZE,segments,routeLength,contacts,simulate,compare,groupOnsets} from './model-core.js';
+import {EPS,P,SIZE,snapTile,isAlignedTile,segments,routeLength,contacts,simulate,compare,groupOnsets} from './model-core.js';
 
 export function cleanPath(path){
  const p=[];for(const b of path){
@@ -21,7 +21,7 @@ export function complete(r,goal){
 }
 export function checkedPlan(goal,path,tiles,cfg){
  const cells=new Set();for(const t of tiles){
-   if(!Number.isInteger(t.x)||!Number.isInteger(t.y))return null;
+   if(!isAlignedTile(t))return null;
    for(let x=t.x;x<t.x+SIZE;x++)for(let y=t.y;y<t.y+SIZE;y++){const k=x+','+y;if(cells.has(k))return null;cells.add(k)}
  }
  const segs=segments(path),events=simulate(tiles,segs,cfg),report=compare(goal,events,routeLength(segs));
@@ -38,8 +38,8 @@ function alternatives(a,b,L){
  const x=Math.abs(a.x-b.x),y=Math.abs(a.y-b.y),e=(L-x-y)/2,out=[];
  if(e< -EPS)return out;
  if(e<=EPS)out.push([a,P(a.x,b.y),b],[a,P(b.x,a.y),b]);
- const xs=e>EPS?[Math.min(a.x,b.x)-e,Math.max(a.x,b.x)+e]:[Math.round((a.x+b.x)/2)];
- const ys=e>EPS?[Math.min(a.y,b.y)-e,Math.max(a.y,b.y)+e]:[Math.round((a.y+b.y)/2)];
+ const xs=e>EPS?[Math.min(a.x,b.x)-e,Math.max(a.x,b.x)+e]:[snapTile((a.x+b.x)/2)];
+ const ys=e>EPS?[Math.min(a.y,b.y)-e,Math.max(a.y,b.y)+e]:[snapTile((a.y+b.y)/2)];
  for(const k of xs)if(Number.isInteger(k))out.push([a,P(k,a.y),P(k,b.y),b]);
  for(const k of ys)if(Number.isInteger(k))out.push([a,P(a.x,k),P(b.x,k),b]);
  return out.map(cleanPath);
@@ -100,7 +100,7 @@ function tails(anchor,L,old,bound){
  for(let d=0;d<4;d++){
    const edge=Math.abs([bound.X-anchor.x,bound.Y-anchor.y,bound.x-anchor.x,bound.y-anchor.y][d]);
    out.push([anchor,step(anchor,d,L)]);
-   for(const f of new Set([Math.floor(L/2),edge,Math.max(4,edge-4),old])){
+   for(const f of new Set([snapTile(L/2),edge,Math.max(4,edge-4),old])){
      if(f<=0||f>=L)continue;const z=step(anchor,d,f);
      for(const k of [(d+1)%4,(d+3)%4])out.push([anchor,z,step(z,k,L-f)]);
    }
@@ -144,7 +144,7 @@ export function refineCorridors(input,cfg,{objective='balanced',passes=2,accept=
          const d=o.e.d-a;let z=segmentAt(legs,d);
          if(z&&Math.abs(d-legs[z].at)<EPS)z--; // approach side of a bend
          const s=legs[z],p=at(s,d),x=p.x+s.dx*o.along-s.dy*o.side-SIZE/2,y=p.y+s.dy*o.along+s.dx*o.side-SIZE/2;
-         const xx=Math.round(x),yy=Math.round(y);if(Math.abs(x-xx)>EPS||Math.abs(y-yy)>EPS){ok=false;break}
+         const xx=Math.round(x),yy=Math.round(y);if(Math.abs(x-xx)>EPS||Math.abs(y-yy)>EPS||!isAlignedTile({x:xx,y:yy})){ok=false;break}
          const key=xx+','+yy,other=slot.get(key);if(other){if(other.pitch!==o.tile.pitch){ok=false;break}continue}
          const tile={x:xx,y:yy,pitch:o.tile.pitch};slot.set(key,tile);rebuilt.push(tile);
        }

@@ -18,7 +18,7 @@ test('4×4 实体压板：全曲 672 个目标沿同一条连通路线触发，�
  for(let i=0;i<plan.tiles.length;i++)assert.ok(!plan.tiles.slice(i+1).some(t=>overlaps(plan.tiles[i],t)));
  const events=simulate(plan.tiles,segments(path),cfg);assert.deepEqual(events,plan.events);const r=compare(plan.goal,events);
  assert.equal(r.matched.size,672);assert.equal(r.missing.length+r.extra.length+r.split.length,0);
- for(const g of groupOnsets(plan.goal)){assert.equal(new Set(g.map(n=>r.matched.get(n.id).d)).size,1);assert.ok(Math.abs(r.matched.get(g[0].id).d-g[0].d)<=1+1e-7)}
+ for(const g of groupOnsets(plan.goal)){assert.equal(new Set(g.map(n=>r.matched.get(n.id).d)).size,1);assert.ok(Math.abs(r.matched.get(g[0].id).d-g[0].d)<=1.5+1e-7)}
 });
 test('4×4 实体压板：跨小节复奏的节奏、和音、时值和逐音实体砖号全部相同',()=>{
  const {plan}=result;const phrase=result.phrases[0];assert.ok(phrase.bars>=result.limits.minBars);const rows=(bar)=>plan.goal.filter(n=>n.bar>=bar&&n.bar<bar+phrase.bars).map(n=>[n.beat-(bar-1)*3,n.pitch,n.length,plan.report.matched.get(n.id).tile]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);

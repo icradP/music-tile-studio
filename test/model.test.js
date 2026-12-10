@@ -10,7 +10,10 @@ test('116.4 BPM 与 19.4 格/秒，一拍十格，两砖间各留六格',()=>{
  assert.deepEqual(p.tiles.slice(1).map((t,i)=>t.x-p.tiles[i].x-4),[6,6]);assert.equal(p.report.extra.length+p.report.missing.length,0);
 });
 test('半拍、延音与休止',()=>{
- assert.deepEqual(ds(run('1/2 2/2 3')),[0,5,10]);assert.deepEqual(ds(run('1 - 0 2')),[0,30]);
+ const half=run('1/2 2/2 3');
+ assert.equal(half.events[0].d,0);assert.equal(half.events[2].d,10);assert.equal(Math.abs(half.events[1].d-5),1);
+ assert.deepEqual(ds(run('1/2 2/2 3',null,{...cfg,bpm:97})),[0,6,12]);
+ assert.deepEqual(ds(run('1 - 0 2')),[0,30]);
  assert.deepEqual(ds(run('0 1/2 | 0/2 2')),[10,20]);assert.equal(parseScore('1 - - | 0').notes[0].length,3);
 });
 test('简谱解析保留节拍与高音，精确指出错记号',()=>{
@@ -20,7 +23,7 @@ test('简谱解析保留节拍与高音，精确指出错记号',()=>{
 });
 test('累计取整不会产生逐音漂移',()=>{
  const c={...cfg,bpm:113},p=run(Array.from({length:40},(_,i)=>String(1+i%7)).join(' '),null,c);
- assert.equal(p.report.missing.length,0);assert.ok(p.events.every((e,i)=>Math.abs(e.d-i*c.speed*60/c.bpm)<=.50001));
+ assert.equal(p.report.missing.length,0);assert.ok(p.events.every((e,i)=>Math.abs(e.d-i*c.speed*60/c.bpm)<=1.00001));
 });
 test('实际弧长跨越直角，路线缩短时保留并标明无法放置的音',()=>{
  const path=[P(0,2),P(12,2),P(12,20)],p=run('1 2 3',path);

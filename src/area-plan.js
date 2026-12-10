@@ -1,7 +1,7 @@
 import {BODY_HALF} from './runner.js';
 import {nearestEntries} from './timing.js';
 import {fitIntegerRoute} from './precision-layout.js';
-import {SIZE,EPS,WINDOW,P,straightPath,segments,routeLength,compare,groupOnsets,targets,arrange} from './model.js';
+import {SIZE,EPS,WINDOW,P,snapTile,isAlignedTile,straightPath,segments,routeLength,compare,groupOnsets,targets,arrange} from './model.js';
 import {handAudit,handConstraints,violations} from './hand-plan.js';
 import {appendPoint,arrangeOnRoute} from './hand-route.js';
 import {cleanPath,checkedPlan} from './route-improve.js';
@@ -39,9 +39,18 @@ function fitLayout(path,tiles,cells,land,admit,refit=null){
    const hi=P(Math.floor(b.X*SIZE-bounds.X),Math.floor(b.Y*SIZE-bounds.Y));
    if(lo.x>hi.x||lo.y>hi.y)continue;
    const offsets=new Map(),add=(x,y)=>{if(x>=lo.x&&x<=hi.x&&y>=lo.y&&y<=hi.y)offsets.set(cellKey(x,y),P(x,y))};
-   for(const i of shifts)for(const j of shifts)add(Math.round(lo.x+i*(hi.x-lo.x)),Math.round(lo.y+j*(hi.y-lo.y)));
+   const alignOffset=(raw,ref)=>snapTile(ref+raw)-ref;
+   for(const i of shifts)for(const j of shifts){
+     const rx=Math.round(lo.x+i*(hi.x-lo.x)),ry=Math.round(lo.y+j*(hi.y-lo.y));
+     add(rx,ry);
+     if(ts.length)add(alignOffset(rx,ts[0].x),alignOffset(ry,ts[0].y));
+   }
    const stride=Math.max(1,Math.ceil(cells.length/96));
-   for(let i=0;i<cells.length;i+=stride)add(cells[i].x*SIZE-Math.floor(bounds.x),cells[i].y*SIZE-Math.floor(bounds.y));
+   for(let i=0;i<cells.length;i+=stride){
+     const rx=cells[i].x*SIZE-Math.floor(bounds.x),ry=cells[i].y*SIZE-Math.floor(bounds.y);
+     add(rx,ry);
+     if(ts.length)add(alignOffset(rx,ts[0].x),alignOffset(ry,ts[0].y));
+   }
    function* translations(){
      yield* offsets.values();
      // Include all integral translations within the bounding box, including
@@ -58,7 +67,7 @@ function fitLayout(path,tiles,cells,land,admit,refit=null){
    }
    for(const d of translations()){
      const tp=q.map(p=>P(p.x+d.x,p.y+d.y));if(!land.legalPath(tp))continue;
-     const tt=ts.map(t=>({...t,x:t.x+d.x,y:t.y+d.y}));if(!tt.every(land.tile)){if(refit?.(tp))return;continue}
+     const tt=ts.map(t=>({...t,x:t.x+d.x,y:t.y+d.y}));if(!tt.every(t=>isAlignedTile(t)&&land.tile(t))){if(refit?.(tp))return;continue}
      if(admit(tp,tt))return;
      // Other translations of this orientation have identical events and audit.
      break;
@@ -92,7 +101,7 @@ export function planPaintedArea(score,cfg,cells,options={}){
  const pitches=new Set(),blocked=goal.find(g=>pitches.add(g.pitch).size>largest);
  if(blocked)return failure('到第 '+blocked.id+' 音已需要 '+pitches.size+' 种音砖，最大的连通涂区只有 '+largest+' 格。');
  function admit(path,tiles,name){
-   if(!land.legalPath(path)||!tiles.every(land.tile))return false;
+   if(!land.legalPath(path)||!tiles.every(t=>isAlignedTile(t)&&land.tile(t)))return false;
    const plan=checkedPlan(goal,path,tiles,cfg);if(!plan||routeLength(plan.segs)<end-EPS)return false;
    const audit=handAudit(score,cfg,plan),issues=limits?violations(audit,limits):[];
    if(!limits&&options.strategy==='wide'&&audit.minRun!==null&&audit.minRun<12)issues.push('宽敞少拐要求两次转向间至少直跑 3 砖');
@@ -114,7 +123,7 @@ export function planPaintedArea(score,cfg,cells,options={}){
    const ok=quick&&admit(p,quick.tiles,name);
    if(ok&&nearestEntries(quick,cfg))return;
    if(segs.length>1&&preciseAttempts++<(goal.length>96?12:36)){
-     const fitted=fitIntegerRoute(goal,segs,cfg,{tolerance:Math.min(.5,limits?limits.maxMs*cfg.speed/1000:WINDOW),allowTile:land.tile,budget:180});
+     const fitted=fitIntegerRoute(goal,segs,cfg,{tolerance:Math.min(1,limits?limits.maxMs*cfg.speed/1000:WINDOW),allowTile:land.tile,budget:180});
      if(fitted){admit(p,fitted.tiles,name);return}
      if(!ok){const relaxed=fitIntegerRoute(goal,segs,cfg,{allowTile:land.tile,tolerance:WINDOW,budget:90});if(relaxed)admit(p,relaxed.tiles,name)}
    }
@@ -258,10 +267,10 @@ export async function planPaintedAreaWithMilp(score,cfg,cells,options={}){
 
  let best=syncRes.feasible?syncRes:null;
  let bestRank=best?rank(best.handStats,baseline,options,limits):null;
- const tol=Math.min(WINDOW,limits?limits.maxMs*cfg.speed/1000:1);
+ const tol=Math.min(WINDOW,limits?limits.maxMs*cfg.speed/1000:WINDOW);
 
  function tryUpgrade(path,tiles,name,extra={}){
-  if(!land.legalPath(path)||!tiles.every(land.tile))return false;
+  if(!land.legalPath(path)||!tiles.every(t=>isAlignedTile(t)&&land.tile(t)))return false;
   const plan=checkedPlan(goal,path,tiles,cfg);
   if(!plan||routeLength(plan.segs)<end-EPS)return false;
   const audit=handAudit(score,cfg,plan),issues=limits?violations(audit,limits):[];

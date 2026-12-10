@@ -1,7 +1,7 @@
 import {BODY_HALF} from './runner.js';
 // Compare actual pressure-plate entries against the unrounded cumulative
 // beat times. All scores use the same ranking, regardless of their origin.
-import {EPS,groupOnsets} from './model-core.js';
+import {EPS,SIZE,TILE_STEP,snapTile,locate,groupOnsets} from './model-core.js';
 
 export function timingAudit(plan,cfg){
  const gaps=new Set(),groups=groupOnsets(plan.goal),scale=1000/cfg.speed;
@@ -24,7 +24,7 @@ export function timingAudit(plan,cfg){
    prev=d;prevGoal=g[0].d;
  }
  for(const p of Object.values(parts))p.meanMs/=p.count;
- return {parts,maxPartMeanMs:Math.max(0,...Object.values(parts).map(p=>p.meanMs)),gridCells:1,smallCellMs:scale,matched:count,expected:plan.goal.length,maxMs:peak*scale,meanMs:count?total*scale/count:0,
+ return {parts,maxPartMeanMs:Math.max(0,...Object.values(parts).map(p=>p.meanMs)),gridCells:TILE_STEP,smallCellMs:scale,matched:count,expected:plan.goal.length,maxMs:peak*scale,meanMs:count?total*scale/count:0,
    maxGapErrorMs:gapPeak*scale,sameBeatGroups:chords,maxChordSpreadMs:maxSpread*scale,gaps:[...gaps].sort((a,b)=>a-b)};
 }
 // Units are milliseconds. Ignore roundoff only; do not let route aesthetics
@@ -37,8 +37,15 @@ export function compareTiming(a,b){
 }
 export function nearestEntries(plan,cfg){
  const pad=BODY_HALF;
- if(!Number.isInteger(pad)||!plan.segs.every(s=>Number.isInteger(s.a.x)&&Number.isInteger(s.a.y)&&Number.isInteger(s.b.x)&&Number.isInteger(s.b.y)))return false;
- return plan.goal.every(n=>{const e=plan.report.matched.get(n.id);return e&&Math.abs(n.d-e.d)<=Math.abs(n.d-Math.round(n.d))+EPS});
+ if(!Number.isInteger(pad)||!plan.segs.length||!plan.segs.every(s=>Number.isInteger(s.a.x)&&Number.isInteger(s.a.y)&&Number.isInteger(s.b.x)&&Number.isInteger(s.b.y)))return false;
+ return plan.goal.every(n=>{
+   const e=plan.report.matched.get(n.id);if(!e)return false;
+   const s=locate(plan.segs,n.d)?.s;if(!s)return false;
+   const along=s.dx?s.a.x:s.a.y,dir=s.dx||s.dy,face=dir>0?pad:-SIZE-pad;
+   const nearI=snapTile(along+dir*Math.max(0,n.d-s.at)+face);
+   const nearD=s.at+Math.max(0,(nearI-along-face)*dir);
+   return Math.abs(n.d-e.d)<=Math.abs(n.d-nearD)+EPS;
+ });
 }
 export function tempoOrder(a,b,originalBpm){
  const defects=r=>r.missing+r.extra+(r.split||0);

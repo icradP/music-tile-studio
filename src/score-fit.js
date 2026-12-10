@@ -1,7 +1,7 @@
 // Projection from a complete score into the eight pressure-plate pitches.
 // Keep the written MIDI notes untouched, including both hands and their rests.
 import {freeStraight} from './free-straight.js';
-import {tileMidi,groupOnsets,segments,straightPath,targets,EPS,WINDOW,SIZE} from './model-core.js';
+import {tileMidi,groupOnsets,segments,straightPath,targets,EPS,WINDOW,SIZE,TILE_STEP,snapTile,ceilTile,floorTile} from './model-core.js';
 const pc=m=>(m%12+12)%12;
 const white=[0,2,4,5,7,9,11],black=[1,3,6,8,10];
 const blackIndex=Array.from({length:12},(_,i)=>black.indexOf(i));
@@ -340,13 +340,13 @@ function orderedChord(g){
  return [top,bass,...inner];
 }
 // Two rows on opposite sides of a seam suffice when consecutive chords
-// satisfy these spacing bounds. The actual planner still replays every tile.
+// satisfy these half-brick spacing bounds. The actual planner still replays every tile.
 function slots(batch,cpb,radius,roll,routeEnd=Infinity,clock=null){
- const n=batch.length,lo=[],hi=[],aim=[],gap=i=>batch[i].notes.length===2||batch[i-1].notes.length===2?SIZE:1;
+ const n=batch.length,lo=[],hi=[],aim=[],gap=i=>batch[i].notes.length===2||batch[i-1].notes.length===2?SIZE:TILE_STEP;
  for(let i=0;i<n;i++){
    const b=batch[i],at=clock?clock.at[i]:b.beat*cpb,offset=roll?SIZE*b.rank:0,r=clock?clock.radius[i]:radius;
-   aim.push(at+offset);lo.push(Math.max(0,Math.ceil(at+(b.rank?0:-r)-EPS)));
-   hi.push(Math.min(routeEnd-1,Math.floor(at+offset+r+EPS)));
+   aim.push(at+offset);lo.push(Math.max(0,ceilTile(at+(b.rank?0:-r))));
+   hi.push(floorTile(Math.min(routeEnd-1,at+offset+r)));
  }
  for(let i=n-1;i>=0;i--){
    if(i+1<n)hi[i]=Math.min(hi[i],hi[i+1]-gap(i+1));
@@ -357,7 +357,7 @@ function slots(batch,cpb,radius,roll,routeEnd=Infinity,clock=null){
  for(let i=0;i<n;i++){
    const min=Math.max(lo[i],i?out[i-1]+gap(i):0,i>1?out[i-2]+SIZE:0);
    if(min>hi[i])return null;
-   out.push(Math.max(min,Math.min(hi[i],Math.round(aim[i]))));
+   out.push(Math.max(min,Math.min(hi[i],snapTile(aim[i]))));
  }
  return out;
 }
@@ -430,7 +430,7 @@ export function fitTileTiming(score,cfg){
  };
  const notes=[];let shifted=0,peak=0,lastBeat=grid.end/cpb;
  for(let i=0;i<batch.length;i++){
-   const b=batch[i],ideal=grid.at[i]/cpb,d=times[i],beat=d===Math.round(grid.at[i])?ideal:d/cpb;
+   const b=batch[i],ideal=grid.at[i]/cpb,d=times[i],beat=d===snapTile(grid.at[i])?ideal:d/cpb;
    for(const n of b.notes){
      const delta=beat-ideal;if(Math.abs(delta)>EPS){shifted++;peak=Math.max(peak,Math.abs(delta)*60000/cfg.bpm)}
      const len=mapBeat(n.beat+n.length)-ideal,length=Math.max(Math.min(len,1/cpb),len-delta);

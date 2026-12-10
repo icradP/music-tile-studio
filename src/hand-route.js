@@ -58,7 +58,7 @@ function arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,staggerClose){
      const nextGap=gi+1<ogs.length?ogs[gi+1][0].d-g[0].d:99;
      if(Math.min(prevGap,nextGap)<SIZE+0.35){
        if(prevGap>=SIZE+0.35)laneFlip=1;else laneFlip=-laneFlip;
-       sides.set(g[0].id,laneFlip*3);
+       sides.set(g[0].id,laneFlip*(SIZE/2));
      }else{
        sides.set(g[0].id,0);
      }

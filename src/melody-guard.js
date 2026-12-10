@@ -9,7 +9,7 @@ import {arrangeJointHarmonyDP} from './harmony-dp.js';
 export const TEXTURE_MODES=Object.freeze({
  'melody-first':['突出主旋律·轻伴奏','严禁伴奏音高于主旋律；旋律密集处只留强拍低音，长音与休止处轻补分解音。'],
  'harmony-dp':['和声增强','8×9 联合动态规划双声部重配音：结合旋律走向与原曲和弦性质重新生成平滑对位低音，消除同音冲突与越顶。'],
- 'music-box':['八音盒编曲','纸带八音盒算法：防同齿卡顿、强拍 1～2 小格错位拨音、长音与休止织入低位水晶分解和弦，利用钢琴余音自然成和声。'],
+ 'music-box':['八音盒编曲','纸带八音盒算法：防同齿卡顿、强拍半砖（2 小格）错位拨音、长音与休止织入低位水晶分解和弦，利用钢琴余音自然成和声。'],
  solo:['纯主旋律','只保留单线条主旋律铺砖，剔除伴奏与内声部填充音。'],
  full:['原谱全双轨','完整保留原谱双轨与多音和弦，全部折叠进单八度铺砖。']
 });
@@ -200,8 +200,8 @@ function canInsertMusicBoxPluck(scheduled,beat,pitch,cpb,minSameTooth,allowSimul
  for(const e of scheduled){
    const dt=Math.abs(e.beat-beat);
    if(e.pitch===pitch&&dt<minSameTooth-EPS)return false;
-   if(!allowSimultaneous&&dt*cpb<1.05)return false;
-   if(allowSimultaneous&&dt>EPS&&dt*cpb<1.05)return false;
+   if(!allowSimultaneous&&dt*cpb<1.2)return false;
+   if(allowSimultaneous&&dt>EPS&&dt*cpb<1.2)return false;
  }
  const byBeat=new Map();
  for(const e of scheduled){
@@ -223,7 +223,7 @@ function canInsertMusicBoxPluck(scheduled,beat,pitch,cpb,minSameTooth,allowSimul
  const lo=Math.max(1,idx-2),hi=Math.min(ts.length-1,idx+2);
  for(let i=lo;i<=hi;i++){
    const gapCells=(ts[i].beat-ts[i-1].beat)*cpb;
-   if(gapCells<1.02)return false;
+   if(gapCells<1.2)return false;
    if((ts[i].count>=2||ts[i-1].count>=2)&&gapCells<4.05)return false;
    if(i>=2&&(ts[i].beat-ts[i-2].beat)*cpb<4.05)return false;
  }
@@ -239,7 +239,7 @@ function arrangeMusicBox(rawLead,harmonyPool,measures,totalBeats,cfg={}){
  const bpm=Math.max(20,Number(cfg.bpm)||116.4),speed=Math.max(4,Number(cfg.speed)||19.4);
  const cpb=speed*60/bpm;
  const minSameTooth=Math.max(0.24,4.05/cpb);
- const staggerCells=cpb>=8?2:1;
+ const staggerCells=2;
  const staggerBeats=+(staggerCells/cpb).toFixed(6);
  const arpStep=cpb>=8.2?0.5:1.0;
 

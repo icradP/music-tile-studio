@@ -1,12 +1,12 @@
 import {timingAudit,compareTiming} from './timing.js';
-import {EPS,WINDOW,straightPath,arrange,groupOnsets,segments,simulate,compare,routeLength,metrics} from './model.js';
+import {EPS,WINDOW,snapTile,straightPath,arrange,groupOnsets,segments,simulate,compare,routeLength,metrics} from './model.js';
 import {compactPlan,usage} from './compact.js';
 import {phraseIndex} from './phrase-index.js';
 import {phraseRecipes,buildCircuit} from './phrase-circuit.js';
 import {findMotifs,arrangeOnRoute,lassoPath} from './hand-route.js';
 import {connectRestPhrase} from './rest-transfer.js';
 import {handSeeds} from './hand-seeds.js';
-export const handDefaults=Object.freeze({minRun:8,maxTurns:90,maxTiles:500,maxArea:50000,maxWidth:0,maxHeight:0,maxMs:52,minBars:2,priority:'balanced'});
+export const handDefaults=Object.freeze({minRun:8,maxTurns:90,maxTiles:500,maxArea:50000,maxWidth:0,maxHeight:0,maxMs:80,minBars:2,priority:'balanced'});
 export const handFields=[
  ['minRun','转向间最短直跑','格',1,20000],['maxTurns','最多转向','次',0,20000],
  ['maxTiles','最多实体砖','块',1,20000],['maxArea','总预留面积上限','格²',16,10000000],
@@ -52,7 +52,7 @@ export function planHand(score,cfg,input={},base=arrange(score,straightPath(scor
  const limits=handConstraints(input),baseline=usage(base),all=[],rejected=[],seen=new Set(),gs=groupOnsets(base.goal);
  function offer(path,precomputed,name){
    if(!path||path.length<2)return;const key=JSON.stringify(path);if(seen.has(key))return;seen.add(key);
-   const ss=segments(path),length=routeLength(ss);if(gs.length&&(length+EPS<gs.at(-1)[0].d||length>Math.max(Math.ceil(score.beats*cfg.speed*60/cfg.bpm),Math.ceil(gs.at(-1)[0].d)+3)+EPS))return;
+   const ss=segments(path),length=routeLength(ss);if(gs.length&&(length+EPS<gs.at(-1)[0].d||length>Math.max(Math.ceil(score.beats*cfg.speed*60/cfg.bpm),Math.ceil(gs.at(-1)[0].d)+4)+EPS))return;
    let plan=precomputed||arrangeOnRoute(base,path,cfg,Math.min(WINDOW,limits.maxMs*cfg.speed/1000));
    if(!plan||plan.report.extra.length||plan.report.missing.length||plan.report.split.length)return;
    let a=handAudit(score,cfg,plan);
@@ -81,13 +81,19 @@ export function planHand(score,cfg,input={},base=arrange(score,straightPath(scor
    }
    for(const s of geom){const recipe=rs[s.recipe];if(!recipe)continue;
      const work=buildCircuit(gs,recipe,s.shape,s.connect,Math.max(limits.minRun,s.m),end);if(!work)continue;
-     offer(s.transfer?connectRestPhrase(base,cfg,work,s.transfer,Math.max(limits.minRun,s.m)):work.path,null,'乐句直道与回程支路');
+     const p=s.transfer?connectRestPhrase(base,cfg,work,s.transfer,Math.max(limits.minRun,s.m)):work.path;
+     const plan=p&&arrangeOnRoute(base,p,cfg,Math.min(WINDOW,Math.min(limits.maxMs,52)*cfg.speed/1000));
+     if(plan)offer(p,plan,'乐句直道与回程支路');
    }
    // A single long shared phrase can use a six-turn loop; no interlude is skipped.
+   const endEven=snapTile(Math.ceil(gs.at(-1)[0].d)+4);
    for(const run of motifs.sort((a,b)=>b.n-a.n).slice(0,12)){
-     for(const h of new Set([limits.minRun,Math.max(8,limits.minRun),Math.max(12,limits.minRun)]))for(const bias of [-3,0,3]){
-       const a=Math.max(0,Math.round(gs[run.i][0].d)+bias),b=Math.ceil(gs[run.i+run.n-1][0].d)+3;
-       offer(lassoPath(a,b,2*Math.round(run.p/2),h,end,1),null,'长直道单圈复奏');
+     for(const h of new Set([snapTile(limits.minRun),Math.max(8,snapTile(limits.minRun)),Math.max(12,snapTile(limits.minRun))]))for(const bias of [-4,-2,0,2,4]){
+       const a=Math.max(0,snapTile(Math.round(gs[run.i][0].d)+bias));
+       for(const bOff of [4,2]){
+         const b=snapTile(Math.ceil(gs[run.i+run.n-1][0].d)+bOff);
+         offer(lassoPath(a,b,2*Math.round(run.p/2),h,endEven,1),null,'长直道单圈复奏');
+       }
      }
    }
  }

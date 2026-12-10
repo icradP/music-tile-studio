@@ -2,7 +2,11 @@ import {timedToken} from './note-duration.js';
 // Model units: integer tile origins, continuous grid distance and seconds.
 import {BODY_SIZE,BODY_HALF,bodyOnPlate} from './runner.js';
 export {BODY_SIZE} from './runner.js';
-export const SIZE=4, EPS=1e-7;
+export const SIZE=4, TILE_STEP=2, EPS=1e-7;
+export const snapTile=v=>(Math.round(v/TILE_STEP)*TILE_STEP)+0;
+export const ceilTile=v=>(Math.ceil((v-EPS)/TILE_STEP)*TILE_STEP)+0;
+export const floorTile=v=>(Math.floor((v+EPS)/TILE_STEP)*TILE_STEP)+0;
+export const isAlignedTile=t=>Number.isSafeInteger(t?.x)&&Number.isSafeInteger(t?.y)&&t.x%TILE_STEP===0&&t.y%TILE_STEP===0;
 export const pitches = [
   ['1','C4','#ff9c85',261.6256],['2','D4','#ffc677',293.6648],['3','E4','#f3dd83',329.6276],
   ['4','F4','#aadca3',349.2282],['5','G4','#83d8ce',391.9954],['6','A4','#96bff5',440],
@@ -144,7 +148,7 @@ export function simulate(tiles,segs,cfg){
 // Ordered, one-to-one matching for every pitch. Maximize covered notes first,
 // then minimize absolute timing error. A prefix maximum over event indices
 // avoids trying every target/event combination outside the distance window.
-export const WINDOW=1.5;
+export const WINDOW=2;
 export function compare(goal,events,maxDistance=Infinity){
   const matched=new Map(),used=new Set(),index=new Map();
   const better=(a,b)=>!!a&&(!b||a.count>b.count||a.count===b.count&&a.cost<b.cost);
@@ -179,13 +183,15 @@ export function compare(goal,events,maxDistance=Infinity){
   }
   return {matched,split,missing:goal.filter(t=>!matched.has(t.id)),extra:events.filter((_,j)=>!used.has(j))};
 }
-// Top-left corners of every integer 4×4 tile the swept contact area can touch.
-// The full generator is useful for exhaustive checks and small layout searches.
+// Top-left corners of every half-brick-aligned (TILE_STEP=2) 4×4 tile the swept contact area can touch.
+// Bricks can stagger by half a brick (2 sub-cells), never by 1/4 brick (1 sub-cell).
 export function* contactOrigins(segs,cfg,allow=()=>true){
   const pad=BODY_HALF,seen=new Set();
   for(const s of segs){
-    for(let x=Math.floor(Math.min(s.a.x,s.b.x)-pad-SIZE)+1;x<Math.max(s.a.x,s.b.x)+pad;x++)
-    for(let y=Math.floor(Math.min(s.a.y,s.b.y)-pad-SIZE)+1;y<Math.max(s.a.y,s.b.y)+pad;y++){
+    const x0=ceilTile(Math.min(s.a.x,s.b.x)-pad-SIZE+2*EPS),x1=Math.max(s.a.x,s.b.x)+pad-2*EPS;
+    const y0=ceilTile(Math.min(s.a.y,s.b.y)-pad-SIZE+2*EPS),y1=Math.max(s.a.y,s.b.y)+pad-2*EPS;
+    for(let x=x0;x<=x1;x+=TILE_STEP)
+    for(let y=y0;y<=y1;y+=TILE_STEP){
       const key=x+','+y;if(seen.has(key))continue;seen.add(key);
       const p={x,y};if(allow(p))yield p;
     }
@@ -193,9 +199,7 @@ export function* contactOrigins(segs,cfg,allow=()=>true){
 }
 // An entry after the start of a continuous walk must hit the near face of an
 // expanded tile rectangle. Intersect that face with the target distance window;
-// its perpendicular coordinate can be ANY integer in the full contact band.
-// Turns can admit new entries on the outgoing segment. Initial overlaps have no face
-// constraint, so enumerate the entire footprint at distance zero.
+// both coordinates are snapped to the half-brick lattice (TILE_STEP = 2).
 export function candidates(t,segs,cfg,side=0,tolerance=WINDOW){
   const pad=BODY_HALF,found=new Map();
   for(const s of segs){
@@ -205,7 +209,8 @@ export function candidates(t,segs,cfg,side=0,tolerance=WINDOW){
     const face=dir>0?pad:-SIZE-pad;
     let a=Math.min(along+dir*lo+face,along+dir*hi+face),b=Math.max(along+dir*lo+face,along+dir*hi+face);
     if(s.at===0&&lo<=EPS){a=Math.min(a,along-pad-SIZE);b=Math.max(b,along+pad)}
-    for(let i=Math.ceil(a-EPS);i<=b+EPS;i++)for(let j=Math.floor(cross-pad-SIZE)+1;j<cross+pad;j++){
+    const i0=ceilTile(a),j0=ceilTile(cross-pad-SIZE+2*EPS),j1=cross+pad-2*EPS;
+    for(let i=i0;i<=b+EPS;i+=TILE_STEP)for(let j=j0;j<=j1;j+=TILE_STEP){
       const x=horiz?i:j,y=horiz?j:i,key=x+','+y;
       const intersection=(i-along-face)*dir,lat=j+SIZE/2-cross;
       if(intersection>=s.len||intersection+SIZE+2*pad<=0)continue;

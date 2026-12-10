@@ -111,7 +111,7 @@
           <div class="segmented mini texture-switch" id="piano-texture" role="group" aria-label="单八度主旋律保护档位">
             <button type="button" data-texture="melody-first" class="active" title="严禁伴奏音高于主旋律；旋律密集处只留强拍低音，长音与休止处轻补分解音">突出主旋律·轻伴奏</button>
             <button type="button" data-texture="harmony-dp" title="8×9 联合动态规划双声部重配音：结合旋律走向与和弦性质重新生成平滑对位低音，消除同音冲突与越顶">和声增强</button>
-            <button type="button" data-texture="music-box" title="纸带八音盒算法：防同齿卡顿、强拍 1～2 小格错位拨音、长音与休止织入水晶分解和弦，利用钢琴余音成和声">八音盒编曲</button>
+            <button type="button" data-texture="music-box" title="纸带八音盒算法：防同齿卡顿、强拍半砖（2 小格）错位拨音、长音与休止织入水晶分解和弦，利用钢琴余音成和声">八音盒编曲</button>
             <button type="button" data-texture="solo" title="只保留单线条主旋律铺砖，剔除全部伴奏与内声部填充">纯主旋律</button>
             <button type="button" data-texture="full" title="完整保留原谱双轨与多音和弦折叠进单八度">原谱全双轨</button>
           </div>
@@ -447,7 +447,7 @@
         <div class="skel-opt-row">
           <button id="skel-milp" type="button" class="primary full-btn">HiGHS 整数省砖精排</button>
         </div>
-        <p class="muted-note area-note">在右侧地图拖动拐点圆圈、平移整段走廊，或拖动线段中点 + 拉出绕障弯折（双击拐点折叠，按住 Alt 按 1 小格精细微调），松手即自动重排星砖。</p>
+        <p class="muted-note area-note">在右侧地图拖动拐点圆圈、平移整段走廊，或拖动线段中点 + 拉出绕障弯折（双击拐点折叠，按住 Alt 按半砖精细微调），松手即自动重排星砖。</p>
       </div>
 
       <!-- 以一整砖为单位涂选可走、可摆区 -->
@@ -490,7 +490,7 @@
 
       <details id="assumptions" class="cozy-drawer">
         <summary><span>压板触发规则</span><i data-i="down"></i></summary>
-        <p class="muted-note">人物和砖面都固定为 4×4 小格。身体压进砖面才响，只贴边、碰角或从边上擦过都不响。沿两块砖的接缝跑，身体同时覆盖两侧就能合奏。停留或转身不会补响，完全离开后再进可重响。</p>
+        <p class="muted-note">人物和砖面都固定为 4×4 小格，地砖只能按半砖（2 小格）步进对齐或对半错位摆放。身体压进砖面才响，只贴边、碰角或从边上擦过都不响。沿两块砖的接缝跑，身体同时覆盖两侧就能合奏。停留或转身不会补响，完全离开后再进可重响。</p>
       </details>
     </section>
 
@@ -517,7 +517,7 @@
 
     <div id="stage">
       <canvas id="map" aria-label="星砖地形图，1地形格对应1块星砖与1个人物身位"></canvas>
-      <div class="map-tag"><b></b> 人和砖均为 4×4 小格 · 压进砖面才响</div>
+      <div class="map-tag"><b></b> 人和砖均为 4×4 小格 · 半砖步进 · 压进砖面才响</div>
       <div class="map-tools">
         <button id="edit" type="button" title="涂选区域" aria-label="编辑限定区域"><i data-i="pencil"></i></button>
         <button id="undo" type="button" title="撤销" aria-label="撤销上次编辑"><i data-i="undo"></i></button>

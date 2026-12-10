@@ -18,9 +18,9 @@ export async function auditScoreFit({rpc,js,url,nap}){
      const doc=performedDocument(asset.file.endsWith('.mid')?parseMidiBuffer(bytes,{whole:true}).pianoDocument:await readPianoFile(new File([bytes],asset.file)));
      const raw=pianoSlice(doc).source,items=out.onsets.flatMap(n=>n.written),key=(staff,midi,b,l)=>[staff,midi,Math.round(b*1e6),Math.round(l*1e6)].join('/');
      const expected=raw.map(n=>key(n.hand+1,n.midi,n.beat,n.length)).sort(),actual=items.map(n=>key(n.staff,n.midi,n.beat,n.length)).sort();
-     return {id:${JSON.stringify(id)},measures:doc.measures.length,original:raw.length,targets:out.check.targets,missing:out.check.missing,extra:out.check.extra,split:out.check.split,checked:out.check.controlsReplayed,feasible:out.solverStatus,coverage:expected.length===actual.length&&expected.every((n,i)=>n===actual[i]),...out.adaptation}
+     return {id:${JSON.stringify(id)},measures:doc.measures.length,original:raw.length,targets:out.check.targets,missing:out.check.missing,extra:out.check.extra,split:out.check.split,checked:out.check.controlsReplayed,feasible:out.solverStatus,halfBrickAligned:out.tiles.every(t=>t.x%2===0&&t.y%2===0),coverage:expected.length===actual.length&&expected.every((n,i)=>n===actual[i]),...out.adaptation}
    })()`);
-   assert.ok(row.coverage&&row.checked&&row.feasible==='feasible'&&row.missing+row.extra+row.split===0,JSON.stringify(row));
+   assert.ok(row.halfBrickAligned&&row.coverage&&row.checked&&row.feasible==='feasible'&&row.missing+row.extra+row.split===0,JSON.stringify(row));
    rows.push(row);console.log('✓ '+id+' '+row.measures+' 小节，原谱 '+row.original+' 音，'+row.targets+' 次踩踏，移调 '+row.shift+'，替换 '+row.replaced+' 音，拆奏 '+row.splitChords+' 组，放慢 '+(row.slowerBars||0)+' 小节');
  }
  await rpc('Page.navigate',{url:url+'/?example=summer&fit=transpose&page=1'});

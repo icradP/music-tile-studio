@@ -81,7 +81,7 @@ test('Summer 整首双轨：54 小节逐步复核，每块砖都实际覆盖，�
    if(step===.5){
      const fast={...cfg,bpm:90},go=targets(s,fast);
      assert.equal(freeStraight(go,segments(straightPath(s,fast)),fast),null);
-     assert.match(straightConflict(go),/第 5 小节.*砖位已占满/);
+     assert.match(straightConflict(go),/第 24 小节.*砖位已占满/);
    }
  }
 });

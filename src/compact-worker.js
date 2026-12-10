@@ -17,7 +17,7 @@ async function refineRouteWithMilp(score,cfg,res,opts){
  if(!['reuse','shared'].includes(opts.strategy)&&opts.preference!=='route')return res;
  try{
   const highs=await getHighs();
-  const goal=res.plan.goal,tol=Math.min(WINDOW,res.limits?res.limits.maxMs*cfg.speed/1000:1);
+  const goal=res.plan.goal,tol=Math.min(WINDOW,res.limits?res.limits.maxMs*cfg.speed/1000:WINDOW);
   const milp=solvePlacementMilp(highs,{
    goal,
    groups:groupOnsets(goal),
@@ -65,7 +65,7 @@ self.onmessage=async({data:{type,job,solverOptions,score,cfg,base,path:customPat
     segs,
     cfg,
     allowTile,
-    tolerance:preference==='route'?WINDOW:0.5,
+    tolerance:WINDOW,
     timeLimit:1.2,
     seed:42
    });

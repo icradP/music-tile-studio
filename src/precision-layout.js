@@ -1,7 +1,7 @@
 import {BODY_HALF} from './runner.js';
 // Fit complete rectilinear routes. Split only when two sets of possible
 // integer rectangles cannot conflict, share a brick, or exchange onset order.
-import {EPS,SIZE,WINDOW,candidates,groupOnsets,segments,locate,routeLength,simulate,compare} from './model-core.js';
+import {EPS,SIZE,WINDOW,snapTile,candidates,groupOnsets,segments,locate,routeLength,simulate,compare} from './model-core.js';
 import {freeStraight} from './free-straight.js';
 import {repairLayout} from './fixed-route.js';
 import {complete} from './route-improve.js';
@@ -77,7 +77,7 @@ export function precisionTurns(plan,end,cfg,{minRun=4,maxTurns=Infinity}={}){
  const s=plan.segs[0],groups=groupOnsets(plan.goal),pad=BODY_HALF;
  const radius=Math.max(Math.ceil(SIZE+2*pad)+6,Math.min(32,minRun+6));
  const peaks=groups.map(g=>{const n=g[0],e=plan.report.matched.get(n.id);return {
-   d:Math.round(n.d), excess:e?Math.abs(e.d-n.d)-Math.abs(Math.round(n.d)-n.d):Infinity
+   d:snapTile(n.d), excess:e?Math.abs(e.d-n.d)-Math.abs(snapTile(n.d)-n.d):Infinity
  }}).filter(o=>o.excess>EPS).sort((a,b)=>b.excess-a.excess);
  if(!peaks.length)return [];
  const picked=[];for(const p of peaks){if(picked.every(q=>Math.abs(q.d-p.d)>radius))picked.push(p);if(picked.length===8)break}
@@ -92,7 +92,7 @@ export function precisionTurns(plan,end,cfg,{minRun=4,maxTurns=Infinity}={}){
      if(tested++>=850)return false;
      const p=walk(point(0,0),1,0,len,turns);if(!p)return false;
      const segs=segments(p);
-     return !!fitIntegerRoute(local,segs,cfg,{tolerance:.5,budget:100});
+     return !!fitIntegerRoute(local,segs,cfg,{tolerance:1,budget:100});
    };
    const ints=Array.from({length:Math.max(0,len-1)},(_,k)=>k+1).sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid));
    for(const k of ints){const t=[[k,1]];if(test(t))recipes.push(t);if(recipes.length>=2)break}

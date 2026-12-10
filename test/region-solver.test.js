@@ -32,12 +32,12 @@ test('自定义设计器路点固定与锁定砖保留：HiGHS 整数规划保�
    cells:107,
    waypoints:[[0,0],[12,0],[12,12],[0,12],[0,0],[12,0],[12,12],[0,12],[0,0],[0,-10]]
   },
-  lockedTiles:[{id:57,pitch:0,x:5,y:-2}]
+  lockedTiles:[{id:57,pitch:0,x:6,y:-2}]
  };
  const r=await solveRegionJob(job,{iterations:5});
  assert.equal(r.solverStatus,'feasible');
  assert.equal(r.stats.tiles,5);
- assert.ok(r.tiles.some(t=>t.id===57&&t.pitch===0&&t.x===5&&t.y===-2));
+ assert.ok(r.tiles.some(t=>t.id===57&&t.pitch===0&&t.x===6&&t.y===-2));
  assert.equal(r.pipeline.repairs,0);
 });
 

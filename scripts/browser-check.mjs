@@ -239,7 +239,8 @@ try{
  const expected=[60,62,64,65,67,69,71,72];
  clip.hz.forEach((f,i)=>assert.ok(Math.abs(1200*Math.log2(f/(440*2**((expected[i]-69)/12))))<15));
 
- await click('[data-id="2"]');await fill('#tx','2');await click('#tile-form button');assert.match(await txt('#tile-error'),/重叠/);
+ await click('[data-id="2"]');await fill('#tx','13');await click('#tile-form button');assert.match(await txt('#tile-error'),/半砖/);
+ await fill('#tx','2');await click('#tile-form button');assert.match(await txt('#tile-error'),/重叠/);
  await fill('#tx','16');await click('#tile-form button');assert.match(await txt('#status'),/1 漏音 · 1 误触/);
  await click('#undo');assert.match(await txt('#status'),/3 \/ 3/);
 
@@ -264,7 +265,7 @@ try{
    if(process.env.FOOTPRINT_PLANS_DIR)await writeFile(join(process.env.FOOTPRINT_PLANS_DIR,'菊次郎的夏天-'+bpm+'BPM-双轨试编-v3.json'),JSON.stringify(out)+'\n');
  }
  await rpc('Page.navigate',{url:url+'/?example=summer&page=3&fit=strict&convert=dual&duet=arpeggio&step=0.5'});
- await waitText('#report',/第 5 小节.*两侧砖位已占满/);assert.equal(await js(q('#sim')+'.disabled'),true);
+ await waitText('#report',/第 24 小节.*两侧砖位已占满/);assert.equal(await js(q('#sim')+'.disabled'),true);
  console.log('✓ 4×4 压板：两份整曲双轨方案均通过浏览器试听与施工导出，直线过密处显示小节并禁用跑砖');
  await rpc('Page.navigate',{url:url+'/?example=seam&page=3'});
  await waitText('#status',/2 \/ 2/);await resetStarts();await click('#sim');await waitText('#plate-state',/T01、T02/);
@@ -424,9 +425,9 @@ try{
  assert.equal(await js(q('#hear-both')+'.disabled'),false);assert.equal(await js(q('#hear-tiles')+'.disabled'),true);
  console.log('✓ 十五首双手谱分轨试听、练习段跑砖、过密原谱拒绝误报、异名去重及半音原谱保留');
  await sample('offset-t');await page(3);await report('events');
- assert.match((await rows())[2].at(-1),/1 小格 \/ 51.5 ms/);
+ assert.match((await rows())[2].at(-1),/2 小格 \/ 103\.1 ms/);
  await report('path');assert.equal((await rows()).length,1);assert.match((await rows())[0].join(' '),/W/);
- await report('tiles');assert.deepEqual((await rows()).map(r=>r[3]),['(-2, 2)','(-4, -2)','(0, -3)']);
+ await report('tiles');assert.deepEqual((await rows()).map(r=>r[3]),['(-2, 2)','(-4, -2)','(0, -4)']);
  await click('#sim');await waitText('#plate-state',/T01、T02、T03/);
  if(process.env.OFFSET_PREVIEW_DIR){
    const clip=await js('(()=>{const r=document.querySelector("#stage").getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1}})()');

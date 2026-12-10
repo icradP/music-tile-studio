@@ -1,14 +1,14 @@
 import {BODY_HALF} from './runner.js';
 // Joint forward search for a monotone straight walk. Note tracks are never
 // consulted when choosing a location. A single pass cannot re-enter a tile.
-import {EPS,SIZE,WINDOW,candidates,groupOnsets,overlaps,simulate,compare,routeLength} from './model-core.js';
+import {EPS,SIZE,TILE_STEP,WINDOW,snapTile,ceilTile,isAlignedTile,candidates,groupOnsets,overlaps,simulate,compare,routeLength} from './model-core.js';
 const compareState=(a,b)=>a.peak-b.peak||a.error-b.error||a.depth-b.depth||a.cross-b.cross;
 export function freeStraight(goal,segs,cfg,{allowTile=null,tolerance=WINDOW,beam=128}={}){
  if(segs.length!==1||!goal.length)return null;
  const s=segs[0],pad=BODY_HALF,h=!!s.dx,sign=s.dx||s.dy,along=h?s.a.x:s.a.y,axis=h?s.a.y:s.a.x;
- const groups=groupOnsets(goal),legal=t=>!allowTile||allowTile(t);
+ const groups=groupOnsets(goal),legal=t=>isAlignedTile(t)&&(!allowTile||allowTile(t));
  if(groups.some(g=>g.length>2&&g[0].d>tolerance+EPS))return null;
- const make=(u,side)=>{const i=along+(sign>0?u:-u-SIZE),j=axis+side-SIZE/2;return h?{x:i,y:j}:{x:j,y:i}};
+ const make=(u,side)=>{const i=along+(sign>0?u:-u-SIZE),j=snapTile(axis+side-SIZE/2);return h?{x:i,y:j}:{x:j,y:i}};
  const laneWidth=SIZE+2*pad;
  const tile=(n,c)=>({id:n.id,pitch:n.pitch,x:c.x,y:c.y});
  function checked(tiles){
@@ -23,7 +23,9 @@ export function freeStraight(goal,segs,cfg,{allowTile=null,tolerance=WINDOW,beam
  if(Number.isInteger(along)&&Number.isInteger(axis)){
    const placed=[];let active=[],prev=-Infinity,ok=true;
    for(const g of groups){
-     const target=g[0].d,u=target<EPS?Math.floor(pad):Math.round(target+pad),d=Math.max(0,u-pad);
+     const target=g[0].d,rawU=target<EPS?Math.floor(pad):target+pad;
+     const iSnap=snapTile(along+(sign>0?rawU:-rawU-SIZE));
+     const u=sign>0?iSnap-along:along-iSnap-SIZE,d=Math.max(0,u-pad);
      if(g.length>1+Math.floor(laneWidth/SIZE+EPS)||d<=prev+EPS||Math.abs(d-target)>tolerance+EPS||d>=s.len||cfg.voices&&g.length>cfg.voices){ok=false;break}
      active=active.filter(t=>t.u+SIZE>u);
      for(let j=0;j<g.length;j++){
@@ -36,22 +38,22 @@ export function freeStraight(goal,segs,cfg,{allowTile=null,tolerance=WINDOW,beam
    if(ok){const p=checked(placed);if(p)return p}
  }
  // Plates already under the starting body may extend behind the start.
- // Try their true integer positions before accepting a less accurate schedule.
- if(groups[0][0].d<=tolerance&&tolerance>.5&&groups.length<120){
-   const exact=freeStraight(goal,segs,cfg,{allowTile,tolerance:.5,beam});if(exact)return exact;
+ // Try their true half-brick positions before accepting a less accurate schedule.
+ if(groups[0][0].d<=tolerance&&tolerance>1&&groups.length<120){
+   const exact=freeStraight(goal,segs,cfg,{allowTile,tolerance:1,beam});if(exact)return exact;
  }
  // When a straight has no land restrictions, any three entrances less
  // than four cells apart would need three disjoint transverse intervals at
  // the same cross section. Only two can overlap a four-cell-wide runner.
- // Solve for the integer entrance times first; color overlapping longitudinal
+ // Solve for the half-brick entrance times first; color overlapping longitudinal
  // intervals afterwards. Isolated plates can still sit on the centerline.
- if(!allowTile&&Number.isInteger(axis)&&Number.isInteger(along)&&groups.every(g=>g.length<=2&&(!cfg.voices||g.length<=cfg.voices))){
+ if(!allowTile&&Number.isInteger(axis)&&Number.isInteger(along)&&along%TILE_STEP===0&&axis%TILE_STEP===0&&groups.every(g=>g.length<=2&&(!cfg.voices||g.length<=cfg.voices))){
    let states=[{last:-Infinity,older:-Infinity,cost:0}];
    for(const g of groups){
      const next=new Map(),target=g[0].d;
      for(const st of states){
-       const first=Math.max(0,Math.ceil(target-tolerance-EPS),st.last+1,(g.length===2?st.last:st.older)+SIZE);
-       for(let d=first;d<s.len&&d<=target+tolerance+EPS;d++){
+       const first=Math.max(0,ceilTile(target-tolerance),st.last>=0?st.last+TILE_STEP:0,(g.length===2?st.last:st.older)+SIZE);
+       for(let d=first;d<s.len&&d<=target+tolerance+EPS;d+=TILE_STEP){
          const older=g.length===2?d:st.last,key=older+','+d;
          const cost=st.cost+g.length*(d-target)**2;
          if(!next.has(key)||cost<next.get(key).cost)next.set(key,{older,last:d,cost,prev:st,g});
@@ -119,7 +121,7 @@ export function straightConflict(goal,tolerance=WINDOW){
  let prior=-Infinity,older=-Infinity;
  for(const g of gs){
    const n=g[0];if(n.d<=tolerance)continue; // relaxed bound for initial overlap
-   const at=Math.max(0,Math.ceil(n.d-tolerance-EPS),prior+1,(g.length===2?prior:older)+SIZE);
+   const at=Math.max(0,ceilTile(n.d-tolerance),prior>=0?prior+TILE_STEP:0,(g.length===2?prior:older)+SIZE);
    if(at>n.d+tolerance+EPS)return where(n)+'附近两侧砖位已占满，直线无法同时保留节奏和全部声部。';
    older=g.length===2?at:prior;prior=at;
  }

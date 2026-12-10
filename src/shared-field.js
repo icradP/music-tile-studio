@@ -2,7 +2,7 @@ import {BODY_HALF} from './runner.js';
 // A fixed tile field is an instrument. A directed unit move is labelled with
 // the pitches newly entered on that move; the score is the required label stream.
 // Rest steps must have label zero. No jumping between pieces or bars.
-import {EPS,P,overlaps,simulate,segments,compare,routeLength,groupOnsets} from './model.js';
+import {EPS,P,WINDOW,snapTile,isAlignedTile,overlaps,simulate,segments,compare,routeLength,groupOnsets} from './model.js';
 import {phraseIndex} from './phrase-index.js';
 
 const names=g=>g.reduce((m,n)=>m|1<<n.pitch,0);
@@ -201,16 +201,16 @@ function layouts(groups,pad){
  }
  let top=[],bottom=[];for(const chain of chains.sort((a,b)=>b.length-a.length))(top.length<=bottom.length?top:bottom).push(...chain);
  const variants=[],add=rows=>{const list=rows.filter(t=>pitches.includes(t[2])).map(([x,y,pitch],i)=>({id:i+1,x,y,pitch}));if(list.length)variants.push(list)};
- for(const r of [false,true])for(const off of [0,2,-2])for(const gap of new Set([2*pad+2,2*pad+1,2,1])){
+ for(const r of [false,true])for(const off of [0,2,-2])for(const gap of new Set([2*pad+2,2*pad,2,0])){
    const other=r?[...bottom].reverse():bottom;
    add(top.map((p,i)=>[4*i,0,p]).concat(other.map((p,i)=>[4*i+off,4+gap,p])));
  }
  if(top.length+bottom.length>=4){
    const seq=[...top,...bottom],courtyard=[];
-   if(seq[0]!==undefined)courtyard.push([-4,-7,seq[0]]);
-   if(seq[1]!==undefined)courtyard.push([0,-7,seq[1]]);
-   if(seq[2]!==undefined)courtyard.push([-4,3,seq[2]]);
-   if(seq[3]!==undefined)courtyard.push([0,3,seq[3]]);
+   if(seq[0]!==undefined)courtyard.push([-4,-8,seq[0]]);
+   if(seq[1]!==undefined)courtyard.push([0,-8,seq[1]]);
+   if(seq[2]!==undefined)courtyard.push([-4,4,seq[2]]);
+   if(seq[3]!==undefined)courtyard.push([0,4,seq[3]]);
    if(seq[4]!==undefined)courtyard.push([-8,-4,seq[4]]);
    if(seq[5]!==undefined)courtyard.push([-8,0,seq[5]]);
    if(seq[6]!==undefined)courtyard.push([4,-4,seq[6]]);
@@ -240,9 +240,9 @@ function synthesizeBoard(gs,clock,seedTiles,budget,maxTiles=31){
    const stride=Math.max(1,Math.floor(res.centers.length/24));
    for(let idx=0;idx<res.centers.length;idx+=stride){
      const c=res.centers[idx];
-     for(let dy=-6;dy<=6;dy+=2)for(let dx=-6;dx<=6;dx+=2){
+     for(let dy=-8;dy<=8;dy+=2)for(let dx=-8;dx<=8;dx+=2){
        for(const horiz of (need.length===1?[true]:[true,false])){
-         const bx=c.x+dx-2,by=c.y+dy-2;
+         const bx=snapTile(c.x-2)+dx,by=snapTile(c.y-2)+dy;
          const key=bx+','+by+','+(horiz?1:0);
          if(candMap.has(key))continue;
          const prop=need.map((pitch,k)=>({id:tiles.length+1+k,x:bx+(horiz?k*4:0),y:by+(horiz?0:k*4),pitch}));
@@ -294,7 +294,7 @@ export function sharedFieldCandidates(score,base,cfg,runUntil=0,opts={}){
 
  const ivByGroup=new Map(clock.ivs?.map(o=>[o.i,o])||[]);
  function admitBoard(rawTiles,name='跨小节共用砖区'){
-   if(!rawTiles)return false;
+   if(!rawTiles||!rawTiles.every(isAlignedTile))return false;
    const key=JSON.stringify(rawTiles.map(t=>[t.x,t.y,t.pitch]));
    if(seen.has(key))return false;seen.add(key);
    if(!feasible(buildField(rawTiles),clock))return false;

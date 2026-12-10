@@ -4,7 +4,7 @@ import {fitIntegerRoute,precisionTurns,splicePrecisionSuffix} from './precision-
 import {refinePlacement} from './fixed-route.js';
 // Universal automatic 2D route & tile-reuse planner.
 // Enumerate, verify and rank routes. An incomplete or out-of-limits preview is always marked as such.
-import {P,SIZE,EPS,WINDOW,straightPath,arrange,groupOnsets,segments,routeLength,simulate,compare,overlaps,metrics} from './model.js';
+import {P,SIZE,EPS,WINDOW,snapTile,straightPath,arrange,groupOnsets,segments,routeLength,simulate,compare,overlaps,metrics} from './model.js';
 import {compactPlan,usage} from './compact.js';
 import {planHand,handAudit,violations,handConstraints} from './hand-plan.js';
 import {findMotifs,findOnsetMotifs,arrangeOnRoute,lassoPath,appendPoint} from './hand-route.js';
@@ -134,9 +134,9 @@ function extendedReusePaths(gs,cfg,end,minRun=8){
    }
  }
  for(const run of [...findMotifs(gs),...findOnsetMotifs(gs,0.3)].sort((a,b)=>b.n-a.n).slice(0,10)){
-   for(const h of new Set([Math.max(8,minRun),Math.max(12,minRun)]))for(const bias of [-2,0,2]){
-     const a=Math.max(0,Math.round(gs[run.i][0].d)+bias),b=Math.ceil(gs[run.i+run.n-1][0].d)+3;
-     add(lassoPath(a,b,2*Math.round(run.p/2),h,end,1),'乐句回环复用');
+   for(const h of new Set([Math.max(8,snapTile(minRun)),Math.max(12,snapTile(minRun))]))for(const bias of [-2,0,2]){
+     const a=Math.max(0,snapTile(Math.round(gs[run.i][0].d)+bias)),b=snapTile(Math.ceil(gs[run.i+run.n-1][0].d)+4);
+     add(lassoPath(a,b,2*Math.round(run.p/2),h,snapTile(end),1),'乐句回环复用');
    }
  }
  return out;
@@ -226,7 +226,7 @@ export function autoPlanRoute(score,cfg,options={}){
    const handLimits=customLimits||{minRun:Math.max(4,minRun),
       maxTurns:strategy==='wide'?160:90,maxTiles:Math.max(500,base.goal.length),
       maxArea:Math.min(10000000,Math.max(90000,Math.ceil(baseline.siteArea*2))),
-      maxMs:52,minBars:0,priority:prio};
+      maxMs:options.preference==='route'?80:52,minBars:0,priority:prio};
    const handRes=planHand(score,cfg,handLimits,base,{local:localCompact,
      onCandidate:c=>admit(c.path,c.plan,c.name)});
 
@@ -243,7 +243,7 @@ export function autoPlanRoute(score,cfg,options={}){
      const p=gs.length>140?arrangeOnRoute(base,cand.path,cfg,WINDOW):arrange(score,cand.path,cfg,{probe:true});
      if(p)admit(cand.path,p,cand.name);
      if((!p||!complete(p.report,base.goal)||!nearestEntries(p,cfg))&&(!land||land.legalPath(cand.path))){
-       const precise=fitIntegerRoute(base.goal,segments(cand.path),cfg,{tolerance:.5,allowTile:land?.tile,budget:90});
+       const precise=fitIntegerRoute(base.goal,segments(cand.path),cfg,{tolerance:1,allowTile:land?.tile,budget:90});
        if(precise)admit(cand.path,precise,cand.name);
      }
      if(candidates.filter(c=>c.name==='自动盘绕回路').length>=maxSerp)break;
@@ -290,7 +290,7 @@ export function autoPlanRoute(score,cfg,options={}){
      if(!paths.has(JSON.stringify(c.path)))paths.set(JSON.stringify(c.path),c.path);
    for(const pre of [...paths.values()].slice(0,6))for(const suffix of preciseSuffixes)for(const p of splicePrecisionSuffix(pre,suffix,minRun)){
      if(land&&!land.legalPath(p))continue;
-     const fit=fitIntegerRoute(base.goal,segments(p),cfg,{tolerance:.5,allowTile:land?.tile,budget:100});if(fit)admit(p,fit,'错位布砖与分段折回');
+     const fit=fitIntegerRoute(base.goal,segments(p),cfg,{tolerance:1,allowTile:land?.tile,budget:100});if(fit)admit(p,fit,'错位布砖与分段折回');
    }
  }
  // Filter by explicit user limits if custom limit drawer was applied
@@ -327,7 +327,7 @@ export function autoPlanRoute(score,cfg,options={}){
  const reuseBoundMs=(gs.length>80?WINDOW:1)*1000/cfg.speed+1e-3;
  const rank=(a,b)=>{
    if(options.preference==='route')return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
-   if((strategy==='reuse'||strategy==='shared')&&(a.stats.reused>0||b.stats.reused>0)){
+   if(strategy==='wide'||((strategy==='reuse'||strategy==='shared')&&(a.stats.reused>0||b.stats.reused>0))){
      const tierA=a.maxMs<=reuseBoundMs?0:1,tierB=b.maxMs<=reuseBoundMs?0:1;
      if(tierA!==tierB)return tierA-tierB;
      if(tierA===0)return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
@@ -341,7 +341,7 @@ export function autoPlanRoute(score,cfg,options={}){
    const key=JSON.stringify(c.path);
    if(!remaining||c.plan.segs.length===1||tested.has(key)||nearestEntries(c.plan,cfg))continue;
    tested.add(key);remaining--;
-   const p=fitIntegerRoute(base.goal,c.plan.segs,cfg,{allowTile:land?.tile,tolerance:Math.min(.5,customLimits?customLimits.maxMs*cfg.speed/1000:WINDOW),budget:200});
+   const p=fitIntegerRoute(base.goal,c.plan.segs,cfg,{allowTile:land?.tile,tolerance:Math.min(1,customLimits?customLimits.maxMs*cfg.speed/1000:WINDOW),budget:200});
    if(!p)continue;
    const a=handAudit(score,cfg,p);if(customLimits&&violations(a,customLimits).length)continue;
    pool.push({...c,plan:p,stats:usage(p),handStats:a,meanMs:a.meanMs,maxMs:a.maxMs,shared:a.reused>0,phrases:a.phrases});

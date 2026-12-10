@@ -1,6 +1,6 @@
 import {worldCell,cellKey,cellStroke,cellBounds} from './area-grid.js';
 import {BODY_SIZE,sweptBody,siteBounds} from './runner.js';
-import {SIZE,pitches,locate,routeLength} from './model.js';
+import {SIZE,TILE_STEP,snapTile,pitches,locate,routeLength} from './model.js';
 import {moveSkeletonNode,slideSkeletonSegment,pullSegmentDetour} from './route-skeleton.js';
 
 const fmtBrick=v=>Number((v/SIZE).toFixed(2)).toString();
@@ -166,13 +166,13 @@ export function createMap(canvas,get,actions){
      }
    }
    if(brickStep===1&&k>=5){
-     for(let x=Math.floor(p0.x);x<=p1.x;x++){
+     for(let x=Math.floor(p0.x/TILE_STEP)*TILE_STEP;x<=p1.x;x+=TILE_STEP){
        if(x%SIZE===0)continue;
-       line({x:sx(x),y:0},{x:sx(x),y:h},'rgba(108,144,80,0.09)',0.6);
+       line({x:sx(x),y:0},{x:sx(x),y:h},'rgba(108,144,80,0.13)',0.75,[3,3]);
      }
-     for(let y=Math.floor(p0.y);y<=p1.y;y++){
+     for(let y=Math.floor(p0.y/TILE_STEP)*TILE_STEP;y<=p1.y;y+=TILE_STEP){
        if(y%SIZE===0)continue;
-       line({x:0,y:sy(y)},{x:w,y:sy(y)},'rgba(108,144,80,0.09)',0.6);
+       line({x:0,y:sy(y)},{x:w,y:sy(y)},'rgba(108,144,80,0.13)',0.75,[3,3]);
      }
    }
 
@@ -459,7 +459,7 @@ export function createMap(canvas,get,actions){
  canvas.onpointermove=e=>{
    if(gesture&&gesture.id!==e.pointerId)return;
    const a=pos(e),p=world(a.x,a.y),c=worldCell(p),s=get();
-   document.querySelector('#cursor-pos').textContent=s.edit?'区域格 ('+c.x+', '+c.y+')':'小格 ('+Math.round(p.x)+', '+Math.round(p.y)+')';
+   document.querySelector('#cursor-pos').textContent=s.edit?'区域格 ('+c.x+', '+c.y+')':'砖位 ('+fmtBrick(snapTile(p.x))+', '+fmtBrick(snapTile(p.y))+')';
    if(!gesture){
      const nIdx=hitSkeletonNode(s,a.x,a.y);
      const dIdx=nIdx<0?hitDetourMidpoint(s,a.x,a.y):-1;
@@ -480,7 +480,7 @@ export function createMap(canvas,get,actions){
    const dx=a.x-g.a.x,dy=a.y-g.a.y;if(Math.hypot(dx,dy)<3.5&&!g.moved)return;
    g.moved=true;
    if(g.kind){
-     const step=e.altKey?1:(s.skeletonSnap||SIZE);
+     const step=e.altKey?TILE_STEP:(s.skeletonSnap||SIZE);
      let next=g.basePath;
      if(g.kind==='skel-node')next=moveSkeletonNode(g.basePath,g.nodeIdx,p,step);
      else if(g.kind==='skel-seg')next=slideSkeletonSegment(g.basePath,g.segIdx,p,step);
@@ -490,7 +490,7 @@ export function createMap(canvas,get,actions){
      draw();
      return;
    }
-   if(g.tile)ghost={...g.tile,x:g.tile.x+Math.round(dx/k),y:g.tile.y+Math.round(dy/k)};
+   if(g.tile)ghost={...g.tile,x:snapTile(g.tile.x+dx/k),y:snapTile(g.tile.y+dy/k)};
    else{cx=g.cx-dx/k;cy=g.cy-dy/k}
    draw();
  };

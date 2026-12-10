@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {defaults as cfg,withAccompaniment,simulate,segments,overlaps} from '../src/model.js';
+import {defaults as cfg,isAlignedTile,withAccompaniment,simulate,segments,overlaps} from '../src/model.js';
 import {autoPlanRoute} from '../src/auto-route.js';
 import {pianoRepertoire} from '../src/library-scores.js';
 import {pianoSlice} from '../src/piano-score.js';
@@ -14,7 +14,7 @@ function verifyPlan(res,c){
  assert.deepEqual(events,res.plan.events);
  assert.equal(res.plan.report.missing.length+res.plan.report.extra.length+res.plan.report.split.length,0);
  for(const [i,t] of res.plan.tiles.entries()){
-  assert.ok(Number.isInteger(t.x)&&Number.isInteger(t.y));
+  assert.ok(isAlignedTile(t),`tile (${t.x},${t.y}) must be half-brick aligned`);
   assert.ok(!res.plan.tiles.slice(i+1).some(u=>overlaps(u,t)));
  }
 }
@@ -56,11 +56,11 @@ test('多乐句二维方形折叠与四策略差异化：全曲 672 音四种策
  }
  const {balanced,wide,reuse,shared}=plans;
 
- // 1. balanced: near-1:1 square park with sub-half-cell timing accuracy
+ // 1. balanced: near-1:1 square park within 1 half-brick quantization bound (<52ms)
  const balAspect=Math.max(balanced.stats.siteWidth,balanced.stats.siteHeight)/Math.min(balanced.stats.siteWidth,balanced.stats.siteHeight);
  assert.ok(balAspect<1.35,`balanced aspect ${balAspect}`);
  assert.ok(Math.max(balanced.stats.siteWidth,balanced.stats.siteHeight)<360);
- assert.ok(balanced.handStats.maxMs<30);
+ assert.ok(balanced.handStats.maxMs<52,`balanced maxMs ${balanced.handStats.maxMs}`);
 
  // 2. wide: minimal turns and generous straight segments
  assert.ok(wide.stats.turns<=12,`wide turns ${wide.stats.turns}`);

@@ -1,4 +1,4 @@
-import {P,EPS,groupOnsets} from './model-core.js';
+import {P,EPS,snapTile,groupOnsets} from './model-core.js';
 import {cleanPath} from './route-improve.js';
 // A motif need not fill the entire score. Infer a cycle from matching attacks
 // and intervals, then try an actual exit instead of winding another silent lap.
@@ -40,7 +40,7 @@ export function* evenSweeps(goal,total,minRun,widthLimit=0,heightLimit=0){
    let a=0,b=ds.length;while(a<b){const m=(a+b)>>1;if(ds[m]<d)a=m+1;else b=m}
    let v=8;for(let i=Math.max(0,a-2);i<Math.min(ds.length,a+2);i++)v=Math.min(v,Math.abs(ds[i]-d)-(gs[i].length>1?2:0));return v;
  };
- const h=Math.max(12,minRun);
+ const h=snapTile(Math.max(12,minRun));
  const counts=new Set([2,3,4,5,6,8,10,12,16]);
  if(widthLimit>8)counts.add(Math.ceil((total+h)/(widthLimit-8+h)));
  for(const rows of counts){

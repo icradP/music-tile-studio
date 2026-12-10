@@ -21,7 +21,7 @@ import {usage} from './compact.js';
 import {autoPlanRoute} from './auto-route.js';
 import {createReview} from './review.js';
 import {prepareFull} from './full-score.js';
-import {SIZE,pitches,defaults,targets,straightPath,segments,routeLength,locate,simulate,compare,arrange,overlaps,metrics,groupOnsets} from './model.js';
+import {SIZE,TILE_STEP,isAlignedTile,pitches,defaults,targets,straightPath,segments,routeLength,locate,simulate,compare,arrange,overlaps,metrics,groupOnsets} from './model.js';
 import {buildDualTrack,autoChordsForScore} from './chord-track.js';
 import {transcribeAudioSamples,parseMidiBuffer,clipFromScore,cutMiddleRange,silenceMiddleRange,cropClipRange,shiftRangePitch,editPianoDocByTime,convertClipToJianpu} from './song-import.js';
 import {createTimeline} from './timeline.js';
@@ -1347,7 +1347,7 @@ function rebuild(refit=false){
   else{
     const t=timingAudit(plan,cfg),gs=t.gaps.map(g=>fmt(g,2)),detail=Object.entries(t.parts).map(([k,p])=>k+'平均 '+fmt(p.meanMs,1)+' ms').join(' / ');
     precision.hidden=false;
-    precision.textContent='摆位单位 1 小格 · '+(t.matched<t.expected?'已匹配音的':'')+'最大起音偏差 '+fmt(t.maxMs,1)+' ms'+(detail?' · '+detail:'')+(gs.length?' · 实际起音间隔 '+gs.slice(0,6).join('、')+(gs.length>6?'…':'')+' 小格':'');
+    precision.textContent='摆位步进 半砖（2 小格） · '+(t.matched<t.expected?'已匹配音的':'')+'最大起音偏差 '+fmt(t.maxMs,1)+' ms'+(detail?' · '+detail:'')+(gs.length?' · 实际起音间隔 '+gs.slice(0,6).join('、')+(gs.length>6?'…':'')+' 小格':'');
   }
   $('status').className=invalid||missing.length||extra.length||split.length?'warn':'';
   $('status').innerHTML=invalid?icon('info',14)+'待修正简谱':missing.length||extra.length?icon('info',14)+missing.length+' 漏音 · '+extra.length+' 误触':icon('check',14)+'触发 '+plan.events.length+' / '+plan.goal.length+' · '+plan.tiles.length+' 砖';
@@ -1476,7 +1476,7 @@ function commitSkeleton(nextPath,basePath){
 }
 function appendSkeletonNode(worldPt,freeSnap=false){
   snapshot();
-  const step=(freeSnap||!$('skel-snap-brick')?.checked)?1:SIZE;
+  const step=(freeSnap||!$('skel-snap-brick')?.checked)?TILE_STEP:SIZE;
   customPath=appendSkeletonPoint(ensureSkeleton(customPath,neededRouteLen()),worldPt,step);
   lockedTiles=null;rebuild(false);
   hint('已在末尾追加直角走廊');
@@ -1541,6 +1541,7 @@ $('skel-milp').onclick=()=>{
 function move(tile){
   if(compactJob){hint('路径生成完成后可调砖位');return false}
   if(!Number.isSafeInteger(tile.x)||!Number.isSafeInteger(tile.y)||Math.max(Math.abs(tile.x),Math.abs(tile.y))>100000){hint('坐标需为整数');return false}
+  if(!isAlignedTile(tile)){hint('地砖只能按半砖（2 小格）步进错位摆放，不能停在 1/4 砖位');return false}
   if(restricted&&(!compactCache?.region||!compileLand(compactCache.region).tile(tile))){hint('整块星砖必须放在已涂区域内');return false}
   if(plan.tiles.some(t=>t.id!==tile.id&&overlaps(t,tile))){hint('位置无效，星砖不能重叠');return false}
   snapshot();lockedTiles=plan.tiles.map(t=>t.id===tile.id?{...t,x:tile.x,y:tile.y}:t);selected=tile.id;rebuild();hint(tid(tile.id)+' 位置已更新');return true;
@@ -1549,7 +1550,7 @@ function select(id){
   if(compactJob){hint('路径生成完成后可查看砖位');return}
   const tile=plan.tiles.find(t=>t.id===id);if(!tile)return;
   selected=id;map.draw();renderReport();const ev=plan.events.filter(e=>e.tile===id);
-  modal('星砖 '+tid(id),'<div class="tile-badge-row">'+note(tile.pitch)+'<span>砖位 ('+bFmt(tile.x)+', '+bFmt(tile.y)+') 砖</span><span>踩踏 '+ev.length+' 次</span></div><form id="tile-form"><div class="coords"><label>细分 X（每 4 小格 = 1 砖）<input id="tx" type="number" step="1" min="-100000" max="100000" value="'+tile.x+'" required></label><label>细分 Y（每 4 小格 = 1 砖）<input id="ty" type="number" step="1" min="-100000" max="100000" value="'+tile.y+'" required></label></div><div class="dialog-actions"><button class="primary" type="submit">保存坐标</button><span class="error" id="tile-error"></span></div></form>');
+  modal('星砖 '+tid(id),'<div class="tile-badge-row">'+note(tile.pitch)+'<span>砖位 ('+bFmt(tile.x)+', '+bFmt(tile.y)+') 砖</span><span>踩踏 '+ev.length+' 次</span></div><form id="tile-form" novalidate><div class="coords"><label>坐标 X（步进 2 = 半砖，每 4 = 1 砖）<input id="tx" type="number" step="2" min="-100000" max="100000" value="'+tile.x+'" required></label><label>坐标 Y（步进 2 = 半砖，每 4 = 1 砖）<input id="ty" type="number" step="2" min="-100000" max="100000" value="'+tile.y+'" required></label></div><div class="dialog-actions"><button class="primary" type="submit">保存坐标</button><span class="error" id="tile-error"></span></div></form>');
   $('tile-form').onsubmit=e=>{e.preventDefault();if(move({...tile,x:Number($('tx').value),y:Number($('ty').value)}))$('dialog').close();else $('tile-error').textContent=$('hint').textContent};
 }
 
@@ -1778,7 +1779,7 @@ $('open-review').onclick=()=>{
   else $('review').hidden=!$('review').hidden;
 };
 
-map=createMap($('map'),()=>({...plan,path,edit,selected,visitCounts,staffMarks,midiParts:duetMode!=='source'||ex?.id==='pressure-duet'||pianoDoc?.format==='midi',viewSegs,viewPath,restricted,painted,brush,skeleton:mode==='custom'&&!edit&&!ex?.times,skeletonSnap:$('skel-snap-brick')?.checked?SIZE:1,neededLen:neededRouteLen(),currentPage}),{move,select,beginStroke,paintCells,endStroke,previewSkeleton,commitSkeleton,appendSkeletonNode,removeSkeletonNode:removeSkeletonNodeAction});
+map=createMap($('map'),()=>({...plan,path,edit,selected,visitCounts,staffMarks,midiParts:duetMode!=='source'||ex?.id==='pressure-duet'||pianoDoc?.format==='midi',viewSegs,viewPath,restricted,painted,brush,skeleton:mode==='custom'&&!edit&&!ex?.times,skeletonSnap:$('skel-snap-brick')?.checked?SIZE:TILE_STEP,neededLen:neededRouteLen(),currentPage}),{move,select,beginStroke,paintCells,endStroke,previewSkeleton,commitSkeleton,appendSkeletonNode,removeSkeletonNode:removeSkeletonNodeAction});
 $('zoom-in').onclick=()=>map.zoom(1.25);$('zoom-out').onclick=()=>map.zoom(.8);$('fit').onclick=()=>map.fit();
 
 const requested=entryQuery.get('example'),initPage=entryQuery.get('page');
