@@ -1,5 +1,6 @@
 import {chooseTileKey,fitTileTiming,referenceClock} from './score-fit.js';
 import {TEXTURE_MODES,applyPianoTexture,applyJianpuTexture} from './melody-guard.js';
+import {createMusicBoxStrip} from './music-box-strip.js';
 import {leadForConversion,numberedLine,readNumberedFile,writeNumberedFile} from './track-conversion.js';
 import {tileMidi} from './model-core.js';
 import {performedDocument} from './performed-score.js';
@@ -48,7 +49,7 @@ let restricted=false,painted=new Map(),brush='paint',stroke=null;
 let chordVoicing='arpeggio',useCustomLimits=false;
 let edit=false,selected=null,tab='tiles',history=[],originalBpm=defaults.bpm,sourceName='',playing=null,recRows=null,invalid=false,playVersion=0;
 let userTradeoff=null,compactCache,compactJob,tempoJob,visitCounts=new Map(),staffMarks=new Map();
-let rawClip=null,activeClip=null,clipModified=false,importedAudio=null,timeline=null,pendingConvert=false,milpRouteJob=null;
+let rawClip=null,activeClip=null,clipModified=false,importedAudio=null,timeline=null,musicBoxStrip=null,pendingConvert=false,milpRouteJob=null;
 let clipEditStack=[],originalSongSnapshot=null;
 
 function syncConvertBtnLabel(){
@@ -88,7 +89,7 @@ function goPage(p,refit=true){
     b.setAttribute('aria-current',on?'step':'false');
   });
   if(currentPage===1){
-    requestAnimationFrame(()=>timeline?.draw());
+    requestAnimationFrame(()=>{timeline?.draw();musicBoxStrip?.draw()});
   }else{
     if(currentPage===3&&edit)finishArea();
     requestAnimationFrame(()=>refit?map?.fit():map?.draw());
@@ -336,6 +337,7 @@ function executeSelectionAction(action,explicitRange=null){
   }
 }
 
+musicBoxStrip=createMusicBoxStrip($('music-box-strip'));
 timeline=createTimeline($('timeline'),syncTimelineControls,{
   onNoteAudition(midi){
     if(!playing)audio.play([{midi,time:0,duration:0.24,hand:0}],0.28,null,null,true).catch(()=>{});
@@ -587,7 +589,7 @@ function barIndexFor(value){
 }
 let rawRunScore=null,fitMode='playable',manualKey=null,activeFit=null,keyMemo=null,tileTexture='melody-first';
 const isPlayableFit=m=>m==='playable'||m==='phrase';
-const defaultTexture=item=>(item?.pianoExample||item?.pianoDocument||item?.imported)?'melody-first':'full';
+const defaultTexture=item=>item?.musicBox?'music-box':(item?.pianoExample||item?.pianoDocument||item?.imported)?'melody-first':'full';
 const effectiveTexture=()=>(pianoDoc&&!isPlayableFit(fitMode))?'full':tileTexture;
 function syncTextureButtons(){
   const active=conversion==='solo'?'solo':effectiveTexture();
@@ -705,7 +707,7 @@ for(const id of Object.keys(pianoLabels))$(id).onclick=async()=>{
   if(!pianoDoc||$(id).disabled)return;
   if(playing===id){stop();return}stop();playing=id;$(id).textContent='停止';const version=playVersion;
   const tiles=id==='hear-tiles',seq=tiles?plan.events:referenceEvents(pianoPart,cfg.bpm,id==='hear-upper'?0:id==='hear-lower'?1:null);
-  try{await audio.play(seq,tiles?duration('sim'):pianoPart.beats*60/cfg.bpm,t=>{timeline.setPlayhead(tiles?referenceClock(t,score.adaptation):t);if(tiles)animateRun(t*cfg.speed)},()=>{if(version===playVersion)stop()},!tiles)}
+  try{await audio.play(seq,tiles?duration('sim'):pianoPart.beats*60/cfg.bpm,t=>{const refT=tiles?referenceClock(t,score.adaptation):t;timeline.setPlayhead(refT);musicBoxStrip?.setPlayhead(refT);if(tiles)animateRun(t*cfg.speed)},()=>{if(version===playVersion)stop()},!tiles)}
   catch(e){if(version===playVersion){stop();$('piano-detail').textContent='试听未启动：'+e.message}}
 };
 
@@ -908,6 +910,7 @@ function stop(){
   $('play-clip').innerHTML=icon('sound')+'<span>试听选段</span>';
   $('p1-listen').innerHTML=icon('sound')+'<span>'+(duetMode!=='source'?'试听试编谱':pianoDoc?'按谱听八度内改编':'试听简谱')+'</span>';
   timeline?.setPlayhead(null);
+  musicBoxStrip?.setPlayhead(null);
   review?.pause();audio.stop();setAuditionKey(-1);
   $('octave-play').textContent='连听八度';$('compare-score').textContent='实测节奏';$('compare-sim').textContent='模拟跑砖';
   playing=null;map?.animate(null);
@@ -1152,7 +1155,7 @@ function rebuild(refit=false){
   let textured=converted?{...duet.score,voiceConversion:{type:conversion,sourceTrack:converted.index+1,melody:'同拍取最高音，较低起音不打断仍在持续的高音',generatedBacking:conversion==='dual'?duetMode:null}}:duet.score;
   const tex=effectiveTexture();
   if(!converted&&duetMode==='source'&&tex!=='full'){
-    textured=pianoDoc?applyPianoTexture(textured,tex,{melodySource:$('melody-source').value}):applyJianpuTexture(textured,baseScore,tex);
+    textured=pianoDoc?applyPianoTexture(textured,tex,{melodySource:$('melody-source').value,cfg}):applyJianpuTexture(textured,baseScore,tex,{cfg});
   }
   score=textured;
   rawRunScore=(pianoDoc&&isPlayableFit(fitMode)||ex?.full&&$('full-fit').checked&&!baseScore.unsupported.length)?score:null;
@@ -1163,7 +1166,13 @@ function rebuild(refit=false){
     const a=score.adaptation,tx=score.texture;
     const shiftSummary=a?.keySections?.length>1?((a.mode==='phrase'?'乐句动态换挡 ':'转调分段移调 ')+a.keySections.length+' 段'):(a?.shift?'两轨整体'+(a.shift<0?'降':'升')+Math.abs(a.shift)+' 半音':'两轨不移调');
     const msg=a?[shiftSummary,'八度折叠 '+a.folded+' 音',a.pivotFolds?'支点折八度 '+a.pivotFolds+' 处':'',a.replaced?'就近改半音 '+a.replaced+' 个':'未替换半音',score.merged?'同拍同音合并 '+score.merged+' 次':'',a.unmapped?'仍有 '+a.unmapped+' 个音没有对应砖':'',a.splitChords?'拆奏 '+a.splitChords+' 组和弦':'',a.shifted?'微调 '+a.shifted+' 个起音，最大 '+fmt(a.maxOffsetMs,1)+' ms':'',a.slowerBars?a.slowerBars+' 个小节放慢，最慢 '+fmt(a.slowestBpm,1)+' BPM（原速 '+cfg.bpm+' BPM）':''].filter(Boolean).join(' · '):'按谱源设定移调并折叠八度，不替换半音，不拆奏。';
-    const counts=tx&&conversion==='source'&&duetMode==='source'?(tx.mode==='melody-first'?'突出主旋律·轻伴奏：保留主旋律 '+tx.leadNotes+' 音＋低位轻伴奏 '+tx.backingNotes+' 音（滤除 '+tx.droppedNotes+' 个越顶或抢拍伴奏音，跑砖 '+score.notes.length+' 次起音）。':'纯主旋律：保留单线条主旋律 '+tx.leadNotes+' 音（已剔除 '+tx.droppedNotes+' 个伴奏与内声部音，跑砖 '+score.notes.length+' 次起音）。'):(a&&conversion==='source'&&duetMode==='source'?'原谱 '+a.sourceNotes+' 个音，跑砖谱 '+score.notes.length+' 次起音。':'');
+    const counts=tx&&conversion==='source'&&duetMode==='source'
+      ?(tx.mode==='music-box'
+        ?'八音盒编曲：保留主旋律 '+tx.leadNotes+' 音＋低位拨音与分解 '+tx.backingNotes+' 音（错位拨音 '+(tx.stripAudit?.staggeredPlucks||0)+' 组、分解和弦 '+(tx.stripAudit?.arpeggioNotes||0)+' 音，跑砖 '+score.notes.length+' 次起音）。'
+        :tx.mode==='melody-first'
+          ?'突出主旋律·轻伴奏：保留主旋律 '+tx.leadNotes+' 音＋低位轻伴奏 '+tx.backingNotes+' 音（滤除 '+tx.droppedNotes+' 个越顶或抢拍伴奏音，跑砖 '+score.notes.length+' 次起音）。'
+          :'纯主旋律：保留单线条主旋律 '+tx.leadNotes+' 音（已剔除 '+tx.droppedNotes+' 个伴奏与内声部音，跑砖 '+score.notes.length+' 次起音）。')
+      :(a&&conversion==='source'&&duetMode==='source'?'原谱 '+a.sourceNotes+' 个音，跑砖谱 '+score.notes.length+' 次起音。':'');
     $('fit-summary').textContent=counts+msg+'。原谱分轨试听保留原音。';
     const changes=score.notes.flatMap(n=>n.written?.filter(w=>w.alteration)||[]),slow=(a?.tempoSections||[]).filter(q=>q.bpm<a.inputBpm),keySecs=a?.keySections?.length>1?a.keySections:[];
     $('fit-details').hidden=!changes.length&&!slow.length&&!keySecs.length;
@@ -1177,6 +1186,15 @@ function rebuild(refit=false){
   const bad=Array.from(document.querySelectorAll('#panel-p2-left input[type=number]')).filter(el=>el.value===''||!el.validity.valid);
   const issues=[...score.errors,...bad.map(el=>'请检查'+(el.closest('label')?.textContent.replace(/BPM|小格\/s/g,'').trim()||'参数')+'范围')];
   invalid=issues.length>0;
+  const showBox=tex==='music-box'&&conversion==='source'&&duetMode==='source'&&!invalid;
+  if($('music-box-panel')){
+    $('music-box-panel').hidden=!showBox;
+    if(showBox&&score.texture?.stripAudit){
+      const sa=score.texture.stripAudit;
+      $('music-box-meta').textContent='主旋律 '+score.texture.leadNotes+' 孔 · 错位拨音 '+sa.staggeredPlucks+' 组（错开 '+sa.staggerCells+' 小格）· 分解和弦 '+sa.arpeggioNotes+' 孔'+(sa.minSameToothCells?' · 最短同齿间距 '+sa.minSameToothCells+' 小格':'');
+      musicBoxStrip?.setScore(rawRunScore||score,cfg);
+    }
+  }
   $('errors').textContent=issues.join('\n');
   $('score').setAttribute('aria-invalid',String(baseScore.errors.length>0));
   $('accompaniment').setAttribute('aria-invalid',String(score.errors.length>baseScore.errors.length));
@@ -1590,6 +1608,7 @@ async function listen(which){
     await audio.play(seq,len,t=>{
       $('clock').textContent=t.toFixed(2)+' s';
       $('progress').style.width=Math.min(100,t/Math.max(.001,len)*100)+'%';
+      musicBoxStrip?.setPlayhead(pianoDoc&&score.adaptation?referenceClock(t,score.adaptation):t);
       if(sim&&visibleField){
         const d=t*cfg.speed,now=inspectedBars.findIndex(m=>d<m.until-1e-7);
         const i=now<0?inspectedBars.length-1:now;if(i!==barIndex)setView(i,false);turnCue(d);

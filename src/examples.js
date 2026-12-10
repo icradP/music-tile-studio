@@ -7,6 +7,24 @@ const existingExamples=[
   text:['1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 -',
         '5 5 4 4 | 3 3 2 - | 5 5 4 4 | 3 3 2 -',
         '1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 -'].join(' |\n')},
+ {id:'brahms-lullaby',name:'勃拉姆斯摇篮曲 · 八音盒原域',aliases:['Wiegenlied','Brahms Lullaby','摇篮曲','8 note music box'],tag:'八音盒原域 · C4–C5',
+  description:'经典八音盒母曲，全曲 16 小节恰好完整落在 C4–C5 八音内零折叠，默认开启八音盒错位拨音与分解和弦。',bpm:82,compact:true,musicBox:true,
+  text:[
+    "3/2 3/2 | 5 - 3/2 3/2 | 5 - 3/2 5/2 | 1' 7 -/2 6/2 | 6 5 2/2 3/2",
+    "4 2 2/2 3/2 | 4 - 2/2 4/2 | 7/2 6/2 5 7 | 1' - 1/2 1/2",
+    "1' - 6/2 4/2 | 5 - 3/2 1/2 | 4 5 6 | 5 - 1/2 1/2",
+    "1' - 6/2 4/2 | 5 - 3/2 1/2 | 4 3 2 | 1 - -"
+  ].join(' |\n'),
+  accompaniment:'0 | C | C | F | C | G7 | G7 | G7 | C | F | C | G7 | C | F | C | G7 | C'},
+ {id:'ode-to-joy',name:'欢乐颂 · 八音手铃原域',aliases:['Ode to Joy','贝多芬欢乐颂','8 note handbell','8 key kalimba'],tag:'八音手铃 · C4–G4',
+  description:'8 音手铃与 8 键卡林巴标准曲目，16 小节旋律天然处于 C4–G4 五度内零改音，配合八音盒分解低音。',bpm:108,compact:true,musicBox:true,
+  text:[
+    '3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 3 -/2 2/2 2 -',
+    '3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 2 -/2 1/2 1 -',
+    '2 2 3 1 | 2 3/2 4/2 3 1 | 2 3/2 4/2 3 2 | 1 2 5 -',
+    '3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 2 -/2 1/2 1 -'
+  ].join(' |\n'),
+  accompaniment:'C | G | C | G | C | G | C G | C | G | C | G | C G | C | G | C G | C'},
  {id:'offset-t',name:'错位 T 字 · 一格连音',tag:'几何验算 · 直跑 W',description:'根据同一条向上直道自动求三个砖位。先走 4 小格，再走 1 小格起音，可同时压住三块。',bpm:291,
   text:'1 2/4 3 -',path:[P(0,8),P(0,-5)]},
  {id:'pressure-duet',name:'压力板双轨问答',tag:'压住 · 离开 · 再踩',description:'沿一条短直道来回跑。Do 与 Sol 同响，Mi 错开半拍进入。转身时仍压住的砖不会再响。',bpm:97,

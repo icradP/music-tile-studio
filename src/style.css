@@ -1925,6 +1925,75 @@ dialog::backdrop { background: rgba(52, 62, 44, 0.38); backdrop-filter: blur(3px
 .dialog-actions { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
 .error { color: #a73d22; font-size: 12px; font-weight: 700; }
 
+/* ==================== 1D Paper-Strip Music Box Preview ==================== */
+.music-box-card {
+  padding: 12px 16px 14px;
+  margin-bottom: 14px;
+}
+.music-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 9px;
+}
+.music-box-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.music-box-title h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.music-box-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.music-box-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.mb-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.mb-dot.is-lead { background: #d46543; }
+.mb-dot.is-pluck { background: #4d8b74; }
+.mb-line {
+  display: inline-block;
+  width: 14px;
+  height: 3.5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(212, 101, 67, 0.55), rgba(212, 101, 67, 0.05));
+}
+.music-box-canvas-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+}
+#music-box-strip {
+  display: block;
+  width: 100%;
+  height: 126px;
+  border-radius: 12px;
+  cursor: grab;
+  touch-action: pan-y;
+}
+#music-box-strip:active { cursor: grabbing; }
+
 /* ==================== Mode-Conditional Visibility ==================== */
 /* The written score has its own bar selector; the audio-to-melody editor stays separate. */
 body[data-piano] .timeline-toolbar, body[data-piano] #voicing-modes, body[data-piano] #chord-stickers,

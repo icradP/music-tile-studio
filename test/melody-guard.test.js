@@ -55,3 +55,60 @@ test('简谱配和弦在突出主旋律档位下严守低音边界，Do/Re 不�
  assert.ok(r.feasible);
  assert.deepEqual(simulate(r.plan.tiles,segments(r.path),defaults),r.plan.events);
 });
+
+test('纸带八音盒编曲模式：1～2 小格错位拨音、同齿防卡顿冷却、分解和弦生成及一维纸带转二维复用路线',async()=>{
+ const {resolveExample,exampleScore}=await import('../src/examples.js');
+ const {straightPath,targets}=await import('../src/model.js');
+ const {freeStraight}=await import('../src/free-straight.js');
+
+ // 1. Piano work -> Paper-Strip Music Box 1D strip -> verified straight & 2D runs
+ for(const id of ['summer','juebieshu','tooi-sora','kioku']){
+   const ex=resolveExample(id),doc=ex.pianoDocument;
+   const cfg={...defaults,bpm:doc.bpm||ex.bpm||96};
+   const key=chooseTileKey(doc.notes,doc.tileTranspose||0,null,{measures:doc.measures,mode:'playable'});
+   const raw=pianoSlice(doc,1,doc.measures.length,{key,mode:'playable'});
+   const box=applyPianoTexture(raw,'music-box',{cfg});
+   assert.equal(box.texture.voiceCrossings,0,id);
+   assert.ok(box.texture.stripAudit.staggeredPlucks>0,`${id} should generate staggered plucks`);
+   assert.ok(box.texture.stripAudit.arpeggioNotes>0,`${id} should weave arpeggio fills`);
+   const fitted=fitTileTiming(box,cfg);
+   assert.equal(fitted.adaptation.splitChords,0,id);
+   const st=freeStraight(targets(fitted,cfg),segments(straightPath(fitted,cfg)),cfg);
+   assert.ok(st&&st.events.length===st.goal.length,`${id} music-box straight run must replay cleanly`);
+ }
+
+ // 2. Pure single-track melody (no chords provided) automatically infers diatonic harmony,
+ //    staggers plucks, obeys >=4-cell same-tooth reset spacing, and folds into a 2D reusable route!
+ const tw=resolveExample('twinkle'),twCfg={...defaults,bpm:tw.bpm};
+ const twBase=exampleScore(tw,tw.text,twCfg.bpm);
+ const twBox=applyJianpuTexture(twBase,twBase,'music-box',{cfg:twCfg});
+ assert.equal(twBox.texture.leadNotes,42);
+ assert.ok(twBox.texture.stripAudit.staggeredPlucks>=10);
+ assert.ok(twBox.texture.stripAudit.arpeggioNotes>=4);
+ assert.ok(twBox.texture.stripAudit.minSameToothCells>=4);
+ const tw2d=autoPlanRoute(twBox,twCfg,{strategy:'reuse'});
+ assert.ok(tw2d.feasible&&tw2d.stats.tiles<=12);
+ assert.deepEqual(simulate(tw2d.plan.tiles,segments(tw2d.path),twCfg),tw2d.plan.events);
+ assert.equal(tw2d.plan.report.missing.length+tw2d.plan.report.extra.length+tw2d.plan.report.split.length,0);
+
+ // 3. Native C4-C5 zero-fold 8-note music-box & handbell classics replay 100% on 2D routes
+ for(const id of ['brahms-lullaby','ode-to-joy']){
+   const ex=resolveExample(id),cfg={...defaults,bpm:ex.bpm};
+   const base=exampleScore(ex,ex.text,cfg.bpm);
+   assert.equal(base.errors.length,0,id);
+   const dual=buildDualTrack(base,ex.accompaniment,{voicing:'arpeggio'});
+   const box=applyJianpuTexture(dual,base,'music-box',{cfg});
+   assert.ok(box.texture.stripAudit.staggeredPlucks>0,id);
+   assert.ok(box.texture.stripAudit.minSameToothCells>=4,id);
+   const plan2d=autoPlanRoute(box,cfg,{strategy:'balanced'});
+   assert.ok(plan2d.feasible,id);
+   assert.deepEqual(simulate(plan2d.plan.tiles,segments(plan2d.path),cfg),plan2d.plan.events);
+   assert.equal(plan2d.plan.report.missing.length+plan2d.plan.report.extra.length+plan2d.plan.report.split.length,0,id);
+ }
+
+ // 4. Comb same-tooth rapid machine-gun guard absorbs <4-cell ornamental double-tap
+ const trill=parseScore('5/8 5/8 5/2 3 | 2 - - -');
+ const trillBox=applyJianpuTexture(trill,trill,'music-box',{cfg:defaults});
+ assert.ok(trillBox.texture.stripAudit.toothFiltered>=1);
+ assert.ok(trillBox.texture.stripAudit.minSameToothCells>=4);
+});

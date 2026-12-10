@@ -41,8 +41,14 @@ export async function auditScoreFit({rpc,js,url,nap}){
  assert.match(await js("document.querySelector('#fit-summary').textContent"),/突出主旋律·轻伴奏/);
  assert.match(await js("document.querySelector('#fit-summary').textContent"),/支点折八度/);
  assert.match(await js("document.querySelector('#status').textContent"),/352 \/ 352/);
+ await js("document.querySelector('#piano-texture [data-texture=\"music-box\"]').click()");
+ for(let i=0;i<300&&!await js("document.querySelector('#music-box-panel')?.hidden===false&&document.querySelector('#hear-tiles')?.disabled===false&&document.querySelector('#fit-summary')?.textContent.includes('八音盒编曲')");i++)await nap(35);
+ assert.equal(await js("document.querySelector('#music-box-panel').hidden"),false);
+ assert.match(await js("document.querySelector('#music-box-meta').textContent"),/错位拨音/);
+ assert.match(await js("location.search"),/texture=music-box/);
  await js("document.querySelector('#piano-texture [data-texture=\"solo\"]').click()");
  for(let i=0;i<250&&!await js("document.querySelector('#status')?.textContent.includes('335 / 335')");i++)await nap(30);
+ assert.equal(await js("document.querySelector('#music-box-panel').hidden"),true);
  assert.match(await js("document.querySelector('#fit-summary').textContent"),/纯主旋律/);
  assert.match(await js("location.search"),/texture=solo/);
  await js("document.querySelector('#piano-texture [data-texture=\"full\"]').click()");
