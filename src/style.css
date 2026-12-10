@@ -1972,6 +1972,7 @@ dialog::backdrop { background: rgba(52, 62, 44, 0.38); backdrop-filter: blur(3px
 }
 .mb-dot.is-lead { background: #d46543; }
 .mb-dot.is-pluck { background: #4d8b74; }
+.mb-dot.is-adjusted { background: transparent; border: 2px solid #d49b2a; box-sizing: border-box; width: 9px; height: 9px; }
 .mb-line {
   display: inline-block;
   width: 14px;

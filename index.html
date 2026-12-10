@@ -110,6 +110,7 @@
         <div class="piano-fit-controls">
           <div class="segmented mini texture-switch" id="piano-texture" role="group" aria-label="单八度主旋律保护档位">
             <button type="button" data-texture="melody-first" class="active" title="严禁伴奏音高于主旋律；旋律密集处只留强拍低音，长音与休止处轻补分解音">突出主旋律·轻伴奏</button>
+            <button type="button" data-texture="harmony-dp" title="8×9 联合动态规划双声部重配音：结合旋律走向与和弦性质重新生成平滑对位低音，消除同音冲突与越顶">和声增强</button>
             <button type="button" data-texture="music-box" title="纸带八音盒算法：防同齿卡顿、强拍 1～2 小格错位拨音、长音与休止织入水晶分解和弦，利用钢琴余音成和声">八音盒编曲</button>
             <button type="button" data-texture="solo" title="只保留单线条主旋律铺砖，剔除全部伴奏与内声部填充">纯主旋律</button>
             <button type="button" data-texture="full" title="完整保留原谱双轨与多音和弦折叠进单八度">原谱全双轨</button>
@@ -214,6 +215,7 @@
       <div class="voice-actions">
         <div class="segmented mini texture-switch" id="voice-texture" role="group" aria-label="跑砖声部主次档位">
           <button type="button" data-texture="melody-first" class="active">突出主旋律·轻伴奏</button>
+          <button type="button" data-texture="harmony-dp">和声增强</button>
           <button type="button" data-texture="music-box">八音盒编曲</button>
           <button type="button" data-texture="solo">纯主旋律</button>
           <button type="button" data-texture="full">原谱全双轨</button>
@@ -243,12 +245,13 @@
   <section id="music-box-panel" class="card music-box-card" hidden>
     <div class="music-box-head">
       <div class="music-box-title">
-        <h3>八音盒打孔纸带（C4–C5）</h3>
+        <h3 id="music-box-heading">八音盒打孔纸带（C4–C5）</h3>
         <span id="music-box-meta" class="meta-pill"></span>
       </div>
       <div class="music-box-legend">
         <span><i class="mb-dot is-lead"></i>主旋律孔</span>
-        <span><i class="mb-dot is-pluck"></i>错位拨音 / 分解孔</span>
+        <span><i class="mb-dot is-pluck"></i>和声 / 拨音孔</span>
+        <span><i class="mb-dot is-adjusted"></i>半音或重配标记</span>
         <span><i class="mb-line"></i>钢琴余音</span>
       </div>
     </div>

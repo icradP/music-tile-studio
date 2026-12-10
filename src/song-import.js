@@ -220,8 +220,7 @@ export function parseMidiBuffer(arrayBuffer,{whole=false}={}){
  let maxEnd=-1,poly=false;
  for(const n of notes){if(n.t0<maxEnd)poly=true;maxEnd=Math.max(maxEnd,n.t1)}
  let pianoDocument=null;
- if(parts.length>2)throw Error('此 MIDI 含 '+parts.length+' 个演奏声部，请仅导出要铺砖的两轨。');
- if(parts.length===2||poly||whole){
+ if(parts.length>=2||poly||whole){
    if(!notes.length||notes.length>50000||lastTick/division>20000)throw Error('选段过长，请先导出较短的 MIDI 片段');
    const measures=[],meterChanges=new Map(meters.map(m=>[m.beat,m.len])),changes=[...meterChanges].sort((a,b)=>a[0]-b[0]);
    const beats=lastTick/division;let at=0,mi=0,barLen=4;
@@ -235,17 +234,146 @@ export function parseMidiBuffer(arrayBuffer,{whole=false}={}){
    if(measures.length>1&&measures.at(-1).end-measures.at(-1).beat<=1/division+1e-8&&notes.at(-1).t0/division<measures.at(-1).beat){
      const tail=measures.pop();measures.at(-1).end=tail.end;
    }
-   const labels=parts.map(p=>'MIDI '+(byChannel?'通道 ':'轨 ')+(p+1));
-   const warnings=['按 MIDI 中的轨或通道分声部，手别未标注。'];
+   let labels,warnings,events;
+   if(parts.length===2){
+     labels=parts.map(p=>'MIDI '+(byChannel?'通道 ':'轨 ')+(p+1));
+     warnings=['按 MIDI 中的轨或通道分声部，手别未标注。'];
+     let bi=0;events=notes.map(n=>{const beat=n.t0/division;while(bi+1<measures.length&&beat>=measures[bi].end-1e-8)bi++;
+       return {hand:parts.indexOf(byChannel?n.ch:n.tr),voice:String(n.ch+1),midi:n.midi,beat,length:(n.t1-n.t0)/division,bar:bi,label:String(bi+1)};
+     });
+   }else if(parts.length>2){
+     // Oh-Sheet inspired multi-track reduction: score tracks for melodic salience -> RH (0), merge harmony & bass -> LH (1)
+     const reduced=reduceMultiTrackMidi(notes,parts,byChannel,division,measures);
+     labels=reduced.labels;warnings=[reduced.warning];events=reduced.events;
+   }else{
+     // Single-track polyphonic MIDI: Cluster-and-Separate voice streams into RH melody (0) & LH bass/harmony (1)
+     const separated=separatePolyphonicTrack(notes,division,measures,poly);
+     labels=separated.labels;warnings=separated.warnings;events=separated.events;
+   }
    if(!meters.length)warnings.push('未标拍号，按四拍分节。');
    if(new Set(tempos.map(t=>t.us)).size>1)warnings.push('多段速度统一按当前 BPM。');
-   let bi=0;const events=notes.map(n=>{const beat=n.t0/division;while(bi+1<measures.length&&beat>=measures[bi].end-1e-8)bi++;
-     return {hand:parts.indexOf(byChannel?n.ch:n.tr),voice:String(n.ch+1),midi:n.midi,beat,length:(n.t1-n.t0)/division,bar:bi,label:String(bi+1)};
-   });
    pianoDocument={format:'midi',labels,notes:events,measures,beats,bpm:Math.round(6e7/tempos[0].us*10)/10,warnings};
  }
  return {kind:'midi',duration,bpm,notes:timed,peaks:[],slices:[[0,duration]],pianoDocument};
 
+}
+
+// Multi-track MIDI -> Two-hand reduction (inspired by Oh-Sheet arrange.py):
+// Identifies the primary melodic track by register, monophonic clarity, and measure coverage;
+// routes remaining harmonic & bass tracks to the second voice with near-duplicate dedup.
+function reduceMultiTrackMidi(notes,parts,byChannel,division,measures){
+ const totalBars=Math.max(1,measures.length);
+ let bestPart=parts[0],bestScore=-Infinity;
+ for(const pid of parts){
+   const pNotes=notes.filter(n=>(byChannel?n.ch:n.tr)===pid);
+   if(!pNotes.length)continue;
+   let wSum=0,pSum=0;
+   const onsetBuckets=new Set(),barsCovered=new Set();
+   for(const n of pNotes){
+     const beat=n.t0/division,dur=Math.max(0.05,(n.t1-n.t0)/division);
+     wSum+=dur;pSum+=n.midi*dur;
+     onsetBuckets.add(Math.round(beat*16));
+     barsCovered.add(Math.floor(beat/4));
+   }
+   const meanPitch=pSum/Math.max(0.05,wSum);
+   const polyRatio=pNotes.length/Math.max(1,onsetBuckets.size);
+   const coverage=Math.min(1,barsCovered.size/totalBars);
+   const regScore=meanPitch<48?-24:meanPitch>92?-8:(16-Math.abs(meanPitch-69)*0.35);
+   const monoScore=(2.3-Math.min(2.3,polyRatio))*6.5;
+   const covScore=coverage*14.0;
+   const score=regScore+monoScore+covScore;
+   if(score>bestScore){bestScore=score;bestPart=pid}
+ }
+ const rawEvents=[];
+ let bi=0;
+ for(const n of notes){
+   const beat=n.t0/division,length=Math.max(0.02,(n.t1-n.t0)/division);
+   while(bi+1<measures.length&&beat>=measures[bi].end-1e-8)bi++;
+   const isLead=(byChannel?n.ch:n.tr)===bestPart;
+   rawEvents.push({hand:isLead?0:1,voice:isLead?'1':'2',midi:n.midi,beat,length,bar:bi,label:measures[bi].label});
+ }
+ // Deduplicate overlapping identical pitches within 0.05 beat on merged accompaniment hand
+ const rh=rawEvents.filter(e=>e.hand===0);
+ const lhRaw=rawEvents.filter(e=>e.hand===1).sort((a,b)=>a.midi-b.midi||a.beat-b.beat);
+ const lh=[];
+ for(const e of lhRaw){
+   const prev=lh.at(-1);
+   if(prev&&prev.midi===e.midi&&Math.abs(e.beat-prev.beat)<=0.05){
+     prev.length=Math.max(prev.length,e.beat+e.length-prev.beat);
+   }else lh.push(e);
+ }
+ const events=[...rh,...lh].sort((a,b)=>a.beat-b.beat||a.hand-b.hand||a.midi-b.midi);
+ const leadIdx=parts.indexOf(bestPart)+1;
+ return {
+   labels:['主旋律（'+(byChannel?'通道 ':'轨 ')+leadIdx+'）','合并伴奏与低音（'+(parts.length-1)+' 轨）'],
+   warning:'已自动从 '+parts.length+' 个 MIDI 声部中分离主旋律与低音和声。',
+   events
+ };
+}
+
+// Single-track polyphonic MIDI -> Two-hand Cluster-and-Separate (inspired by Oh-Sheet voice_gnn.py)
+function separatePolyphonicTrack(notes,division,measures,isPoly){
+ if(!isPoly){
+   let bi=0;
+   const events=notes.map(n=>{
+     const beat=n.t0/division;while(bi+1<measures.length&&beat>=measures[bi].end-1e-8)bi++;
+     return {hand:0,voice:'1',midi:n.midi,beat,length:Math.max(0.02,(n.t1-n.t0)/division),bar:bi,label:measures[bi].label};
+   });
+   return {labels:['MIDI 单轨旋律','未提供第二轨'],warnings:['单轨单音 MIDI。'],events};
+ }
+ let bi=0;
+ const items=notes.map(n=>{
+   const beat=n.t0/division;while(bi+1<measures.length&&beat>=measures[bi].end-1e-8)bi++;
+   return {midi:n.midi,beat,length:Math.max(0.02,(n.t1-n.t0)/division),bar:bi,label:measures[bi].label};
+ }).sort((a,b)=>a.beat-b.beat||b.midi-a.midi);
+
+ // 1. Cluster notes into contiguous voice streams
+ const streams=[];
+ for(const it of items){
+   let bestS=null,bestCost=10.5;
+   for(const s of streams){
+     const last=s.notes.at(-1);
+     const lastEnd=last.beat+last.length;
+     if(it.beat<last.beat+0.02)continue; // simultaneous chord member belongs to another stream
+     const gap=Math.max(0,it.beat-lastEnd);
+     if(gap>4.5)continue;
+     const cost=Math.abs(it.midi-last.midi)*1.0+gap*3.6;
+     if(cost<bestCost){bestCost=cost;bestS=s}
+   }
+   if(bestS)bestS.notes.push(it);
+   else streams.push({notes:[it],centroid:0});
+ }
+ // 2. Compute duration-weighted pitch centroid for each stream & physiological split [55..65]
+ for(const s of streams){
+   let w=0,p=0;
+   for(const it of s.notes){const d=Math.max(0.1,it.length);w+=d;p+=it.midi*d}
+   s.centroid=p/Math.max(0.1,w);
+ }
+ const sortedC=streams.map(s=>s.centroid).sort((a,b)=>a-b);
+ const median=sortedC[Math.floor(sortedC.length/2)]??60;
+ const splitPitch=Math.max(55,Math.min(65,median));
+
+ for(const s of streams){
+   const hand=s.centroid>=splitPitch?0:1;
+   for(const it of s.notes)it.hand=hand;
+ }
+ // Ensure if all streams fell on one side, simultaneous chords split skyline -> RH (0) and lower tones -> LH (1)
+ if(!items.some(x=>x.hand===0)||!items.some(x=>x.hand===1)){
+   let idx=0;
+   while(idx<items.length){
+     let j=idx+1;while(j<items.length&&Math.abs(items[j].beat-items[idx].beat)<0.03)j++;
+     items[idx].hand=0;
+     for(let k=idx+1;k<j;k++)items[k].hand=1;
+     idx=j;
+   }
+ }
+ const events=items.map(it=>({hand:it.hand,voice:String(it.hand+1),midi:it.midi,beat:it.beat,length:it.length,bar:it.bar,label:it.label}))
+   .sort((a,b)=>a.beat-b.beat||a.hand-b.hand||a.midi-b.midi);
+ return {
+   labels:['主旋律声部（自动分离）','低音与和声（自动分离）'],
+   warnings:['单轨复音 MIDI 已按音流聚类自动分离为左右手双声部。'],
+   events
+ };
 }
 
 export function clipFromScore(score,bpm=116.4){

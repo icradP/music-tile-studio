@@ -4,9 +4,11 @@
 import {EPS,groupOnsets} from './model-core.js';
 import {measuresOf} from './phrase-index.js';
 import {CHORD_DEFS} from './chord-track.js';
+import {arrangeJointHarmonyDP} from './harmony-dp.js';
 
 export const TEXTURE_MODES=Object.freeze({
  'melody-first':['突出主旋律·轻伴奏','严禁伴奏音高于主旋律；旋律密集处只留强拍低音，长音与休止处轻补分解音。'],
+ 'harmony-dp':['和声增强','8×9 联合动态规划双声部重配音：结合旋律走向与原曲和弦性质重新生成平滑对位低音，消除同音冲突与越顶。'],
  'music-box':['八音盒编曲','纸带八音盒算法：防同齿卡顿、强拍 1～2 小格错位拨音、长音与休止织入低位水晶分解和弦，利用钢琴余音自然成和声。'],
  solo:['纯主旋律','只保留单线条主旋律铺砖，剔除伴奏与内声部填充音。'],
  full:['原谱全双轨','完整保留原谱双轨与多音和弦，全部折叠进单八度铺砖。']
@@ -418,9 +420,12 @@ export function applyPianoTexture(slice,mode='melody-first',options={}){
  const harmonyPool=[...otherCandidates];
  let lead=leadCandidates.length?splitSkyline(leadCandidates,harmonyPool):splitSkyline(otherCandidates,[]);
 
- let backing=[],stripAudit=null;
+ let backing=[],stripAudit=null,dpAudit=null;
  if(mode==='melody-first'){
    backing=leadCandidates.length?selectLightBacking(lead,harmonyPool,slice.measures,slice.beats):[];
+ }else if(mode==='harmony-dp'){
+   const dpRes=arrangeJointHarmonyDP(lead,harmonyPool,slice.measures,slice.beats,options.cfg);
+   lead=dpRes.lead;backing=dpRes.backing;dpAudit=dpRes.dpAudit;
  }else if(mode==='music-box'){
    const box=arrangeMusicBox(lead,harmonyPool,slice.measures,slice.beats,options.cfg);
    lead=box.lead;backing=box.backing;stripAudit=box.stripAudit;
@@ -436,17 +441,18 @@ export function applyPianoTexture(slice,mode='melody-first',options={}){
  const notes=[],byKey=new Map();
  let merged=0,crossed=0;
  for(const {w,role} of selected){
-   const partName=role==='lead'?'主旋律':(w.boxKind==='pluck'?'八音盒拨音':w.boxKind==='arpeggio'?'八音盒分解':'轻伴奏');
+   const partName=role==='lead'?'主旋律':(w.revoiced?'重配和声':w.boxKind==='pluck'?'八音盒拨音':w.boxKind==='arpeggio'?'八音盒分解':'轻伴奏');
    const k=qBeat(w.beat)+'/'+w.tilePitch;
    const old=byKey.get(k);
    const cleanW={...w};
    const isSynth=!!cleanW.synthetic;
-   delete cleanW.tilePitch;delete cleanW.barNum;delete cleanW.partLabel;delete cleanW.synthetic;delete cleanW.boxKind;delete cleanW.timeDist;
+   const isRevoiced=!!cleanW.revoiced;
+   delete cleanW.tilePitch;delete cleanW.barNum;delete cleanW.partLabel;delete cleanW.synthetic;delete cleanW.boxKind;delete cleanW.timeDist;delete cleanW.revoiced;delete cleanW.chord;
    if(old){
      if(!old.part.includes(partName))old.part+='＋'+partName;
      old.length=Math.max(old.length,w.length);
      if(!isSynth)old.written.push(cleanW);
-     if(!old.parts.some(p=>p.role===role))old.parts.push({role,part:partName,pitch:w.tilePitch,beat:w.beat,length:w.length,boxKind:w.boxKind||null});
+     if(!old.parts.some(p=>p.role===role))old.parts.push({role,part:partName,pitch:w.tilePitch,beat:w.beat,length:w.length,boxKind:w.boxKind||null,revoiced:isRevoiced});
      merged++;
    }else{
      const q={
@@ -456,7 +462,7 @@ export function applyPianoTexture(slice,mode='melody-first',options={}){
        length:w.length,
        bar:w.barNum??((w.bar??0)+1),
        part:partName,
-       parts:[{role,part:partName,pitch:w.tilePitch,beat:w.beat,length:w.length,boxKind:w.boxKind||null}],
+       parts:[{role,part:partName,pitch:w.tilePitch,beat:w.beat,length:w.length,boxKind:w.boxKind||null,revoiced:isRevoiced}],
        written:isSynth?[]:[cleanW]
      };
      notes.push(q);
@@ -483,7 +489,8 @@ export function applyPianoTexture(slice,mode='melody-first',options={}){
      backingNotes:backing.length,
      droppedNotes:dropped,
      voiceCrossings:crossed,
-     ...(stripAudit?{stripAudit}:{})
+     ...(stripAudit?{stripAudit}:{}),
+     ...(dpAudit?{dpAudit}:{})
    },
    ...(slice.adaptation?{adaptation:{
      ...slice.adaptation,
@@ -491,7 +498,8 @@ export function applyPianoTexture(slice,mode='melody-first',options={}){
      leadNotes:lead.length,
      backingNotes:backing.length,
      droppedNotes:dropped,
-     ...(stripAudit?{stripAudit:{staggerCells:stripAudit.staggerCells,staggeredPlucks:stripAudit.staggeredPlucks,arpeggioNotes:stripAudit.arpeggioNotes,minSameToothCells:stripAudit.minSameToothCells}}:{})
+     ...(stripAudit?{stripAudit:{staggerCells:stripAudit.staggerCells,staggeredPlucks:stripAudit.staggeredPlucks,arpeggioNotes:stripAudit.arpeggioNotes,minSameToothCells:stripAudit.minSameToothCells}}:{}),
+     ...(dpAudit?{dpAudit}:{})
    }}:{})
  };
 }
@@ -503,7 +511,7 @@ export function applyJianpuTexture(dualScore,baseScore,mode='melody-first',optio
    return String(n.part||'').includes('主旋律');
  };
  const hasExplicitRoles=dualScore.notes.some(n=>n.parts?.length||/伴奏|和弦|副轨|试配/.test(n.part||''));
- if(!hasExplicitRoles&&mode!=='music-box')return dualScore;
+ if(!hasExplicitRoles&&mode!=='music-box'&&mode!=='harmony-dp')return dualScore;
 
  const leadRaw=[],harmonyPool=[];
  const pushHarmony=(beat,length,pitch,barNum,chordName)=>{
@@ -545,16 +553,19 @@ export function applyJianpuTexture(dualScore,baseScore,mode='melody-first',optio
    for(const n of baseScore.notes)leadRaw.push({beat:n.beat,length:n.length,tilePitch:n.pitch,midi:60+n.pitch,bar:(n.bar||1)-1,barNum:n.bar||1});
  }
  let lead=splitSkyline(leadRaw,harmonyPool);
- let backing=[],stripAudit=null;
+ let backing=[],stripAudit=null,dpAudit=null;
  if(mode==='melody-first'){
    backing=selectLightBacking(lead,harmonyPool,dualScore.measures,dualScore.beats);
+ }else if(mode==='harmony-dp'){
+   const dpRes=arrangeJointHarmonyDP(lead,harmonyPool,dualScore.measures,dualScore.beats,options.cfg);
+   lead=dpRes.lead;backing=dpRes.backing;dpAudit=dpRes.dpAudit;
  }else if(mode==='music-box'){
    const box=arrangeMusicBox(lead,harmonyPool,dualScore.measures,dualScore.beats,options.cfg);
    lead=box.lead;backing=box.backing;stripAudit=box.stripAudit;
  }
  const combined=[
-   ...lead.map(w=>({pitch:w.tilePitch,beat:w.beat,length:w.length,bar:w.barNum,part:'主旋律',role:'lead',boxKind:null})),
-   ...backing.map(w=>({pitch:w.tilePitch,beat:w.beat,length:w.length,bar:w.barNum,part:w.boxKind==='pluck'?'八音盒拨音':w.boxKind==='arpeggio'?'八音盒分解':'轻伴奏',role:'backing',boxKind:w.boxKind||null}))
+   ...lead.map(w=>({pitch:w.tilePitch,beat:w.beat,length:w.length,bar:w.barNum,part:'主旋律',role:'lead',boxKind:null,revoiced:false})),
+   ...backing.map(w=>({pitch:w.tilePitch,beat:w.beat,length:w.length,bar:w.barNum,part:w.revoiced?'重配和声':w.boxKind==='pluck'?'八音盒拨音':w.boxKind==='arpeggio'?'八音盒分解':'轻伴奏',role:'backing',boxKind:w.boxKind||null,revoiced:!!w.revoiced}))
  ].sort((a,b)=>a.beat-b.beat||(a.role==='lead'?0:1)||a.pitch-b.pitch);
 
  const notes=[];
@@ -562,7 +573,7 @@ export function applyJianpuTexture(dualScore,baseScore,mode='melody-first',optio
    const byP=new Map();
    for(const item of g){
      const old=byP.get(item.pitch);
-     const member={role:item.role,part:item.part,pitch:item.pitch,beat:item.beat,length:item.length,boxKind:item.boxKind};
+     const member={role:item.role,part:item.part,pitch:item.pitch,beat:item.beat,length:item.length,boxKind:item.boxKind,revoiced:item.revoiced};
      if(old){
        if(!old.part.includes(item.part))old.part+='＋'+item.part;
        old.length=Math.max(old.length,item.length);
@@ -585,7 +596,8 @@ export function applyJianpuTexture(dualScore,baseScore,mode='melody-first',optio
      backingNotes:backing.length,
      droppedNotes:Math.max(0,harmonyPool.length-backing.length),
      voiceCrossings:0,
-     ...(stripAudit?{stripAudit}:{})
+     ...(stripAudit?{stripAudit}:{}),
+     ...(dpAudit?{dpAudit}:{})
    }
  };
 }

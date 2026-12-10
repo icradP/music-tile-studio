@@ -133,6 +133,8 @@ export function createMusicBoxStrip(canvas){
      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(Math.max(x+5,tailEnd),y);ctx.stroke();
 
      // Physical paper punch hole
+     const isRevoiced=n.parts?.some(p=>p.revoiced);
+     const isAltered=n.written?.some(w=>w.alteration);
      ctx.fillStyle=isLead?'#d46543':isPluck?'#4d8b74':'#6fa189';
      ctx.beginPath();
      ctx.arc(x,y,isLead?3.7:3.1,0,Math.PI*2);
@@ -140,6 +142,15 @@ export function createMusicBoxStrip(canvas){
      ctx.strokeStyle='#fffaf0';
      ctx.lineWidth=1;
      ctx.stroke();
+
+     // Punchline-style pitch-adjustment / DP-revoicing outer ring marker
+     if(isRevoiced||isAltered){
+       ctx.strokeStyle='#d49b2a';
+       ctx.lineWidth=1.35;
+       ctx.beginPath();
+       ctx.arc(x,y,(isLead?3.7:3.1)+1.8,0,Math.PI*2);
+       ctx.stroke();
+     }
    }
 
    // Live playhead

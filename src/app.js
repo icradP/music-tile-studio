@@ -1169,9 +1169,11 @@ function rebuild(refit=false){
     const counts=tx&&conversion==='source'&&duetMode==='source'
       ?(tx.mode==='music-box'
         ?'八音盒编曲：保留主旋律 '+tx.leadNotes+' 音＋低位拨音与分解 '+tx.backingNotes+' 音（错位拨音 '+(tx.stripAudit?.staggeredPlucks||0)+' 组、分解和弦 '+(tx.stripAudit?.arpeggioNotes||0)+' 音，跑砖 '+score.notes.length+' 次起音）。'
-        :tx.mode==='melody-first'
-          ?'突出主旋律·轻伴奏：保留主旋律 '+tx.leadNotes+' 音＋低位轻伴奏 '+tx.backingNotes+' 音（滤除 '+tx.droppedNotes+' 个越顶或抢拍伴奏音，跑砖 '+score.notes.length+' 次起音）。'
-          :'纯主旋律：保留单线条主旋律 '+tx.leadNotes+' 音（已剔除 '+tx.droppedNotes+' 个伴奏与内声部音，跑砖 '+score.notes.length+' 次起音）。')
+        :tx.mode==='harmony-dp'
+          ?'和声增强：联合动态规划主旋律 '+tx.leadNotes+' 音＋对位和声 '+tx.backingNotes+' 音（重配和弦音 '+(tx.dpAudit?.revoicedNotes||0)+' 处、化解同音或越顶冲突 '+(tx.dpAudit?.avoidedCollisions||0)+' 处，跑砖 '+score.notes.length+' 次起音）。'
+          :tx.mode==='melody-first'
+            ?'突出主旋律·轻伴奏：保留主旋律 '+tx.leadNotes+' 音＋低位轻伴奏 '+tx.backingNotes+' 音（滤除 '+tx.droppedNotes+' 个越顶或抢拍伴奏音，跑砖 '+score.notes.length+' 次起音）。'
+            :'纯主旋律：保留单线条主旋律 '+tx.leadNotes+' 音（已剔除 '+tx.droppedNotes+' 个伴奏与内声部音，跑砖 '+score.notes.length+' 次起音）。')
       :(a&&conversion==='source'&&duetMode==='source'?'原谱 '+a.sourceNotes+' 个音，跑砖谱 '+score.notes.length+' 次起音。':'');
     $('fit-summary').textContent=counts+msg+'。原谱分轨试听保留原音。';
     const changes=score.notes.flatMap(n=>n.written?.filter(w=>w.alteration)||[]),slow=(a?.tempoSections||[]).filter(q=>q.bpm<a.inputBpm),keySecs=a?.keySections?.length>1?a.keySections:[];
@@ -1186,12 +1188,18 @@ function rebuild(refit=false){
   const bad=Array.from(document.querySelectorAll('#panel-p2-left input[type=number]')).filter(el=>el.value===''||!el.validity.valid);
   const issues=[...score.errors,...bad.map(el=>'请检查'+(el.closest('label')?.textContent.replace(/BPM|小格\/s/g,'').trim()||'参数')+'范围')];
   invalid=issues.length>0;
-  const showBox=tex==='music-box'&&conversion==='source'&&duetMode==='source'&&!invalid;
+  const showBox=(tex==='music-box'||tex==='harmony-dp')&&conversion==='source'&&duetMode==='source'&&!invalid;
   if($('music-box-panel')){
     $('music-box-panel').hidden=!showBox;
-    if(showBox&&score.texture?.stripAudit){
-      const sa=score.texture.stripAudit;
-      $('music-box-meta').textContent='主旋律 '+score.texture.leadNotes+' 孔 · 错位拨音 '+sa.staggeredPlucks+' 组（错开 '+sa.staggerCells+' 小格）· 分解和弦 '+sa.arpeggioNotes+' 孔'+(sa.minSameToothCells?' · 最短同齿间距 '+sa.minSameToothCells+' 小格':'');
+    if(showBox){
+      if($('music-box-heading'))$('music-box-heading').textContent=tex==='harmony-dp'?'双声部和声纸带（C4–C5）':'八音盒打孔纸带（C4–C5）';
+      if(tex==='music-box'&&score.texture?.stripAudit){
+        const sa=score.texture.stripAudit;
+        $('music-box-meta').textContent='主旋律 '+score.texture.leadNotes+' 孔 · 错位拨音 '+sa.staggeredPlucks+' 组（错开 '+sa.staggerCells+' 小格）· 分解和弦 '+sa.arpeggioNotes+' 孔'+(sa.minSameToothCells?' · 最短同齿间距 '+sa.minSameToothCells+' 小格':'');
+      }else if(tex==='harmony-dp'&&score.texture?.dpAudit){
+        const da=score.texture.dpAudit;
+        $('music-box-meta').textContent='主旋律 '+score.texture.leadNotes+' 孔 · 对位和声 '+score.texture.backingNotes+' 孔 · 重配和弦音 '+da.revoicedNotes+' 处 · 化解同音/越顶 '+da.avoidedCollisions+' 处';
+      }
       musicBoxStrip?.setScore(rawRunScore||score,cfg);
     }
   }
