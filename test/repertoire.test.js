@@ -12,7 +12,7 @@ import {autoPlanRoute} from '../src/auto-route.js';
 const expected={
  canon:[112,160,252,40],elise:[146,123,null,34],minuet:[65,37,99,22],laputa:[43,39,null,41],summer:[80,80,144,36],
  mariage:[80,68,null,16],childhood:[71,50,111,53],wind:[34,53,84,50],river:[52,36,87,32],kiss:[43,43,83,34],
- 'tori-no-uta':[67,58,119,36],'tooi-sora':[34,40,69,27],kioku:[45,59,98,44],juebieshu:[64,69,130,62],luvsic:[67,104,149,52]
+ 'tori-no-uta':[70,63,129,37],'tooi-sora':[70,22,82,16],kioku:[45,59,98,33],juebieshu:[64,69,130,62],luvsic:[59,95,143,34]
 };
 test('fifteen continuous long excerpts with independent source staves and a verified runnable practice range each',()=>{
  assert.equal(pianoRepertoire.length,15);
@@ -67,11 +67,12 @@ test('aliases, case, spellings and old ids resolve to one card without erasing d
  assert.equal(list.length,1);assert.equal(ids.get('old-bach'),ids.get('minuet'));
  assert.notEqual(resolveExample('return'),resolveExample('pressure-duet'));
 });
-test('featured additions preserve ties, 3/4 waltz meter, F-major shift and feasible route plans',()=>{
+test('featured additions include complete multi-section scores, preserve meter/shift and admit feasible route plans',()=>{
+ assert.deepEqual(['tori-no-uta','tooi-sora','kioku','juebieshu','luvsic'].map(id=>resolveExample(id).pianoDocument.measures.length),[95,88,39,32,144]);
  const tori=resolveExample('鸟之诗'),ts=pianoSlice(tori.pianoDocument,...tori.practiceWindow);
- assert.equal(ts.tileTranspose,-2);assert.equal(ts.source.find(n=>n.hand===0&&n.length===3.25)?.midi,66);
+ assert.equal(ts.tileTranspose,-2);assert.ok(tori.pianoDocument.notes.length>1900);
  const sora=resolveExample('遠い空へ'),ss=pianoSlice(sora.pianoDocument,...sora.practiceWindow);
- assert.equal(ss.measures[0].end-ss.measures[0].beat,3);
+ assert.equal(ss.measures[0].end-ss.measures[0].beat,3);assert.equal(sora.pianoDocument.measures.length,88);
  const jue=resolveExample('诀别书'),js=pianoSlice(jue.pianoDocument,...jue.practiceWindow);
  assert.equal(js.tileTranspose,-5);assert.deepEqual(js.source.filter(n=>n.hand===0).slice(0,4).map(n=>n.midi),[74,81,79,81]);
  for(const id of ['tori-no-uta','tooi-sora','kioku','juebieshu','luvsic']){

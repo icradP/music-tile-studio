@@ -162,5 +162,75 @@
     "warning": "此键盘编配保留两轨实录起音。文件没有释键时刻，试听用一列（¼ 拍）发音，首键按 B♭3 定位。",
     "referenceUrl": "https://flandre-scarlet.moe/blog/music-room/",
     "attackOnly": true
+  },
+  "tori-no-uta": {
+    "file": "tori-no-uta.mxl",
+    "edition": "《鳥の詩》· AIR 主题曲完整双谱表钢琴版",
+    "url": "https://www.everyonepiano.cn/Number-17609-1.html",
+    "shift": -2,
+    "measures": 95,
+    "handCounts": [
+      953,
+      1028
+    ],
+    "notes": 1981,
+    "sha256": "1d792d59e9cbd57540cac6df76c88a90671c30ff0c42034f54ed84c2a8ebd6ba",
+    "staffInfo": "两个记录声部 · 1981 音"
+  },
+  "tooi-sora": {
+    "file": "tooi-sora.mxl",
+    "edition": "《缘之空》OST · 完整双谱表钢琴版",
+    "url": "https://www.everyonepiano.cn/Number-1784-1.html",
+    "shift": -2,
+    "measures": 88,
+    "handCounts": [
+      371,
+      426
+    ],
+    "notes": 797,
+    "sha256": "7b028e32708481af7c4f32268528c02598bb9b3f99fa18801c7a69a5779c7fc1",
+    "staffInfo": "两个记录声部 · 797 音"
+  },
+  "kioku": {
+    "file": "kioku.mxl",
+    "edition": "《Old Memory》· EOP 双页完整双手谱",
+    "url": "https://www.everyonepiano.cn/Number-2110-1.html",
+    "shift": -2,
+    "measures": 39,
+    "handCounts": [
+      266,
+      194
+    ],
+    "notes": 460,
+    "sha256": "4b79a0f715a59dfeb0ab390fd0d2331ecc1e7f6d2e211d0178e81b0cf82b0ec2",
+    "staffInfo": "两个记录声部 · 460 音"
+  },
+  "juebieshu": {
+    "file": "juebieshu.mxl",
+    "edition": "《诀别书》· 乐音音 EOP F 调完整双手谱",
+    "url": "https://www.everyonepiano.cn/Number-16458-1.html",
+    "shift": -5,
+    "measures": 32,
+    "handCounts": [
+      375,
+      283
+    ],
+    "notes": 658,
+    "sha256": "717b03caaabb198b2e68224ded8b006bfd0ea8e80eca80fe3d1cb77beb3e4ba6",
+    "staffInfo": "两个记录声部 · 658 音"
+  },
+  "luvsic": {
+    "file": "luvsic.mxl",
+    "edition": "《Luv(sic) Part 2》· Haruka Nakamura Acoustica 完整双声部编配",
+    "url": "https://flat.io/score/61c4f0027b636a0013e0cb03-luv-sic-pt2-acoustica",
+    "shift": -2,
+    "measures": 144,
+    "handCounts": [
+      412,
+      863
+    ],
+    "notes": 1275,
+    "sha256": "b4f77375e900f21c769af38711d66dc1d4e1bb75942941ab7e44251e57ac8af3",
+    "staffInfo": "两个记录声部 · 1275 音"
   }
 }

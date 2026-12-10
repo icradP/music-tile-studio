@@ -384,7 +384,7 @@ try{
  assert.deepEqual(await js('Array.from(document.querySelectorAll("#library-results [data-ex]"),b=>b.dataset.ex)'),['luvsic']);
  await fill('#library-query','雨的印记');assert.equal(await js('document.querySelectorAll("#library-results [data-ex]").length'),1);
  await click('[data-ex="kiss"]');await page(1);
- const nativeCases=[['canon',112,160,252,40],['elise',146,123,null,34],['minuet',65,37,99,22],['laputa',43,39,null,41],['summer',80,80,144,36],['mariage',80,68,null,16],['childhood',71,50,111,53],['wind',34,53,84,50],['river',52,36,87,32],['kiss',43,43,83,34],['tori-no-uta',67,58,119,36],['tooi-sora',34,40,69,27],['kioku',45,59,98,44],['juebieshu',64,69,130,62],['luvsic',67,104,149,52]];
+ const nativeCases=[['canon',112,160,252,40],['elise',146,123,null,34],['minuet',65,37,99,22],['laputa',43,39,null,41],['summer',80,80,144,36],['mariage',80,68,null,16],['childhood',71,50,111,53],['wind',34,53,84,50],['river',52,36,87,32],['kiss',43,43,83,34],['tori-no-uta',70,63,129,37],['tooi-sora',70,22,82,16],['kioku',45,59,98,33],['juebieshu',64,69,130,62],['luvsic',59,95,143,34]];
  for(const [id,upper,lower,hits,practiceHits] of nativeCases){
    await sample(id);await waitText('#piano-detail',new RegExp('上谱表 '+upper+' 音，下谱表 '+lower+' 音'));
    if(hits!==null)await compactReady();
@@ -433,7 +433,7 @@ try{
  // of the old excerpt fixtures. The server assets have independently recorded checksums.
  await page(1);
  const assets=await js("(async()=>await(await fetch('/scores/whole/manifest.json')).json())()");
- assert.deepEqual(Object.keys(assets).sort(),['canon','childhood','elise','kiss','laputa','mariage','minuet','mozart-k545','river','summer','wind']);
+ assert.deepEqual(Object.keys(assets).sort(),['canon','childhood','elise','juebieshu','kioku','kiss','laputa','luvsic','mariage','minuet','mozart-k545','river','summer','tooi-sora','tori-no-uta','wind']);
  for(const [id,a] of Object.entries(assets)){
    await sample(id,true);await waitText('#piano-detail',/整份已载入/);
    assert.ok(await js(q('#piano-to')+'.valueAsNumber')>=a.measures,id);

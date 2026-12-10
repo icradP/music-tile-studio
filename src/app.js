@@ -610,7 +610,7 @@ function applyPianoRange(first,last){
   compactCache=null;lockedTiles=null;history=[];rebuild(true);setClipFromCurrentScore(false);
 }
 $('piano-range').onclick=()=>applyPianoRange(barIndexFor($('piano-from').valueAsNumber),barIndexFor($('piano-to').valueAsNumber));
-$('piano-whole').onclick=()=>{if(ex?.completeFile)applyPianoRange(1,pianoDoc.measures.length);else if(wholeManifest[ex?.id])choose(ex.id)};
+$('piano-whole').onclick=()=>{if(ex?.completeFile)applyPianoRange(1,pianoDoc.measures.length);else if(wholeManifest[ex?.id]||ex?.completeBuiltin)choose(ex.id)};
 $('score-versions').onchange=()=>choose($('score-versions').value);
 $('piano-edition').onclick=()=>choose(ex.id,ex.completeFile?'excerpt':'whole');
 $('piano-long').onclick=()=>{if(ex?.window)applyPianoRange(...ex.window)};
@@ -631,12 +631,12 @@ function syncPiano(){
   if(!pianoDoc)return;
   $('piano-heading').textContent=pianoDoc.attackOnly?'按原文件的两条琴轨试听':'按钢琴谱分轨试听';
   pianoLabels['hear-both']=pianoDoc.attackOnly?'听双琴编配':'听原谱合奏';$('hear-both').textContent=pianoLabels['hear-both'];
-  const work=ex.workId||ex.id,versions=[...(wholeManifest[work]?[{id:work,name:'已核对的曲库版本'}]:[]),...savedSongs.filter(e=>e.workId===work)];
+  const work=ex.workId||ex.id,hasWhole=Boolean(wholeManifest[work]||ex?.completeBuiltin),versions=[...(hasWhole?[{id:work,name:'已核对的曲库版本'}]:[]),...savedSongs.filter(e=>e.workId===work)];
   $('score-versions-wrap').hidden=versions.length<2;
   if(versions.length>1){$('score-versions').replaceChildren(...versions.map(e=>new Option(e.name+(e.fileName?' · '+e.pianoDocument.measures.length+' 小节':''),e.id)));$('score-versions').value=ex.id}
   $('piano-whole').hidden=!ex?.completeFile;
   $('piano-whole').setAttribute('aria-pressed',String(pianoFrom===1&&pianoTo===pianoDoc.measures.length));
-  $('piano-edition').hidden=!wholeManifest[ex?.id];
+  $('piano-edition').hidden=!(wholeManifest[ex?.id]||ex?.completeBuiltin);
   $('piano-edition').textContent=ex.completeFile?'查看练习节选':'载入整首版本';
   $('piano-credit').replaceChildren();
   if(ex?.pianoExample||ex?.source){
@@ -675,7 +675,12 @@ async function choose(id,edition='whole'){
   if(saved)return load(saved);
   if(String(id).startsWith('local-')){if(!ex)await load(examples[0]);modal('本机曲目未找到','<p>此文件保存在导入时的浏览器中。请在原浏览器打开，或重新导入文件。</p>');return}
   const entry=resolveExample(id),asset=wholeManifest[entry.id];
-  if(edition==='excerpt'||!asset)return load(entry);
+  if(edition==='excerpt')return load(entry);
+  if(!asset&&entry.completeBuiltin){
+    return load({...entry,completeFile:true,pianoExample:false,window:null,practiceWindow:null,
+      bpm:Math.round(Math.max(20,Math.min(400,entry.pianoDocument.bpm||entry.bpm))*10)/10});
+  }
+  if(!asset)return load(entry);
   try{
     let doc=wholeDocs.get(entry.id);
     if(!doc){
@@ -749,7 +754,7 @@ async function load(exNew){
   rebuild(true);
   setClipFromCurrentScore(false);
   const url=new URL(location.href);for(const k of ['duet','delay','step','library','convert','bpm'])url.searchParams.delete(k);url.searchParams.set('example',ex.id);
-  if(wholeManifest[ex.id]&&!ex.completeFile)url.searchParams.set('edition','excerpt');else url.searchParams.delete('edition');
+  if((wholeManifest[ex.id]||ex.completeBuiltin)&&!ex.completeFile)url.searchParams.set('edition','excerpt');else url.searchParams.delete('edition');
   if(jumpToBar&&ex.id===jumpExample)url.searchParams.set('bar',String(jumpToBar));else url.searchParams.delete('bar');
   fitParams(url);historyReplace(url);
 }
@@ -1641,8 +1646,9 @@ $('examples').onclick=()=>{
   const card=e=>'<button class="example '+(ex?.id===e.id||ex?.full&&e.full?'current':'')+'" type="button" data-ex="'+esc(e.id)+'"><span class="ex-title"><b>'+esc(e.name)+'</b><em>'+esc(e.tag)+'</em></span><small>'+esc(e.description)+'</small></button>';
   modal('曲目库',(wholeLibraryNotice?'<p class="library-notice">'+esc(wholeLibraryNotice)+'</p>':'')+'<label class="library-search" for="library-query">'+icon('search',16)+'<input id="library-query" type="search" placeholder="搜索曲名、作曲或别名，例如：鸟之诗 / 三轮学 / 诀别书 / Luv(sic)" /></label><div id="library-results"></div>','is-library');
   const paint=()=>{
-    const filter=titleKey($('library-query').value),extra=savedSongs.filter(e=>!e.workId&&!Object.values(wholeManifest).some(a=>a.sha256===e.fileHash)),found=[...extra,...examples.map(e=>wholeManifest[e.id]?{...e,tag:'整曲 · '+wholeManifest[e.id].measures+' 小节',description:wholeManifest[e.id].edition+' · '+wholeManifest[e.id].staffInfo}:(savedSongs.find(v=>v.workId===e.id)||e))].filter(e=>[e.name,e.id,e.credit,e.edition,...(e.aliases||[])].some(n=>n&&titleKey(n).includes(filter)));
-    const whole=found.filter(e=>wholeManifest[e.id]||e.imported||e.full),scores=found.filter(e=>!whole.includes(e)&&(e.source||e.pianoExample)),other=found.filter(e=>!whole.includes(e)&&!scores.includes(e));
+    const wholeInfo=e=>wholeManifest[e.id]||(e.completeBuiltin?{measures:e.pianoDocument.measures.length,edition:e.edition,staffInfo:'两个记录声部 · '+e.pianoDocument.notes.length+' 音'}:null);
+    const filter=titleKey($('library-query').value),extra=savedSongs.filter(e=>!e.workId&&!Object.values(wholeManifest).some(a=>a.sha256===e.fileHash)),found=[...extra,...examples.map(e=>{const info=wholeInfo(e);return info?{...e,tag:'整曲 · '+info.measures+' 小节',description:info.edition+' · '+info.staffInfo}:(savedSongs.find(v=>v.workId===e.id)||e)})].filter(e=>[e.name,e.id,e.credit,e.edition,...(e.aliases||[])].some(n=>n&&titleKey(n).includes(filter)));
+    const whole=found.filter(e=>wholeInfo(e)||e.imported||e.full),scores=found.filter(e=>!whole.includes(e)&&(e.source||e.pianoExample)),other=found.filter(e=>!whole.includes(e)&&!scores.includes(e));
     $('library-results').innerHTML=[[whole,'完整曲目与本机导入'],[scores,'双手谱节选'],[other,'跑砖示例与练习']].filter(([rows])=>rows.length).map(([rows,label])=>'<h3 class="library-sec-head"><span>'+label+'</span><em>'+rows.length+'</em></h3><div class="example-list">'+rows.map(card).join('')+'</div>').join('')+'<div class="library-end"></div>';
     if(!found.length)$('library-results').innerHTML='<p class="library-empty">没有匹配的曲目。</p>';
     $('library-results').querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>choose(b.dataset.ex));
