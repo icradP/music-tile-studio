@@ -249,12 +249,24 @@ export function parseMidiBuffer(arrayBuffer,{whole=false}={}){
 
 export function clipFromScore(score,bpm=116.4){
  const secPerBeat=60/Math.max(20,bpm);
- const notes=(score?.notes||[]).map(n=>({
-   startSec:n.beat*secPerBeat,
-   durSec:Math.max(0.08,(n.length||1)*secPerBeat),
-   midi:tileMidi[n.pitch]??60
- }));
- const duration=Math.max(1,(score?.beats||4)*secPerBeat);
+ const notes=[];
+ const rawNotes=score?.notes||[];
+ const hasBacking=rawNotes.some(n=>/伴奏|和弦|试配|副轨/.test(n.part||'')||n.parts?.some(p=>p.role==='backing'));
+ for(const n of rawNotes){
+   const startSec=n.beat*secPerBeat;
+   const durSec=Math.max(0.08,(n.length||1)*secPerBeat);
+   const midi=tileMidi[n.pitch]??60;
+   if(!hasBacking){
+     notes.push({startSec,durSec,midi,hand:0});
+     continue;
+   }
+   const pStr=n.part||'主旋律';
+   const inLead=n.parts?n.parts.some(p=>p.role==='lead'):pStr.includes('主旋律');
+   const inBack=n.parts?n.parts.some(p=>p.role==='backing'):/伴奏|和弦|试配|副轨/.test(pStr);
+   if(inLead||!inBack)notes.push({startSec,durSec,midi,hand:0});
+   if(inBack)notes.push({startSec,durSec,midi,hand:1});
+ }
+ const duration=Math.max(0.4,(score?.beats||4)*secPerBeat);
  return {kind:'score',duration,bpm,notes,peaks:[],slices:[[0,duration]]};
 }
 
@@ -286,6 +298,170 @@ export function cutMiddleRange(clip,cutStart,cutEnd){
    if(segEnd>b+1e-6)slices.push([s0+(b-segStart),s1]);
  }
  return {...clip,duration:Math.max(0.2,clip.duration-cut),notes,peaks,slices};
+}
+
+// Erase notes inside [selStart, selEnd] into a musical rest without shifting subsequent beats
+export function silenceMiddleRange(clip,selStart,selEnd){
+ const a=Math.max(0,Math.min(selStart,selEnd)),b=Math.min(clip.duration,Math.max(selStart,selEnd));
+ if(b-a<0.03)return clip;
+ const notes=[];
+ for(const n of clip.notes){
+   const nEnd=n.startSec+n.durSec;
+   if(nEnd<=a+1e-6||n.startSec>=b-1e-6)notes.push({...n});
+   else if(n.startSec<a-0.04)notes.push({...n,durSec:a-n.startSec});
+ }
+ let peaks=clip.peaks;
+ if(peaks?.length){
+   peaks=peaks.slice();
+   const i0=Math.max(0,Math.floor(a/clip.duration*peaks.length));
+   const i1=Math.min(peaks.length,Math.ceil(b/clip.duration*peaks.length));
+   for(let i=i0;i<i1;i++)peaks[i]=0;
+ }
+ return {...clip,notes,peaks};
+}
+
+// Physical crop to [keepStart, keepEnd], shifting kept notes & audio slices to start at 0s
+export function cropClipRange(clip,keepStart,keepEnd){
+ const a=Math.max(0,Math.min(keepStart,keepEnd)),b=Math.min(clip.duration,Math.max(keepStart,keepEnd));
+ const span=b-a;
+ if(span<0.05)return clip;
+ const notes=clip.notes
+   .filter(n=>n.startSec+n.durSec>a+1e-6&&n.startSec<b-1e-6)
+   .map(n=>{
+     const s=Math.max(a,n.startSec),e=Math.min(b,n.startSec+n.durSec);
+     return {...n,startSec:Math.max(0,s-a),durSec:Math.max(0.04,e-s)};
+   });
+ let peaks=clip.peaks;
+ if(peaks?.length){
+   const i0=Math.max(0,Math.floor(a/clip.duration*peaks.length));
+   const i1=Math.min(peaks.length,Math.ceil(b/clip.duration*peaks.length));
+   peaks=peaks.slice(i0,Math.max(i0+1,i1));
+ }
+ const slices=[];
+ let acc=0;
+ for(const [s0,s1] of clip.slices||[[0,clip.duration]]){
+   const len=s1-s0,segStart=acc,segEnd=acc+len;
+   acc=segEnd;
+   const lo=Math.max(a,segStart),hi=Math.min(b,segEnd);
+   if(hi>lo+1e-6)slices.push([s0+(lo-segStart),s0+(hi-segStart)]);
+ }
+ return {...clip,duration:Math.max(0.15,span),notes,peaks,slices:slices.length?slices:[[0,Math.max(0.15,span)]]};
+}
+
+// Lossless dual-staff / polyphonic pianoDocument editor for timeline ripple-cut, crop, silence, pitch-shift & single-note repair
+export function rebuildPianoDocFromNotes(templateDoc,rawNotes,totalBeats,barLen=4){
+ const beats=Math.max(0.25,+totalBeats.toFixed(6));
+ const step=Math.max(0.5,barLen||4);
+ const measures=[];
+ let at=0;
+ while(at<beats-1e-7){
+   const end=Math.min(beats,+(at+step).toFixed(6));
+   measures.push({bar:measures.length+1,label:String(measures.length+1),beat:at,end});
+   at=end;
+ }
+ if(!measures.length)measures.push({bar:1,label:'1',beat:0,end:beats});
+ const sorted=rawNotes
+   .filter(n=>n.length>1e-5&&n.beat<beats-1e-6)
+   .map(n=>({...n,beat:Math.max(0,+n.beat.toFixed(6)),length:Math.max(0.04,+Math.min(n.length,beats-n.beat).toFixed(6))}))
+   .sort((a,b)=>a.beat-b.beat||(a.hand??0)-(b.hand??0)||a.midi-b.midi);
+ let bi=0;
+ const notes=sorted.map(n=>{
+   while(bi+1<measures.length&&n.beat>=measures[bi].end-1e-7)bi++;
+   return {
+     hand:n.hand??0,
+     voice:n.voice||String((n.hand??0)+1),
+     midi:Math.max(21,Math.min(108,Math.round(n.midi))),
+     beat:n.beat,
+     length:n.length,
+     bar:bi,
+     label:measures[bi].label,
+     offset:+(n.beat-measures[bi].beat).toFixed(6)
+   };
+ });
+ return {
+   ...templateDoc,
+   playOrder:null,
+   writtenMeasures:undefined,
+   beats,
+   measures,
+   notes
+ };
+}
+
+export function editPianoDocByTime(doc,firstBar,lastBar,bpm,op,aSec=0,bSec=0,extra=null){
+ if(!doc?.measures?.length)return doc;
+ const f=Math.max(1,Math.min(doc.measures.length,firstBar||1));
+ const l=Math.max(f,Math.min(doc.measures.length,lastBar||doc.measures.length));
+ const fromBeat=doc.measures[f-1].beat,toBeat=doc.measures[l-1].end,sliceBeats=Math.max(0.25,toBeat-fromBeat);
+ const barLen=Math.max(1,doc.measures[f-1].end-doc.measures[f-1].beat||4);
+ const beatRate=Math.max(20,bpm||doc.bpm||100)/60;
+ const aBeat=Math.max(0,Math.min(sliceBeats,Math.min(aSec,bSec)*beatRate));
+ const bBeat=Math.max(aBeat,Math.min(sliceBeats,Math.max(aSec,bSec)*beatRate));
+
+ const local=doc.notes
+   .filter(n=>n.beat>=fromBeat-1e-7&&n.beat<toBeat-1e-7)
+   .map(n=>({
+     hand:n.hand??0,
+     voice:n.voice||String((n.hand??0)+1),
+     midi:n.midi,
+     beat:n.beat-fromBeat,
+     length:Math.min(n.length,toBeat-n.beat)
+   }));
+
+ if(op==='cut'){
+   const cut=bBeat-aBeat;
+   if(cut<0.02||cut>=sliceBeats-0.02)return doc;
+   const next=[];
+   for(const n of local){
+     const end=n.beat+n.length;
+     if(end<=aBeat+1e-6)next.push(n);
+     else if(n.beat>=bBeat-1e-6)next.push({...n,beat:n.beat-cut});
+     else if(n.beat<aBeat-0.04)next.push({...n,length:aBeat-n.beat});
+   }
+   return rebuildPianoDocFromNotes(doc,next,Math.max(0.25,sliceBeats-cut),barLen);
+ }
+ if(op==='crop'){
+   const span=bBeat-aBeat;
+   if(span<0.04)return doc;
+   const next=local
+     .filter(n=>n.beat+n.length>aBeat+1e-6&&n.beat<bBeat-1e-6)
+     .map(n=>{
+       const s=Math.max(aBeat,n.beat),e=Math.min(bBeat,n.beat+n.length);
+       return {...n,beat:s-aBeat,length:e-s};
+     });
+   return rebuildPianoDocFromNotes(doc,next,Math.max(0.25,span),barLen);
+ }
+ if(op==='silence'){
+   if(bBeat-aBeat<0.02)return doc;
+   const next=[];
+   for(const n of local){
+     const end=n.beat+n.length;
+     if(end<=aBeat+1e-6||n.beat>=bBeat-1e-6)next.push(n);
+     else if(n.beat<aBeat-0.04)next.push({...n,length:aBeat-n.beat});
+   }
+   return rebuildPianoDocFromNotes(doc,next,sliceBeats,barLen);
+ }
+ if(op==='shiftPitch'){
+   const semi=Number(extra)||0;
+   if(bBeat-aBeat<0.02||!semi)return doc;
+   const next=local.map(n=>{
+     const mid=n.beat+Math.min(n.length,0.25)*0.5;
+     return (mid>=aBeat-1e-4&&mid<=bBeat+1e-4)?{...n,midi:Math.max(21,Math.min(108,n.midi+semi))}:n;
+   });
+   return rebuildPianoDocFromNotes(doc,next,sliceBeats,barLen);
+ }
+ if(op==='syncNotes'&&Array.isArray(extra)){
+   const next=extra.map(cn=>({
+     hand:cn.hand??0,
+     voice:String((cn.hand??0)+1),
+     midi:cn.midi,
+     beat:Math.max(0,cn.startSec*beatRate),
+     length:Math.max(0.05,cn.durSec*beatRate)
+   }));
+   const maxEnd=next.reduce((m,n)=>Math.max(m,n.beat+n.length),sliceBeats);
+   return rebuildPianoDocFromNotes(doc,next,maxEnd,barLen);
+ }
+ return doc;
 }
 
 // Local pitch adjustment (e.g. ±12 octave or ±1 semitone) on a selected middle interval
@@ -350,41 +526,73 @@ export function convertClipToJianpu(clip,options={}){
    ?bestTransposeForWhiteKeys(picked)
    :Number(options.transpose)||0;
 
- // Quantize onto beat grid
- const beatFactor=bpm/60;
- const byGrid=new Map();
- for(const n of picked){
-   const tick=Math.round(n.startSec*beatFactor*ppq),dur=Math.max(1,Math.round(n.durSec*beatFactor*ppq));
-   const pitch=midiToTilePitch(n.midi+shift),prev=byGrid.get(tick);
-   if(!prev||dur>prev.dur||(dur===prev.dur&&pitch>prev.pitch))byGrid.set(tick,{tick,dur,pitch});
- }
- const events=[...byGrid.values()].sort((a,b)=>a.tick-b.tick),tokens=[];
- let at=0,emitted=0,truncated=false;
- function append(symbol,ticks){
-   while(ticks>0){
-     if(tokens.length>=509){truncated=true;return}
-     if(at>0&&at%(4*ppq)===0)tokens.push('|');
-     const n=Math.min(ticks,4*ppq-at%(4*ppq));tokens.push(formatTicks(symbol,n,ppq));
-     at+=n;ticks-=n;if(symbol!=='0')symbol='-';
+ // Format helper supporting optional simultaneous dyads (1+3) per track
+ function formatVoiceEvents(voiceNotes,totalTicks){
+   const byGrid=new Map();
+   for(const n of voiceNotes){
+     const tick=Math.round(n.startSec*beatFactor*ppq),dur=Math.max(1,Math.round(n.durSec*beatFactor*ppq));
+     const pitch=midiToTilePitch(n.midi+shift);
+     if(options.preservePolyphony){
+       let g=byGrid.get(tick);
+       if(!g)byGrid.set(tick,g={tick,dur,pitches:new Set()});
+       g.dur=Math.max(g.dur,dur);
+       if(g.pitches.size<2)g.pitches.add(pitch);
+     }else{
+       const prev=byGrid.get(tick);
+       if(!prev||dur>prev.dur||(dur===prev.dur&&pitch>prev.pitch))byGrid.set(tick,{tick,dur,pitch});
+     }
    }
+   const events=[...byGrid.values()].sort((a,b)=>a.tick-b.tick),tokens=[];
+   let at=0,emitted=0,truncated=false;
+   function append(symbol,ticks){
+     while(ticks>0){
+       if(tokens.length>=509){truncated=true;return}
+       if(at>0&&at%(4*ppq)===0)tokens.push('|');
+       const step=Math.min(ticks,4*ppq-at%(4*ppq));tokens.push(formatTicks(symbol,step,ppq));
+       at+=step;ticks-=step;if(symbol!=='0')symbol='-';
+     }
+   }
+   for(const [i,n] of events.entries()){
+     append('0',n.tick-at);if(truncated)break;
+     const span=events[i+1]?events[i+1].tick-n.tick:n.dur;
+     const sym=n.pitches?[...n.pitches].sort((a,b)=>a-b).map(p=>pitches[p][0]).join('+'):pitches[n.pitch][0];
+     append(sym,Math.min(span,n.dur));if(truncated)break;
+     emitted+=n.pitches?n.pitches.size:1;
+   }
+   if(source&&!truncated)append('0',totalTicks-at);
+   while(tokens.at(-1)==='|')tokens.pop();
+   const bars=[];let curBar=[];
+   for(const t of tokens){
+     if(t==='|'){bars.push(curBar.join(' '));curBar=[]}
+     else curBar.push(t);
+   }
+   if(curBar.length)bars.push(curBar.join(' '));
+   const lines=[];
+   for(let i=0;i<bars.length;i+=4)lines.push(bars.slice(i,i+4).join(' | '));
+   return {text:lines.join('\n'),noteCount:emitted,truncated};
  }
- for(const [i,n] of events.entries()){
-   append('0',n.tick-at);if(truncated)break;
-   const span=events[i+1]?events[i+1].tick-n.tick:n.dur;
-   append(pitches[n.pitch][0],Math.min(span,n.dur));if(truncated)break;
-   emitted++;
- }
- if(source&&!truncated)append('0',Math.round((trimEnd-trimStart)*beatFactor*ppq)-at);
- while(tokens.at(-1)==='|')tokens.pop();
 
- // Format neatly with line breaks every 4 measures
- const bars=[];let curBar=[];
- for(const t of tokens){
-   if(t==='|'){bars.push(curBar.join(' '));curBar=[]}
-   else curBar.push(t);
+ const beatFactor=bpm/60;
+ const totalTicks=Math.round((trimEnd-trimStart)*beatFactor*ppq);
+ const hasDualVoice=options.preservePolyphony&&clip.notes.some(n=>n.hand===1);
+ if(hasDualVoice){
+   const pickHand=h=>clip.notes
+     .filter(n=>(n.hand??0)===h&&n.startSec+n.durSec>trimStart&&n.startSec<trimEnd)
+     .map(n=>{const s=Math.max(trimStart,n.startSec),e=Math.min(trimEnd,n.startSec+n.durSec);return {startSec:Math.max(0,s-trimStart-lead),durSec:e-s,midi:n.midi}});
+   const leadRes=formatVoiceEvents(pickHand(0),totalTicks);
+   const accNotes=pickHand(1);
+   const accRes=accNotes.length?formatVoiceEvents(accNotes,totalTicks):{text:'',noteCount:0,truncated:false};
+   return {
+     text:leadRes.text,
+     accompanimentText:accRes.text,
+     hasAccompaniment:true,
+     shift,
+     noteCount:leadRes.noteCount+accRes.noteCount,
+     truncated:leadRes.truncated||accRes.truncated,
+     bpm
+   };
  }
- if(curBar.length)bars.push(curBar.join(' '));
- const lines=[];
- for(let i=0;i<bars.length;i+=4)lines.push(bars.slice(i,i+4).join(' | '));
- return {text:lines.join('\n'),shift,noteCount:emitted,truncated,bpm};
+
+ const monoRes=formatVoiceEvents(picked,totalTicks);
+ return {text:monoRes.text,shift,noteCount:monoRes.noteCount,truncated:monoRes.truncated,bpm};
 }

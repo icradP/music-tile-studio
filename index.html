@@ -174,12 +174,14 @@
         <button id="set-out-playhead" class="chip-action" type="button" title="将标尺播放头位置设为裁剪终点">] 设终点</button>
       </div>
       <div class="sel-actions">
-        <span id="sel-info" class="sel-tag">拖动内部框选中间段</span>
-        <button id="trim-to-sel" class="chip-action" type="button" disabled>仅留选区</button>
-        <button id="cut-sel" class="chip-action" type="button" disabled><i data-i="cut"></i><span>切除选区</span></button>
+        <span id="sel-info" class="sel-tag">拖动轨道框选要裁掉的段落</span>
+        <button id="cut-sel" class="chip-action accent-cut" type="button" disabled title="剪掉选中段落并将后半段前移无缝拼接（快捷键 Delete）"><i data-i="cut"></i><span>切除拼接</span></button>
+        <button id="silence-sel" class="chip-action" type="button" disabled title="删除选区内的音符变休止留白，保留后续节拍位置（快捷键 Shift+Delete）">清空留白</button>
+        <button id="trim-to-sel" class="chip-action" type="button" disabled title="裁掉头尾，只保留框选的这一段">仅留选区</button>
         <button id="sel-up" class="chip-action" type="button" disabled>选区 +8度</button>
         <button id="sel-down" class="chip-action" type="button" disabled>选区 -8度</button>
-        <button id="reset-clip" class="chip-action subtle" type="button" disabled>复原裁剪</button>
+        <button id="undo-clip" class="chip-action" type="button" disabled title="撤销上一步切除或裁剪（Ctrl/Cmd+Z）"><i data-i="undo"></i><span>撤销</span></button>
+        <button id="reset-clip" class="chip-action subtle" type="button" disabled>复原</button>
       </div>
       <div class="conv-actions">
         <label class="input-pill"><span>BPM</span><input type="number" id="conv-bpm" min="20" max="400" step="0.5" value="116.4"></label>

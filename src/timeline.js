@@ -16,7 +16,8 @@ export function createTimeline(canvas,onChange,callbacks={}){
  const ctx=canvas.getContext('2d');
  let w=0,h=0,clip=null,trimStart=0,trimEnd=0,sel=null,playhead=null,drag=null;
  let zoom=1,viewStart=0,tool='range',snapBeats=0,bpmRef=116.4;
- let selectedNote=-1,hoverNote=-1,hoverEdge=false;
+ let selectedNote=-1,hoverNote=-1,hoverEdge=false,hoverAction=null;
+ let floatingBtns=[];
  const undoStack=[];
 
  const rulerH=24;
@@ -326,7 +327,7 @@ export function createTimeline(canvas,onChange,callbacks={}){
     const r=noteRect(n,bounds,area);
     const pc=((n.midi%12)+12)%12,deg=DEG_MAP[pc];
     const isSel=i===selectedNote,isHov=i===hoverNote;
-    ctx.fillStyle=split?(n.hand?'#dfaf6d':'#6bb8a5'):pitches[deg][2];
+    ctx.fillStyle=clip.kind==='piano'?(n.hand?'#dfaf6d':'#6bb8a5'):pitches[deg][2];
     ctx.beginPath();
     ctx.roundRect(r.x0,r.y,Math.max(3.5,r.x1-r.x0),r.nh,Math.min(4,r.nh/2));
     ctx.fill();
@@ -339,7 +340,6 @@ export function createTimeline(canvas,onChange,callbacks={}){
      ctx.fillStyle='#3b3125';ctx.textAlign='left';ctx.textBaseline='middle';
      const tag=JIANPU_NAMES[pc]+(n.midi>=72?"'":n.midi<60?',':'');
      ctx.fillText(tag,r.x0+4,r.y+r.nh/2+0.5);
-     // Resize grip on right edge
      ctx.fillStyle='rgba(72,58,38,0.28)';
      ctx.fillRect(r.x1-3,r.y+2,1.5,Math.max(2,r.nh-4));
     }
@@ -350,16 +350,62 @@ export function createTimeline(canvas,onChange,callbacks={}){
    }else delete canvas.dataset.firstNote;
   }else delete canvas.dataset.firstNote;
 
-  // Middle selection band
+  // Middle selection band + resizable side grips + floating quick-cut bar
+  floatingBtns=[];
   if(sel&&sel[1]-sel[0]>0.03){
    const sx0=timeToX(sel[0]),sx1=timeToX(sel[1]);
-   ctx.fillStyle='rgba(236, 133, 86, 0.2)';
+   ctx.fillStyle='rgba(236, 133, 86, 0.22)';
    ctx.fillRect(sx0,rulerH,sx1-sx0,h-rulerH-mm);
-   ctx.strokeStyle='#d97242';
-   ctx.lineWidth=1.6;
+   ctx.strokeStyle='#d96a38';
+   ctx.lineWidth=1.8;
    ctx.setLineDash([4,3]);
-   ctx.strokeRect(sx0,rulerH+1,sx1-sx0,h-rulerH-mm-2);
+   ctx.strokeRect(sx0,rulerH+1,Math.max(2,sx1-sx0),h-rulerH-mm-2);
    ctx.setLineDash([]);
+
+   // Tactile orange side grips for fine-tuning selection start/end
+   for(const sx of [sx0,sx1]){
+    if(sx>=pl-8&&sx<=pl+trackW+8){
+     ctx.fillStyle='#d96a38';
+     ctx.beginPath();
+     ctx.roundRect(sx-4,rulerH+trackH/2-12,8,24,4);
+     ctx.fill();
+     ctx.fillStyle='#fffaf2';
+     ctx.fillRect(sx-0.8,rulerH+trackH/2-5,1.6,10);
+    }
+   }
+
+   // Floating quick action pills inside canvas when not actively dragging
+   if(!drag&&w>=340){
+    const items=[
+     ['cut','切除拼接',true],
+     ['silence','清空留白',false],
+     ['crop','仅留此段',false]
+    ];
+    ctx.font='800 11px "PingFang SC",ui-rounded,sans-serif';
+    const gap=5,padBtn=9,bh=21;
+    const widths=items.map(([,label])=>Math.ceil(ctx.measureText(label).width)+padBtn*2);
+    const totalW=widths.reduce((a,b)=>a+b,0)+gap*(items.length-1)+10;
+    const centerSel=(Math.max(pl,sx0)+Math.min(pl+trackW,sx1))/2;
+    const barX=clamp(centerSel-totalW/2,pl+4,Math.max(pl+4,pl+trackW-totalW-4));
+    const barY=rulerH+5;
+    ctx.fillStyle='rgba(255, 251, 241, 0.96)';
+    ctx.strokeStyle='rgba(217, 106, 56, 0.55)';
+    ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.roundRect(barX,barY,totalW,bh+6,13);ctx.fill();ctx.stroke();
+
+    let curX=barX+5;
+    for(let i=0;i<items.length;i++){
+     const [act,label,primary]=items[i],bw=widths[i],by=barY+3;
+     const isHov=hoverAction===act;
+     ctx.fillStyle=primary?(isHov?'#c75320':'#db6531'):(isHov?'#efe3c8':'#f6eedb');
+     ctx.beginPath();ctx.roundRect(curX,by,bw,bh,10.5);ctx.fill();
+     ctx.fillStyle=primary?'#fffdf8':'#4f4332';
+     ctx.textAlign='center';ctx.textBaseline='middle';
+     ctx.fillText(label,curX+bw/2,by+bh/2+0.5);
+     floatingBtns.push({action:act,x:curX,y:by,w:bw,h:bh});
+     curX+=bw+gap;
+    }
+   }
   }
 
   // Dimmed trim curtains outside [trimStart, trimEnd]
@@ -401,13 +447,17 @@ export function createTimeline(canvas,onChange,callbacks={}){
    }
   }
 
-  // Floating live tooltip badge during trim / note / scrub drag
-  if(drag&&(drag.mode==='start'||drag.mode==='end'||drag.mode==='scrub'||drag.mode==='note-move'||drag.mode==='note-resize')){
+  // Floating live tooltip badge during trim / selection / note / scrub drag
+  if(drag&&(drag.mode==='start'||drag.mode==='end'||drag.mode==='sel-start'||drag.mode==='sel-end'||drag.mode==='scrub'||drag.mode==='note-move'||drag.mode==='note-resize')){
    let badgeText='',bx=pl+40;
    if(drag.mode==='start'||drag.mode==='end'){
     const tVal=drag.mode==='start'?trimStart:trimEnd;
     const beatVal=(tVal/beatSec)+1;
     badgeText=(drag.mode==='start'?'起点 ':'终点 ')+tVal.toFixed(2)+'s · 第 '+beatVal.toFixed(2)+' 拍';
+    bx=timeToX(tVal);
+   }else if((drag.mode==='sel-start'||drag.mode==='sel-end')&&sel){
+    const tVal=drag.mode==='sel-start'?sel[0]:sel[1];
+    badgeText='选区 '+sel[0].toFixed(2)+'s – '+sel[1].toFixed(2)+'s（'+(sel[1]-sel[0]).toFixed(2)+'s）';
     bx=timeToX(tVal);
    }else if(drag.mode==='scrub'&&playhead!==null){
     badgeText='播放头 '+playhead.toFixed(2)+'s';
@@ -500,7 +550,7 @@ export function createTimeline(canvas,onChange,callbacks={}){
    }
    return;
   }
-  if(tool==='note'&&clip.kind!=='piano'){
+  if(tool==='note'){
    const bounds=pitchBounds();
    const midi=yToMidi(y,bounds,area);
    const startSec=snapTime(xToRawTime(x),e.altKey);
@@ -519,6 +569,13 @@ export function createTimeline(canvas,onChange,callbacks={}){
   }
  };
 
+ function hitFloatingBtn(x,y){
+  for(const b of floatingBtns){
+   if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)return b;
+  }
+  return null;
+ }
+
  canvas.onpointerdown=e=>{
   if(!clip)return;
   const {x,y}=localPos(e),area=trackArea(),d=dur();
@@ -531,6 +588,14 @@ export function createTimeline(canvas,onChange,callbacks={}){
    return;
   }
   if(e.button!==0)return;
+
+  // Floating quick-cut / silence / crop button inside canvas
+  const fBtn=hitFloatingBtn(x,y);
+  if(fBtn&&sel&&sel[1]-sel[0]>=0.04){
+   e.preventDefault();
+   callbacks.onSelectionAction?.(fBtn.action,[sel[0],sel[1]]);
+   return;
+  }
 
   // Bottom minimap scrollbar drag
   if(area.mm>0&&y>=h-area.mm){
@@ -553,6 +618,19 @@ export function createTimeline(canvas,onChange,callbacks={}){
    return;
   }
 
+  // Resizable orange selection handles (check before trim handles when selection exists)
+  if(sel&&sel[1]-sel[0]>0.03){
+   const sx0=timeToX(sel[0]),sx1=timeToX(sel[1]);
+   if(Math.abs(x-sx0)<8){
+    drag={mode:'sel-start',x0:x,orig:sel[0]};
+    canvas.setPointerCapture(e.pointerId);draw();return;
+   }
+   if(Math.abs(x-sx1)<8){
+    drag={mode:'sel-end',x0:x,orig:sel[1]};
+    canvas.setPointerCapture(e.pointerId);draw();return;
+   }
+  }
+
   const tx0=timeToX(trimStart),tx1=timeToX(trimEnd);
   if(Math.abs(x-tx0)<10){
    drag={mode:'start',x0:x,orig:trimStart,moved:false};
@@ -565,9 +643,9 @@ export function createTimeline(canvas,onChange,callbacks={}){
    draw();return;
   }
 
-  // Check note hit in OpenNBS 'note' mode (or click-select note)
+  // Check note hit in OpenNBS 'note' mode
   const hit=hitTestNote(x,y);
-  if(tool==='note'&&hit.idx>=0&&clip.kind!=='piano'){
+  if(tool==='note'&&hit.idx>=0){
    selectedNote=hit.idx;
    const n=clip.notes[hit.idx];
    callbacks.onNoteAudition?.(n.midi);
@@ -601,8 +679,15 @@ export function createTimeline(canvas,onChange,callbacks={}){
   const {x,y}=localPos(e),area=trackArea(),d=dur();
 
   if(!drag){
+   const fBtn=hitFloatingBtn(x,y);
+   if((fBtn?.action||null)!==hoverAction){hoverAction=fBtn?.action||null;draw()}
+   if(fBtn){canvas.style.cursor='pointer';return}
    if(area.mm>0&&y>=h-area.mm){canvas.style.cursor='ew-resize';return}
    if(y<=rulerH){canvas.style.cursor='pointer';return}
+   if(sel&&sel[1]-sel[0]>0.03){
+    const sx0=timeToX(sel[0]),sx1=timeToX(sel[1]);
+    if(Math.abs(x-sx0)<8||Math.abs(x-sx1)<8){canvas.style.cursor='ew-resize';return}
+   }
    const tx0=timeToX(trimStart),tx1=timeToX(trimEnd);
    if(Math.abs(x-tx0)<10||Math.abs(x-tx1)<10){
     canvas.style.cursor='ew-resize';
@@ -612,7 +697,7 @@ export function createTimeline(canvas,onChange,callbacks={}){
    if(hit.idx!==hoverNote||hit.edge!==hoverEdge){
     hoverNote=hit.idx;hoverEdge=hit.edge;draw();
    }
-   if(tool==='note'&&hit.idx>=0&&clip.kind!=='piano'){
+   if(tool==='note'&&hit.idx>=0){
     canvas.style.cursor=hit.edge?'ew-resize':'grab';
    }else{
     canvas.style.cursor='crosshair';
@@ -653,6 +738,18 @@ export function createTimeline(canvas,onChange,callbacks={}){
   if(drag.mode==='end'){
    const damped=drag.orig+(rawT-xToRawTime(drag.x0))*damp;
    trimEnd=clamp(snapTime(damped,e.altKey),Math.min(d,trimStart+0.05),d);
+   draw();notify();
+   return;
+  }
+  if(drag.mode==='sel-start'&&sel){
+   const damped=drag.orig+(rawT-xToRawTime(drag.x0))*damp;
+   sel=[clamp(snapTime(damped,e.altKey),0,Math.max(0,sel[1]-0.04)),sel[1]];
+   draw();notify();
+   return;
+  }
+  if(drag.mode==='sel-end'&&sel){
+   const damped=drag.orig+(rawT-xToRawTime(drag.x0))*damp;
+   sel=[sel[0],clamp(snapTime(damped,e.altKey),Math.min(d,sel[0]+0.04),d)];
    draw();notify();
    return;
   }
@@ -732,10 +829,19 @@ export function createTimeline(canvas,onChange,callbacks={}){
  canvas.tabIndex=0;
  canvas.onkeydown=e=>{
   if(!clip)return;
-  if((e.key==='Delete'||e.key==='Backspace')&&selectedNote>=0&&tool==='note'&&clip.kind!=='piano'){
-   e.preventDefault();deleteSelectedNote();
+  if(e.key==='Delete'||e.key==='Backspace'){
+   if(sel&&sel[1]-sel[0]>=0.04){
+    e.preventDefault();
+    callbacks.onSelectionAction?.(e.shiftKey?'silence':'cut',[sel[0],sel[1]]);
+    return;
+   }
+   if(selectedNote>=0&&tool==='note'){
+    e.preventDefault();deleteSelectedNote();return;
+   }
   }else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){
-   e.preventDefault();undo();
+   e.preventDefault();
+   if(callbacks.onUndoRequest)callbacks.onUndoRequest();
+   else undo();
   }else if(e.key==='['||e.key.toLowerCase()==='i'){
    if(playhead!==null&&playhead<trimEnd-0.05){e.preventDefault();setTrim(playhead,trimEnd)}
   }else if(e.key===']'||e.key.toLowerCase()==='o'){

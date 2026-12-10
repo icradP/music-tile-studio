@@ -834,6 +834,16 @@ body[data-page="3"] #compact-overview { display: none !important; }
   color: var(--muted);
   padding: 3px 8px;
 }
+.chip-action.accent-cut:not(:disabled) {
+  background: #fbe6dc;
+  border-color: #e49775;
+  color: #8f3514;
+  font-weight: 800;
+}
+.chip-action.accent-cut:hover:not(:disabled) {
+  background: #f7d6c6;
+  border-color: #d97548;
+}
 
 /* Compact Voice Conversion Utility Strip */
 .voice-strip {

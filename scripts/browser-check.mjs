@@ -143,6 +143,16 @@ try{
  const chordStr=await js('document.querySelector("#accompaniment").value');
  assert.match(chordStr,/\|/);
  assert.match(await txt('#score-count'),/双音步/);
+ // Rearrange already-converted dual-track song on timeline: cut bar 2 [2.0s .. 4.0s] -> 1 bar (4 beats), then undo!
+ const tlBox2=await js('(()=>{const r=document.querySelector("#timeline").getBoundingClientRect();return {x:r.x,y:r.y+r.height*0.65,w:r.width}})()');
+ const cutX0=tlBox2.x+16+(2.0/4.0)*(tlBox2.w-32),cutX1=tlBox2.x+16+(4.0/4.0)*(tlBox2.w-32);
+ await drag(cutX0,tlBox2.y,cutX1,tlBox2.y);
+ await shot('page1-selection-floating');
+ await click('#cut-sel');
+ assert.match(await txt('#score-count'),/4 拍/);
+ assert.equal(await js('document.querySelector("#undo-clip").disabled'),false);
+ await click('#undo-clip');
+ assert.match(await txt('#score-count'),/8 拍/);
  await shot('page1-chords');
  console.log('✓ 第 1 页：MIDI 导入、时间轴框选切除中间段、转简谱与双轨自动配和弦');
 
@@ -275,6 +285,13 @@ try{
  await resetStarts();await click('#hear-tiles');
  for(let i=0;i<60&&(await starts()).length!==23;i++)await nap(25);
  assert.equal((await starts()).length,23);assert.equal(new Set((await starts()).map(n=>n.time)).size,17);await click('#hear-tiles');
+ // Dual-staff pianoDoc timeline ripple-cut + rearrange + undo check
+ const pTl=await js('(()=>{const r=document.querySelector("#timeline").getBoundingClientRect();return {x:r.x,y:r.y+r.height*0.65,w:r.width}})()');
+ await drag(pTl.x+16+0.5*(pTl.w-32),pTl.y,pTl.x+16+0.98*(pTl.w-32),pTl.y);
+ await click('#cut-sel');await compactReady();
+ assert.match(await txt('#status'),/12 \/ 12|11 \/ 11|13 \/ 13/);
+ await click('#undo-clip');await compactReady();
+ assert.match(await txt('#status'),/23 \/ 23/);
  const written=await js(`(async()=>{const {parsePianoXml,pianoSlice}=await import('/src/piano-score.js');const {mozartXML}=await import('/src/mozart-opening.js');const d=parsePianoXml(mozartXML),f=pianoSlice(d,5,5);
  return {bpm:d.bpm,lower:f.source.filter(n=>n.hand===1).map(n=>[n.beat,n.midi]),chord:f.notes.filter(n=>n.beat===3).length}})()`);
  assert.equal(written.bpm,132);assert.deepEqual(written.lower,[[0,65],[3,53],[3,60]]);assert.equal(written.chord,3);
