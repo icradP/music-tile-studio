@@ -1,6 +1,7 @@
 import {worldCell,cellKey,cellStroke,cellBounds} from './area-grid.js';
 import {BODY_SIZE,sweptBody,siteBounds} from './runner.js';
 import {SIZE,pitches,locate,routeLength} from './model.js';
+import {moveSkeletonNode,slideSkeletonSegment,pullSegmentDetour} from './route-skeleton.js';
 
 const fmtBrick=v=>Number((v/SIZE).toFixed(2)).toString();
 
@@ -8,6 +9,7 @@ export function createMap(canvas,get,actions){
  const ctx=canvas.getContext('2d'),stage=canvas.parentElement;
  let hover=null,pointer=null;
  let w=0,h=0,cx=0,cy=0,k=10,baseK=10,gesture=null,ghost=null,player=null,hot=[];
+ let hoverNode=-1,hoverDetour=-1,hoverSeg=-1;
  const sx=x=>(x-cx)*k+w/2,sy=y=>(y-cy)*k+h/2;
  const world=(x,y)=>({x:(x-w/2)/k+cx,y:(y-h/2)/k+cy});
  const font=(n,b=600)=>b+' '+n+'px "Hiragino Maru Gothic ProN","PingFang SC","YouYuan","Rounded Mplus 1c",ui-rounded,sans-serif';
@@ -60,13 +62,11 @@ export function createMap(canvas,get,actions){
 
  function drawAvatar(worldX,worldY,active){
    const x=sx(worldX),y=sy(worldY),brickPx=BODY_SIZE*k;
-   // 1-person === 1-tile-block footprint indicator
    if(brickPx>0){
-     const rad=0;
      ctx.save();
      if(!active)ctx.setLineDash([4,3]);
      box(
-       x-brickPx/2,y-brickPx/2,brickPx,brickPx,rad,
+       x-brickPx/2,y-brickPx/2,brickPx,brickPx,0,
        active?'rgba(255,248,205,0.28)':'rgba(255,252,240,0.16)',
        active?'rgba(235,148,72,0.85)':'rgba(90,158,104,0.6)',
        active?1.8:1.3
@@ -90,6 +90,48 @@ export function createMap(canvas,get,actions){
    ctx.fillStyle='#63b473';ctx.fill();
  }
 
+ // Skeleton hit-testing helpers (in screen pixels)
+ function hitSkeletonNode(s,ax,ay){
+   if(!s.skeleton||!s.path?.length||s.viewPath)return -1;
+   let best=-1,bestD=13.5;
+   for(let i=0;i<s.path.length;i++){
+     const d=Math.hypot(sx(s.path[i].x)-ax,sy(s.path[i].y)-ay);
+     if(d<=bestD){bestD=d;best=i}
+   }
+   return best;
+ }
+ function hitDetourMidpoint(s,ax,ay){
+   if(!s.skeleton||!s.segs?.length||s.viewSegs)return -1;
+   for(let i=0;i<s.segs.length;i++){
+     const seg=s.segs[i];
+     if(seg.len*k<42||seg.len<SIZE*2)continue;
+     const mx=sx((seg.a.x+seg.b.x)/2),my=sy((seg.a.y+seg.b.y)/2);
+     if(Math.hypot(mx-ax,my-ay)<=10.5)return i;
+   }
+   return -1;
+ }
+ function hitSkeletonSegment(s,ax,ay){
+   if(!s.skeleton||!s.segs?.length||s.viewSegs)return -1;
+   let best=-1,bestD=9.5;
+   for(let i=0;i<s.segs.length;i++){
+     const seg=s.segs[i];
+     const x0=sx(seg.a.x),y0=sy(seg.a.y),x1=sx(seg.b.x),y1=sy(seg.b.y);
+     const minX=Math.min(x0,x1)+12,maxX=Math.max(x0,x1)-12;
+     const minY=Math.min(y0,y1)+12,maxY=Math.max(y0,y1)-12;
+     if(seg.dy===0){
+       if(ax<Math.min(x0,x1)+6||ax>Math.max(x0,x1)-6)continue;
+       const d=Math.abs(ay-y0);
+       if(d<=bestD){bestD=d;best=i}
+     }else{
+       if(ay<Math.min(y0,y1)+6||ay>Math.max(y0,y1)-6)continue;
+       const d=Math.abs(ax-x0);
+       if(d<=bestD){bestD=d;best=i}
+     }
+     void minX;void maxX;void minY;void maxY;
+   }
+   return best;
+ }
+
  function draw(){
    if(!w||!h)return;
    const s=get();ctx.clearRect(0,0,w,h);
@@ -106,7 +148,6 @@ export function createMap(canvas,get,actions){
    sun.addColorStop(1,'rgba(255,250,224,0)');
    ctx.fillStyle=sun;ctx.fillRect(0,0,w,h);
 
-   // Terrain grid unit = 1 Tile Block (SIZE = 4 sub-cells)
    const p0=world(0,0),p1=world(w,h);
    let brickStep=1;
    while(brickStep*SIZE*k<(s.edit?3:18))brickStep*=2;
@@ -124,7 +165,6 @@ export function createMap(canvas,get,actions){
        }
      }
    }
-   // Faint quarter-brick fine snap lines only when zoomed closely
    if(brickStep===1&&k>=5){
      for(let x=Math.floor(p0.x);x<=p1.x;x++){
        if(x%SIZE===0)continue;
@@ -136,7 +176,6 @@ export function createMap(canvas,get,actions){
      }
    }
 
-   // Primary 1-brick terrain grid lines
    for(let x=Math.floor(p0.x/unit)*unit;x<=p1.x;x+=unit){
      const major=x%(4*unit)===0;
      line({x:sx(x),y:0},{x:sx(x),y:h},major?'rgba(86,120,60,0.34)':'rgba(98,134,72,0.2)',major?1.15:0.85);
@@ -161,7 +200,26 @@ export function createMap(canvas,get,actions){
    const activeSegs=s.viewSegs??s.segs;
    ctx.beginPath();
    for(const seg of activeSegs){const r=sweptBody(seg.a,seg.b);ctx.rect(sx(r.x),sy(r.y),(r.X-r.x)*k,(r.Y-r.y)*k)}
-   ctx.fillStyle='rgba(255,251,234,0.2)';ctx.fill();
+   ctx.fillStyle=s.skeleton?'rgba(255,248,214,0.3)':'rgba(255,251,234,0.2)';ctx.fill();
+
+   // Bounding footprint dashed frame in skeleton mode (McMusicMaker-inspired site preview)
+   if(s.skeleton&&activeSegs.length){
+     const sb=siteBounds(s.path,s.tiles);
+     const bx=sx(sb.x),by=sy(sb.y),bw=(sb.X-sb.x)*k,bh=(sb.Y-sb.y)*k;
+     ctx.save();
+     ctx.setLineDash([6,4]);
+     ctx.strokeStyle='rgba(74, 128, 78, 0.52)';
+     ctx.lineWidth=1.4;
+     ctx.strokeRect(bx,by,bw,bh);
+     ctx.restore();
+     const dimTag=Math.ceil((sb.X-sb.x)/SIZE)+' × '+Math.ceil((sb.Y-sb.y)/SIZE)+' 砖';
+     ctx.font=font(10.5,800);
+     const tw=ctx.measureText(dimTag).width+12;
+     const tagX=Math.max(8,Math.min(w-tw-8,bx+bw-tw));
+     const tagY=Math.max(36,Math.min(h-38,by+bh+6));
+     box(tagX,tagY,tw,16,8,'rgba(255,252,242,0.94)','rgba(92,144,94,0.68)',1);
+     label(dimTag,tagX+tw/2,tagY+8,'#2f6338',10,800);
+   }
 
    if(s.viewSegs){
      for(const seg of s.segs||[]){
@@ -170,11 +228,12 @@ export function createMap(canvas,get,actions){
        line(a,b,'rgba(250,243,225,0.5)',3.4);
      }
    }
-   for(const seg of activeSegs){
+   for(const [si,seg] of activeSegs.entries()){
      const a={x:sx(seg.a.x),y:sy(seg.a.y)},b={x:sx(seg.b.x),y:sy(seg.b.y)};
-     line(a,b,s.viewSegs?'#d97f4b':'#b69e74',7.5);
-     line(a,b,s.viewSegs?'#fff7e5':'#faf2de',4.6);
-     line(a,b,s.viewSegs?'#e78d58':'#c8a673',1.7,[5,5]);
+     const segActive=s.skeleton&&(hoverSeg===si||gesture?.segIdx===si);
+     line(a,b,segActive?'#47995d':s.viewSegs?'#d97f4b':s.skeleton?'#8c7246':'#b69e74',segActive?9:7.5);
+     line(a,b,segActive?'#e9f9ec':s.viewSegs?'#fff7e5':'#faf2de',4.6);
+     line(a,b,segActive?'#3d8c52':s.viewSegs?'#e78d58':'#c8a673',1.7,[5,5]);
      const span=seg.len*k,interval=Math.max(48,span/12);
      for(let px=Math.min(interval/2,span/2);px<span-4;px+=interval){
        const x=a.x+seg.dx*px,y=a.y+seg.dy*px;
@@ -183,8 +242,25 @@ export function createMap(canvas,get,actions){
        ctx.lineTo(x-seg.dx*3-seg.dy*3.4,y-seg.dy*3+seg.dx*3.4);
        ctx.lineTo(x-seg.dx*3+seg.dy*3.4,y-seg.dy*3-seg.dx*3.4);
        ctx.closePath();
-       ctx.fillStyle=s.viewSegs?'#d86f38':'#8c6d43';
+       ctx.fillStyle=segActive?'#2e7a43':s.viewSegs?'#d86f38':'#8c6d43';
        ctx.fill();
+     }
+   }
+
+   // Deficit dashed guide when hand-pulled skeleton is shorter than required song distance
+   if(s.skeleton&&activeSegs.length&&s.neededLen>0){
+     const curLen=routeLength(activeSegs);
+     if(curLen<s.neededLen-0.5){
+       const last=activeSegs.at(-1),rem=s.neededLen-curLen;
+       const pEnd={x:sx(last.b.x),y:sy(last.b.y)};
+       const pNeed={x:sx(last.b.x+last.dx*rem),y:sy(last.b.y+last.dy*rem)};
+       line(pEnd,pNeed,'rgba(217, 102, 54, 0.72)',3,[6,5]);
+       dot(pNeed.x,pNeed.y,4.5,'rgba(217, 102, 54, 0.85)');
+       const msg='还差 '+fmtBrick(rem)+' 砖';
+       ctx.font=font(10,800);
+       const mw=ctx.measureText(msg).width+12;
+       box(pNeed.x-mw/2,pNeed.y-22,mw,16,8,'rgba(255,245,238,0.95)','#d96636',1.2);
+       label(msg,pNeed.x,pNeed.y-14,'#b8481c',10,800);
      }
    }
 
@@ -227,21 +303,46 @@ export function createMap(canvas,get,actions){
      }
    }
 
-   // Route nodes
+   // Midpoint '+' detour handles in skeleton mode
+   if(s.skeleton&&!s.viewSegs){
+     for(let i=0;i<activeSegs.length;i++){
+       const seg=activeSegs[i];
+       if(seg.len*k<42||seg.len<SIZE*2)continue;
+       const mx=sx((seg.a.x+seg.b.x)/2),my=sy((seg.a.y+seg.b.y)/2);
+       const isHov=hoverDetour===i||(gesture?.kind==='skel-detour'&&gesture.segIdx===i);
+       dot(mx,my,isHov?8.5:6.8,isHov?'#4ea365':'rgba(255,252,242,0.95)');
+       ctx.strokeStyle=isHov?'#fffdf6':'#5e9a69';ctx.lineWidth=1.5;ctx.stroke();
+       const arm=isHov?3.5:2.8,col=isHov?'#fffdf6':'#347041';
+       line({x:mx-arm,y:my},{x:mx+arm,y:my},col,1.6);
+       line({x:mx,y:my-arm},{x:mx,y:my+arm},col,1.6);
+     }
+   }
+
+   // Route nodes (enlarged tactile handles in skeleton mode)
    const drawn=s.viewPath??s.path;
    for(const [i,p] of drawn.entries()){
      const x=sx(p.x),y=sy(p.y),first=i===0,last=i===drawn.length-1;
+     const activeNode=s.skeleton&&!s.viewPath&&(hoverNode===i||(gesture?.kind==='skel-node'&&gesture.nodeIdx===i));
      if(first||last){
        const bg=first?'#5aa86c':'#ea7d53';
-       dot(x,y+1.2,6,'rgba(64,84,48,0.22)');
-       dot(x,y,5.6,'#fffdf6');
-       dot(x,y,4,bg);
+       const rOuter=s.skeleton?7.6:5.6,rInner=s.skeleton?5.4:4;
+       dot(x,y+1.2,rOuter+0.8,'rgba(64,84,48,0.24)');
+       if(activeNode)dot(x,y,rOuter+3.5,'rgba(255,244,179,0.75)');
+       dot(x,y,rOuter,'#fffdf6');
+       dot(x,y,rInner,bg);
        const same=last && drawn[0].x===p.x && drawn[0].y===p.y,off=same?18:-16;
        const ax=x+(x>w*.76?10:-10),tx=ax+(ax<x?-4:4);
        line({x,y:y+(off<0?-5:5)},{x:ax,y:y+off},bg,1.6);
        const right=ax<x;
        box(right?tx-31:tx-3,y+off-8,34,16,8,'rgba(255,252,243,0.95)',bg,1.3);
        label(s.viewPath?(first?'段首':'段尾'):(first?'起点':'终点'),right?tx-14:tx+14,y+off+.5,bg,10,800,'center');
+     }else if(s.skeleton&&!s.viewPath){
+       if(activeNode)dot(x,y,10.5,'rgba(255,242,175,0.82)');
+       dot(x,y+1,7.2,'rgba(64,84,48,0.22)');
+       dot(x,y,activeNode?7.6:6.4,'#fffdf6');
+       ctx.strokeStyle=activeNode?'#d96b38':'#4c8e5b';
+       ctx.lineWidth=2.2;ctx.stroke();
+       dot(x,y,2.4,activeNode?'#d96b38':'#4c8e5b');
      }else{
        dot(x,y,3.8,'#fffdf6');
        ctx.strokeStyle='#8e7248';ctx.lineWidth=1.6;ctx.stroke();
@@ -253,17 +354,14 @@ export function createMap(canvas,get,actions){
      label('请在左侧选择路线策略',w/2,h/2,'#544a3b',13,700);
    }
 
-   // Character scaled 1:1 with 1 Tile Block: active runner during playback, or standby footprint at start
    if(player!==null && s.segs.length){
      const pos=locate(s.segs,Math.min(player,routeLength(s.segs)));
-     // Reveal just the rectangular patch the runner actually covers on each
-     // pressed tile. A seam or a corner alone has no patch to highlight.
      if(k>=3&&hot.length){
        const half=BODY_SIZE/2;ctx.fillStyle='rgba(255,238,152,.55)';
        for(const t of s.tiles)if(hot.includes(t.id)){
          const x=Math.max(pos.x-half,t.x),y=Math.max(pos.y-half,t.y);
-         const w=Math.min(pos.x+half,t.x+SIZE)-x,h=Math.min(pos.y+half,t.y+SIZE)-y;
-         if(w>0&&h>0)ctx.fillRect(sx(x),sy(y),w*k,h*k);
+         const pw=Math.min(pos.x+half,t.x+SIZE)-x,ph=Math.min(pos.y+half,t.y+SIZE)-y;
+         if(pw>0&&ph>0)ctx.fillRect(sx(x),sy(y),pw*k,ph*k);
        }
      }
      drawAvatar(pos.x,pos.y,true);
@@ -272,13 +370,16 @@ export function createMap(canvas,get,actions){
    }
 
    hover=pointer?worldCell(world(pointer.x,pointer.y)):null;
-   if(hover&&!gesture?.tile){
+   if(hover&&!gesture?.tile&&!gesture?.kind){
      const x=sx(hover.x*SIZE),y=sy(hover.y*SIZE),d=SIZE*k,erase=s.edit&&s.brush==='erase';
      ctx.fillStyle=erase?'rgba(220,111,76,.24)':s.edit?'rgba(55,133,85,.27)':'rgba(255,255,255,.09)';
      ctx.fillRect(x,y,d,d);ctx.strokeStyle=erase?'#ac533a':s.edit?'#326842':'rgba(70,106,70,.48)';
      ctx.lineWidth=s.edit?2:1;ctx.strokeRect(x,y,d,d);
      canvas.dataset.hoverCell=cellKey(hover.x,hover.y);
    }else delete canvas.dataset.hoverCell;
+   if(s.skeleton&&drawn[1]&&!s.viewPath){
+     canvas.dataset.node1=Math.round(sx(drawn[1].x))+','+Math.round(sy(drawn[1].y));
+   }else delete canvas.dataset.node1;
    const scale=document.querySelector('#map-scale');
    const scaleBricks=brickStep*2;
    scale.textContent=scaleBricks+' 砖';
@@ -288,9 +389,7 @@ export function createMap(canvas,get,actions){
 
  function zoom(f,x=w/2,y=h/2){const a=world(x,y);k=Math.max(get().edit?1:baseK*.25,Math.min(65,k*f));const b=world(x,y);cx+=a.x-b.x;cy+=a.y-b.y;draw()}
  function point(e){const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
- 
  function hit(p){return get().tiles.findLast(t=>p.x>=t.x&&p.x<=t.x+SIZE&&p.y>=t.y&&p.y<=t.y+SIZE)}
-
  function pos(e){
    const a=point(e);pointer=a.x>=0&&a.y>=0&&a.x<w&&a.y<h?a:null;
    return a;
@@ -301,36 +400,119 @@ export function createMap(canvas,get,actions){
    if(!last||last.x!==c.x||last.y!==c.y)actions.paintCells(last?cellStroke(last,c):[c]);
    gesture.last=c;
  }
+
+ canvas.ondblclick=e=>{
+   const s=get();
+   if(!s.skeleton||s.edit)return;
+   const a=point(e),p=world(a.x,a.y);
+   const nIdx=hitSkeletonNode(s,a.x,a.y);
+   if(nIdx>0&&nIdx<s.path.length-1){
+     e.preventDefault();
+     actions.removeSkeletonNode?.(nIdx);
+     return;
+   }
+   if(nIdx<0&&!hit(p)){
+     e.preventDefault();
+     actions.appendSkeletonNode?.(p,e.altKey);
+   }
+ };
+
  canvas.onpointerdown=e=>{
    if(gesture||e.button!==0&&e.button!==1)return;
-   e.preventDefault();const a=pos(e),p=world(a.x,a.y),edit=get().edit;
-   const paint=edit&&e.button===0,tile=!edit&&e.button===0?hit(p):null;
-   gesture={a,p,paint,tile,cx,cy,moved:false,id:e.pointerId};canvas.setPointerCapture(e.pointerId);
-   if(paint){actions.beginStroke();dab(e)}draw();
+   e.preventDefault();
+   const a=pos(e),p=world(a.x,a.y),s=get(),edit=s.edit;
+   if(e.button===1){
+     gesture={a,p,cx,cy,moved:false,id:e.pointerId};
+     canvas.setPointerCapture(e.pointerId);return;
+   }
+   if(edit){
+     gesture={a,p,paint:true,cx,cy,moved:false,id:e.pointerId};
+     canvas.setPointerCapture(e.pointerId);
+     actions.beginStroke();dab(e);draw();return;
+   }
+
+   if(s.skeleton&&!s.viewPath){
+     const nIdx=hitSkeletonNode(s,a.x,a.y);
+     if(nIdx>=0){
+       gesture={kind:'skel-node',nodeIdx:nIdx,basePath:structuredClone(s.path),nextPath:null,a,p,cx,cy,moved:false,id:e.pointerId};
+       canvas.setPointerCapture(e.pointerId);draw();return;
+     }
+     const dIdx=hitDetourMidpoint(s,a.x,a.y);
+     if(dIdx>=0){
+       gesture={kind:'skel-detour',segIdx:dIdx,basePath:structuredClone(s.path),nextPath:null,a,p,cx,cy,moved:false,id:e.pointerId};
+       canvas.setPointerCapture(e.pointerId);draw();return;
+     }
+     const sIdx=hitSkeletonSegment(s,a.x,a.y);
+     const tileHit=hit(p);
+     if(sIdx>=0&&(!tileHit||s.currentPage===2)){
+       gesture={kind:'skel-seg',segIdx:sIdx,basePath:structuredClone(s.path),nextPath:null,a,p,cx,cy,moved:false,id:e.pointerId};
+       canvas.setPointerCapture(e.pointerId);draw();return;
+     }
+   }
+
+   const tile=hit(p);
+   gesture={a,p,paint:false,tile,cx,cy,moved:false,id:e.pointerId};
+   canvas.setPointerCapture(e.pointerId);
+   draw();
  };
+
  canvas.onpointermove=e=>{
    if(gesture&&gesture.id!==e.pointerId)return;
    const a=pos(e),p=world(a.x,a.y),c=worldCell(p),s=get();
    document.querySelector('#cursor-pos').textContent=s.edit?'区域格 ('+c.x+', '+c.y+')':'小格 ('+Math.round(p.x)+', '+Math.round(p.y)+')';
-   if(!gesture){canvas.style.cursor=s.edit?'crosshair':hit(p)?'pointer':'grab';if(!hover||c.x!==hover.x||c.y!==hover.y)draw();return}
+   if(!gesture){
+     const nIdx=hitSkeletonNode(s,a.x,a.y);
+     const dIdx=nIdx<0?hitDetourMidpoint(s,a.x,a.y):-1;
+     const sIdx=nIdx<0&&dIdx<0?hitSkeletonSegment(s,a.x,a.y):-1;
+     const hoverChanged=nIdx!==hoverNode||dIdx!==hoverDetour||sIdx!==hoverSeg;
+     hoverNode=nIdx;hoverDetour=dIdx;hoverSeg=sIdx;
+     if(s.edit)canvas.style.cursor='crosshair';
+     else if(nIdx>=0)canvas.style.cursor='move';
+     else if(dIdx>=0)canvas.style.cursor='pointer';
+     else if(sIdx>=0&&(!hit(p)||s.currentPage===2))canvas.style.cursor=s.segs[sIdx]?.dy===0?'ns-resize':'ew-resize';
+     else if(hit(p))canvas.style.cursor='pointer';
+     else canvas.style.cursor='grab';
+     if(hoverChanged||!hover||c.x!==hover.x||c.y!==hover.y)draw();
+     return;
+   }
    const g=gesture;
    if(g.paint){for(const ev of e.getCoalescedEvents?.()||[])dab(ev);dab(e);draw();return}
-   const dx=a.x-g.a.x,dy=a.y-g.a.y;if(Math.hypot(dx,dy)<4&&!g.moved)return;
+   const dx=a.x-g.a.x,dy=a.y-g.a.y;if(Math.hypot(dx,dy)<3.5&&!g.moved)return;
    g.moved=true;
+   if(g.kind){
+     const step=e.altKey?1:(s.skeletonSnap||SIZE);
+     let next=g.basePath;
+     if(g.kind==='skel-node')next=moveSkeletonNode(g.basePath,g.nodeIdx,p,step);
+     else if(g.kind==='skel-seg')next=slideSkeletonSegment(g.basePath,g.segIdx,p,step);
+     else if(g.kind==='skel-detour')next=pullSegmentDetour(g.basePath,g.segIdx,p,step);
+     g.nextPath=next;
+     actions.previewSkeleton?.(next);
+     draw();
+     return;
+   }
    if(g.tile)ghost={...g.tile,x:g.tile.x+Math.round(dx/k),y:g.tile.y+Math.round(dy/k)};
    else{cx=g.cx-dx/k;cy=g.cy-dy/k}
    draw();
  };
+
  canvas.onpointerup=e=>{
    if(gesture?.id!==e.pointerId)return;
    const g=gesture;if(g.paint){dab(e);actions.endStroke()}gesture=null;
+   if(g.kind){
+     if(g.moved&&g.nextPath)actions.commitSkeleton?.(g.nextPath,g.basePath);
+     draw();return;
+   }
    if(g.tile&&g.moved&&ghost)actions.move(ghost);else if(g.tile)actions.select(g.tile.id);
    ghost=null;draw();
  };
- const cancel=()=>{if(gesture?.paint)actions.endStroke(true);gesture=null;ghost=null;draw()};
+ const cancel=()=>{
+   if(gesture?.paint)actions.endStroke(true);
+   if(gesture?.kind&&gesture.basePath)actions.previewSkeleton?.(gesture.basePath);
+   gesture=null;ghost=null;draw();
+ };
  canvas.onlostpointercapture=()=>{if(gesture)cancel()};
  canvas.onpointercancel=cancel;
- canvas.onpointerleave=()=>{pointer=null;if(gesture?.paint)gesture.last=null;draw()};
+ canvas.onpointerleave=()=>{pointer=null;hoverNode=-1;hoverDetour=-1;hoverSeg=-1;if(gesture?.paint)gesture.last=null;draw()};
  canvas.onpointerenter=e=>{pos(e);draw()};
  canvas.onwheel=e=>{e.preventDefault();const a=point(e);zoom(e.deltaY<0?1.13:1/1.13,a.x,a.y)};
  new ResizeObserver(()=>{

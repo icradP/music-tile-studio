@@ -2,6 +2,8 @@ import {fitTileTiming} from './score-fit.js';
 import {timingAudit,tempoOrder} from './timing.js';
 import {autoPlanRoute} from './auto-route.js';
 import {planPaintedAreaWithMilp,emptyAreaPlan} from './area-plan.js';
+import {paintedRegion} from './area-grid.js';
+import {compileLand} from './land.js';
 import {metrics,targets,segments,straightPath,groupOnsets,WINDOW} from './model.js';
 import {freeStraight,straightConflict} from './free-straight.js';
 import {usage} from './compact.js';
@@ -39,9 +41,45 @@ async function refineRouteWithMilp(score,cfg,res,opts){
  }
 }
 
-self.onmessage=async({data:{type,job,solverOptions,score,cfg,base,values,originalBpm,fitTempo=false,strategy='balanced',preference='timing',useLimits=false,limits,areaCells=null,straightOnly=false}})=>{
+self.onmessage=async({data:{type,job,solverOptions,score,cfg,base,path:customPath,values,originalBpm,fitTempo=false,strategy='balanced',preference='timing',useLimits=false,limits,areaCells=null,straightOnly=false}})=>{
  if(type==='region-job'){
   self.postMessage(await solveRegionJob(job,solverOptions));
+  return;
+ }
+ if(type==='milp-route'){
+  try{
+   const highs=await getHighs();
+   const goal=targets(score,cfg),segs=segments(customPath);
+   let allowTile=()=>true,land=null;
+   if(areaCells?.length){
+    const reg=paintedRegion(areaCells);
+    land=compileLand(reg);
+    if(!land.legalPath(customPath)){
+     self.postMessage({feasible:false,reason:'手拉路线超出了已涂选的限定区域'});return;
+    }
+    allowTile=land.tile;
+   }
+   const milp=solvePlacementMilp(highs,{
+    goal,
+    groups:groupOnsets(goal),
+    segs,
+    cfg,
+    allowTile,
+    tolerance:preference==='route'?WINDOW:0.5,
+    timeLimit:1.2,
+    seed:42
+   });
+   if(!milp.tiles){
+    self.postMessage({feasible:false,reason:'当前手拉路线下无满足全部音符的无重叠布砖（'+milp.status+'）'});return;
+   }
+   const plan=checkedPlan(goal,customPath,milp.tiles,cfg);
+   if(!plan){
+    self.postMessage({feasible:false,reason:'候选布砖未通过连续压板复核'});return;
+   }
+   self.postMessage({feasible:true,tiles:milp.tiles,status:milp.status,stats:usage(plan)});
+  }catch(err){
+   self.postMessage({feasible:false,reason:err.message||'整数精排未完成'});
+  }
   return;
  }
  if(type==='full-straight'){

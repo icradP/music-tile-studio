@@ -99,15 +99,43 @@ try{
  await writeFile(midiPath,makeMidiFile());
  await rpc('DOM.setFileInputFiles',{files:[midiPath],nodeId:fileNode.nodeId});
  for(let i=0;i<40 && !(await txt('#score-name')).includes('demo.mid');i++)await nap(40);
+ // Serial progressive UX: before clicking "转为简谱", lower jianpu editor stage MUST remain hidden!
+ assert.equal(await js('document.querySelector("#jianpu-stage").hidden'),true,'未转换前应隐藏下方简谱编辑区');
+ assert.equal(await js('document.querySelector("#pending-convert-banner").hidden'),false);
+ // Test timeline zoom & fine start nudge controls, then reset to 1x full view for range cut
+ await click('#tl-focus-start');
+ assert.equal(await txt('#tl-zoom-val'),'8×');
+ await click('#nudge-start-fwd');
+ assert.equal(await js('Number(document.querySelector("#trim-start").value)'),0.05);
+ await click('#nudge-start-back');
+ assert.equal(await js('Number(document.querySelector("#trim-start").value)'),0);
+ await click('#tl-zoom-fit');
+ assert.equal(await txt('#tl-zoom-val'),'1×');
  // Drag middle selection on #timeline [1.0s .. 1.5s out of 4.5s] and cut middle noise note!
- const tlBox=await js('(()=>{const r=document.querySelector("#timeline").getBoundingClientRect();return {x:r.x,y:r.y+r.height*0.6,w:r.width}})()');
+ const tlBox=await js('(()=>{const r=document.querySelector("#timeline").getBoundingClientRect();return {x:r.x,y:r.y+r.height*0.6,w:r.width,h:r.height}})()');
  const xA=tlBox.x+16+(1.0/4.5)*(tlBox.w-32),xB=tlBox.x+16+(1.5/4.5)*(tlBox.w-32);
  await drag(xA,tlBox.y,xB,tlBox.y);
  assert.equal(await js('document.querySelector("#cut-sel").disabled'),false);
  await click('#cut-sel');
+ // Still in Stage 1 until user clicks convert!
+ assert.equal(await js('document.querySelector("#jianpu-stage").hidden'),true);
+ // Test OpenNBS-style piano-roll single-note drag repair + undo before converting!
+ await click('[data-tl-tool="note"]');await nap(50);
+ assert.equal(await js('document.querySelector("#tl-note-bar").hidden'),false);
+ const firstNotePt=await js(`(()=>{
+   const el=document.querySelector("#timeline"),r=el.getBoundingClientRect();
+   const [nx,ny]=(el.dataset.firstNote||'60,80').split(',').map(Number);
+   return {x:r.x+nx,y:r.y+ny};
+ })()`);
+ await drag(firstNotePt.x,firstNotePt.y,firstNotePt.x,firstNotePt.y-32);
+ assert.equal(await js('document.querySelector("#tl-undo-note").disabled'),false);
+ await shot('page1-serial-pianoroll');
+ await click('#tl-undo-note');
+ await click('[data-tl-tool="range"]');await nap(30);
  assert.equal(await js(q('#conv-grid')+'.value'),'source');
- // Check the explicitly quantized editable version as well as the fine input.
+ // Click "转为简谱" -> reveals lower jianpu stage!
  await fill('#conv-grid','0.5');await click('#convert-btn');
+ assert.equal(await js('document.querySelector("#jianpu-stage").hidden'),false,'点击转为简谱后应展开简谱编辑区');
  assert.equal((await js('document.querySelector("#score").value')).trim(),'1 2 3 5 | 6 5 3 2');
 
  // Auto-chord dual track
@@ -129,6 +157,25 @@ try{
    await click('[data-policy="'+pol+'"]');await compactReady();
    assert.match(await txt('#status'),/16 \/ 16/);
  }
+ // Test McMusicMaker-style interactive route skeleton waypoint dragging + auto-retiling + HiGHS MILP optimization
+ await click('#skeleton');
+ assert.equal(await js('document.querySelector("#skeleton-tools").hidden'),false);
+ await click('#skel-seed-s');
+ assert.match(await txt('#status'),/16 \/ 16/);
+ const beforeNode=await js('document.querySelector("#map").dataset.node1');
+ assert.ok(beforeNode,'skeleton mode exposes corner node handle');
+ const [nx,ny]=beforeNode.split(',').map(Number);
+ const mapBox=await js('(()=>{const r=document.querySelector("#map").getBoundingClientRect();return {x:r.x,y:r.y}})()');
+ await drag(mapBox.x+nx,mapBox.y+ny,mapBox.x+nx+36,mapBox.y+ny);
+ const afterNode=await js('document.querySelector("#map").dataset.node1');
+ assert.notEqual(afterNode,beforeNode,'dragging corner waypoint moves orthogonal spine');
+ assert.match(await txt('#status'),/16 \/ 16/);
+ await click('#skel-milp');
+ for(let i=0;i<80&&(await js('document.querySelector("#skel-milp").disabled'));i++)await nap(25);
+ assert.match(await txt('#hint'),/HiGHS 整数精排完成/);
+ assert.match(await txt('#status'),/16 \/ 16/);
+ await shot('page2-skeleton');
+ await click('#compact');await compactReady();
  await shot('page2-auto-custom-song');
 
  await sample('harmony-reuse');await page(2);await compactReady();

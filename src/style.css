@@ -668,14 +668,143 @@ body[data-page="3"] #compact-overview { display: none !important; }
 }
 .digest-lead:empty { display: none; }
 
+/* Serial Stepper & Progressive Stage Reveal on Page 1 */
+.serial-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: rgba(255, 252, 243, 0.88);
+  border: 1.5px solid var(--line);
+}
+.serial-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+  background: var(--paper-soft);
+  border: 1.5px solid var(--line);
+  transition: all 0.18s ease;
+}
+.step-pill b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e5dac1;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+.step-pill.active {
+  background: var(--clover-tint);
+  border-color: #7cc08c;
+  color: #215b31;
+}
+.step-pill.active b {
+  background: var(--clover);
+  color: #fff;
+}
+.step-pill.done {
+  background: var(--butter-tint);
+  border-color: #e4c97a;
+  color: #5d4717;
+}
+.step-pill.done b {
+  background: #dfb349;
+  color: #fff;
+}
+.step-arrow { color: var(--muted); opacity: 0.65; display: inline-flex; }
+
+.jianpu-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: stage-reveal 0.22s ease-out;
+}
+.jianpu-stage[hidden] { display: none !important; }
+@keyframes stage-reveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pending-banner {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--butter-tint);
+  border: 1.5px solid #e6cb7e;
+  color: #5b4517;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Timeline Zoom & Piano-Roll Toolbar */
+.timeline-head-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.tl-left-tools, .tl-zoom-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#tl-zoom {
+  width: 88px;
+  accent-color: var(--clover);
+  cursor: pointer;
+}
+.icon-chip {
+  padding: 5px 8px;
+}
+.mini-step {
+  padding: 4px 8px;
+  font: 700 11px var(--mono);
+}
+.tl-note-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 11px;
+  margin-bottom: 9px;
+  border-radius: 13px;
+  background: var(--paper-soft);
+  border: 1.5px solid var(--line);
+}
+
 /* Timeline */
 .timeline-stage {
   position: relative;
-  height: 132px;
+  height: 138px;
   border-radius: 18px;
   border: 2px solid var(--line-deep);
   overflow: hidden;
   background: #fbf6e8;
+}
+.timeline-stage.is-piano-roll {
+  height: 204px;
 }
 #timeline {
   width: 100%;
@@ -935,6 +1064,26 @@ textarea[readonly] { background-color: #f4efe1; color: var(--ink-soft); }
 }
 .segmented.full-seg { width: 100%; }
 .segmented.full-seg button { flex: 1; }
+.segmented.mode-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 16px;
+  padding: 4px;
+  gap: 4px;
+}
+.segmented.mode-seg button {
+  border-radius: 12px;
+  justify-content: center;
+  padding: 7px 8px;
+}
+.skel-opt-row {
+  margin-top: 8px;
+  display: flex;
+}
+.area-head .check-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .segmented button {
   padding: 7px 12px;
   font-size: 12.5px;

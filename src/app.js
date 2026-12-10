@@ -6,10 +6,10 @@ import {readSavedScores,saveScoreFile} from './full-library.js';
 import {timingAudit,tempoOrder} from './timing.js';
 import {arrangeDuet,DUET_MODES,beatValue} from './duet.js';
 import {pressedAt} from './model-core.js';
-import {complete as completeScore} from './route-improve.js';
+import {complete as completeScore,cleanPath} from './route-improve.js';
 import {mozartXML} from './mozart-opening.js';
 import {parsePianoXml,readPianoFile,pianoSlice,midiName,referenceEvents,describeStaff} from './piano-score.js';
-import {cellKey} from './area-grid.js';
+import {cellKey,paintedRegion} from './area-grid.js';
 import {emptyAreaPlan} from './area-plan.js';
 import {compileLand} from './land.js';
 import {handDefaults,handFields,handConstraints,handAudit,violations} from './hand-plan.js';
@@ -27,6 +27,7 @@ import {examples,exampleScore,resolveExample,titleKey} from './examples.js';
 import {icon,brand} from './icons.js';
 import {enhanceAllMenus,closeMenus} from './select-menu.js';
 import {createMap} from './map.js';
+import {ensureSkeleton,seedSerpentineSkeleton,fitSkeletonLength,appendSkeletonPoint,removeSkeletonNode} from './route-skeleton.js';
 import * as audio from './sound.js';
 
 const $=id=>document.getElementById(id);
@@ -46,7 +47,17 @@ let restricted=false,painted=new Map(),brush='paint',stroke=null;
 let chordVoicing='arpeggio',useCustomLimits=false;
 let edit=false,selected=null,tab='tiles',history=[],originalBpm=defaults.bpm,sourceName='',playing=null,recRows=null,invalid=false,playVersion=0;
 let userTradeoff=null,compactCache,compactJob,tempoJob,visitCounts=new Map(),staffMarks=new Map();
-let rawClip=null,activeClip=null,clipModified=false,importedAudio=null,timeline=null;
+let rawClip=null,activeClip=null,clipModified=false,importedAudio=null,timeline=null,pendingConvert=false,milpRouteJob=null;
+
+function setPendingConvert(pending){
+  pendingConvert=!!pending;
+  if($('jianpu-stage'))$('jianpu-stage').hidden=pendingConvert;
+  if($('pending-convert-banner'))$('pending-convert-banner').hidden=!pendingConvert;
+  if($('direct-jianpu'))$('direct-jianpu').hidden=!pendingConvert;
+  if($('step-badge-1'))$('step-badge-1').className='step-pill '+(pendingConvert?'active':'done');
+  if($('step-badge-2'))$('step-badge-2').className='step-pill '+(pendingConvert?'':'active');
+}
+if($('direct-jianpu'))$('direct-jianpu').onclick=()=>{setPendingConvert(false);$('score').focus()};
 
 let duetMode='source',duet=null,savedSourceLayout=null;
 for(const id of ['duet-mode','preview-duet-mode'])$(id).replaceChildren(...Object.entries(DUET_MODES).map(([k,[name]])=>new Option(name,k)));
@@ -58,7 +69,9 @@ let map,review,fullData,fullFrom=1,fullTo=136,loadVersion=0;
 
 function goPage(p,refit=true){
   closeMenus();
-  currentPage=Math.max(1,Math.min(3,Number(p)||1));
+  const nextPage=Math.max(1,Math.min(3,Number(p)||1));
+  if(nextPage>1&&pendingConvert&&activeClip&&!pianoDoc)convertActiveClip();
+  currentPage=nextPage;
   if(playing==='clip'||playing==='p1'||playing==='converted'||playing==='duet-solo'||pianoLabels[playing])stop();
   document.body.dataset.page=String(currentPage);
   document.querySelectorAll('[data-goto]').forEach(b=>{
@@ -169,24 +182,85 @@ function syncCfg(){
     if($(key))$(key).value=cfg[key];
   }
   $('conv-bpm').value=cfg.bpm;
+  timeline?.setBpm(cfg.bpm);
   syncSliders();
 }
 
-// Timeline integration
+// Timeline integration (DAW Zoom / Scrub / Fine Trim + OpenNBS Piano-Roll Note Editor)
 function syncTimelineControls(st){
   if(!st||!activeClip)return;
   if(document.activeElement!==$('trim-start'))$('trim-start').value=fmt(st.trimStart,2);
   if(document.activeElement!==$('trim-end'))$('trim-end').value=fmt(st.trimEnd,2);
   $('trim-end').max=fmt(activeClip.duration,2);
-  const hasSel=!!(st.sel&&st.sel[1]-st.sel[0]>=0.06);
+  if($('tl-zoom')&&document.activeElement!==$('tl-zoom'))$('tl-zoom').value=st.zoom;
+  if($('tl-zoom-val'))$('tl-zoom-val').textContent=fmt(st.zoom,1)+'×';
+  if($('tl-del-note'))$('tl-del-note').disabled=!st.selectedNote||activeClip.kind==='piano';
+  if($('tl-undo-note'))$('tl-undo-note').disabled=!st.canUndo;
+  if($('set-in-playhead'))$('set-in-playhead').disabled=st.playhead===null||st.playhead>=st.trimEnd-0.05;
+  if($('set-out-playhead'))$('set-out-playhead').disabled=st.playhead===null||st.playhead<=st.trimStart+0.05;
+  if($('tl-note-info')){
+    $('tl-note-info').textContent=st.selectedNote
+      ?'已选音符 '+midiName(st.selectedNote.midi)+' · 起音 '+fmt(st.selectedNote.startSec,2)+'s · 时长 '+fmt(st.selectedNote.durSec,2)+'s（上下拖改音高，左右拖改起音，右键删除）'
+      :'双击轨道空白新增音符 · 上下拖音块改音高 · 左右拖改起音 · 拖右边缘改音长 · 右键删除';
+  }
+  const hasSel=!!(st.sel&&st.sel[1]-st.sel[0]>=0.04);
   for(const id of ['trim-to-sel','cut-sel','sel-up','sel-down'])$(id).disabled=!hasSel;
-  $('reset-clip').disabled=!clipModified&&(st.trimStart<=0.01&&st.trimEnd>=activeClip.duration-0.02);
+  $('reset-clip').disabled=!clipModified&&!st.canUndo&&(st.trimStart<=0.01&&st.trimEnd>=activeClip.duration-0.02);
   $('sel-info').textContent=hasSel
     ?'选区 '+fmt(st.sel[0],2)+'s – '+fmt(st.sel[1],2)+'s'
+    :st.playhead!==null?'播放头 '+fmt(st.playhead,2)+'s'
     :'拖动内部框选中间段';
 }
 
-timeline=createTimeline($('timeline'),syncTimelineControls);
+timeline=createTimeline($('timeline'),syncTimelineControls,{
+  onNoteAudition(midi){
+    if(!playing)audio.play([{midi,time:0,duration:0.24,hand:0}],0.28,null,null,true).catch(()=>{});
+  },
+  onNotesEdited(){
+    clipModified=true;
+    if(activeClip)$('clip-meta').textContent=(sourceName||'当前片段')+' · '+activeClip.notes.length+' 音（已修音）'+(pendingConvert?' · 点击「转为简谱」生效':'');
+    if(!pendingConvert&&!pianoDoc&&activeClip)convertActiveClip();
+  }
+});
+
+document.querySelectorAll('[data-tl-tool]').forEach(btn=>{
+  btn.onclick=()=>{
+    const nextTool=btn.dataset.tlTool;
+    document.querySelectorAll('[data-tl-tool]').forEach(b=>b.classList.toggle('active',b===btn));
+    $('tl-note-bar').hidden=nextTool!=='note';
+    $('timeline-stage').classList.toggle('is-piano-roll',nextTool==='note');
+    timeline.setTool(nextTool);
+  };
+});
+$('tl-snap').onchange=()=>timeline.setSnap(Number($('tl-snap').value)||0);
+$('tl-zoom').oninput=()=>timeline.setZoom(Number($('tl-zoom').value)||1);
+$('tl-zoom-in').onclick=()=>timeline.zoomIn();
+$('tl-zoom-out').onclick=()=>timeline.zoomOut();
+$('tl-focus-start').onclick=()=>timeline.focusStart();
+$('tl-zoom-fit').onclick=()=>timeline.resetZoom();
+$('tl-del-note').onclick=()=>timeline.deleteSelectedNote();
+$('tl-undo-note').onclick=()=>timeline.undo();
+$('nudge-start-back').onclick=()=>{
+  if(!activeClip)return;
+  const st=timeline.getState(),next=Math.max(0,st.trimStart-0.05);
+  timeline.setPlayhead(next);timeline.setTrim(next,st.trimEnd);
+};
+$('nudge-start-fwd').onclick=()=>{
+  if(!activeClip)return;
+  const st=timeline.getState(),next=Math.min(st.trimEnd-0.05,st.trimStart+0.05);
+  timeline.setPlayhead(next);timeline.setTrim(next,st.trimEnd);
+};
+$('set-in-playhead').onclick=()=>{
+  if(!activeClip)return;
+  const st=timeline.getState();
+  if(st.playhead!==null&&st.playhead<st.trimEnd-0.05)timeline.setTrim(st.playhead,st.trimEnd);
+};
+$('set-out-playhead').onclick=()=>{
+  if(!activeClip)return;
+  const st=timeline.getState();
+  if(st.playhead!==null&&st.playhead>st.trimStart+0.05)timeline.setTrim(st.trimStart,st.playhead);
+};
+$('conv-bpm').oninput=()=>timeline.setBpm(Number($('conv-bpm').value)||cfg.bpm);
 
 function setClipFromCurrentScore(keepImported=false){
   if(keepImported&&(activeClip?.kind==='audio'||activeClip?.kind==='midi'))return;
@@ -230,6 +304,7 @@ function convertActiveClip(){
   $('score').value=res.text;
   mode='compact';customPath=[];edit=false;compactCache=null;
   lockedTiles=null;selected=null;history=[];
+  setPendingConvert(false);
   $('clip-meta').textContent='已转换 '+res.noteCount+' 音'+(res.shift?'（移调 '+(res.shift>0?'+':'')+res.shift+' 半音）':'')+(res.truncated?' · 已按上限截断':'');
   rebuild(true);
 }
@@ -238,29 +313,32 @@ $('convert-btn').onclick=convertActiveClip;
 $('trim-to-sel').onclick=()=>{
   const {sel}=timeline.getState();
   if(!sel)return;
+  timeline.pushUndo();
   clipModified=true;
   timeline.setTrim(sel[0],sel[1],false);
   timeline.clearSelection(true);
-  convertActiveClip();
+  if(!pendingConvert)convertActiveClip();
 };
 $('cut-sel').onclick=()=>{
   const {sel}=timeline.getState();
   if(!sel||!activeClip)return;
   stop();
+  timeline.pushUndo();
   activeClip=cutMiddleRange(activeClip,sel[0],sel[1]);
   clipModified=true;
   timeline.setClip(activeClip,false);
-  convertActiveClip();
+  if(!pendingConvert)convertActiveClip();
 };
 for(const [id,semi] of [['sel-up',12],['sel-down',-12]]){
   $(id).onclick=()=>{
     const {sel}=timeline.getState();
     if(!sel||!activeClip)return;
+    timeline.pushUndo();
     activeClip=shiftRangePitch(activeClip,sel[0],sel[1],semi);
     clipModified=true;
     timeline.draw();
     syncTimelineControls(timeline.getState());
-    convertActiveClip();
+    if(!pendingConvert)convertActiveClip();
   };
 }
 $('reset-clip').onclick=()=>{
@@ -269,7 +347,7 @@ $('reset-clip').onclick=()=>{
   activeClip=structuredClone(rawClip);
   clipModified=false;
   timeline.setClip(activeClip,false);
-  if(activeClip.kind==='audio'||activeClip.kind==='midi')convertActiveClip();
+  if(!pendingConvert&&(activeClip.kind==='audio'||activeClip.kind==='midi'))convertActiveClip();
 };
 
 $('play-clip').onclick=async()=>{
@@ -478,6 +556,7 @@ async function load(exNew){
   mode=ex.completeFile&&pianoDoc?.notes.length>800?'straight':(ex.compact||ex.pianoDocument)?'compact':ex.path?'custom':'straight';customPath=structuredClone(ex.path||[]);
   selected=null;history=[];edit=false;lockedTiles=ex.tiles?structuredClone(ex.tiles):null;
   importedAudio=null;
+  setPendingConvert(false);
   if($('dialog').open)$('dialog').close();
   hint('点击或拖动星砖可微调摆放位置');
   rebuild(true);
@@ -531,6 +610,7 @@ $('octave-play').onclick=()=>audition();
 // Track 1 & Track 2 quick chips
 $('new-score').onclick=()=>{
   if(pianoDoc)$('accompaniment').value='';leavePiano();
+  setPendingConvert(false);
   ex=null;sourceName='自定义简谱';
   $('score').readOnly=false;$('bpm').disabled=false;
   $('score').value='';
@@ -861,6 +941,7 @@ function rebuild(refit=false){
   $('accompaniment').setAttribute('aria-invalid',String(score.errors.length>baseScore.errors.length));
 
   const validScore=invalid?{notes:[],beats:0}:score;
+  const neededLen=straightPath(validScore,cfg)[1]?.x||0;
   let compactResult=null;
   path=mode==='custom'?customPath:straightPath(validScore,cfg);
   const longJob=!restricted&&!invalid&&ex?.completeFile&&score.notes.length>500&&(mode==='compact'||mode==='straight');
@@ -868,7 +949,7 @@ function rebuild(refit=false){
     const key=JSON.stringify(['whole',mode,cfg,score.beats,score.notes,policyArgs()]);
     if(compactCache?.key!==key){requestSearch(key,undefined,mode==='straight'?'full-straight':'plan');path=[];plan=emptyAreaPlan(validScore,cfg)}
     else{cancelSearch();compactResult=compactCache;plan=compactResult.plan;path=compactResult.path}
-  }else if(restricted){
+  }else if(restricted&&mode!=='custom'){
     path=[];plan=emptyAreaPlan(validScore,cfg);
     if(!edit&&!invalid&&painted.size){
       const key=JSON.stringify([cfg,score.beats,score.notes,score.measures,policyArgs(),mode,[...painted.keys()].sort()]);
@@ -887,10 +968,13 @@ function rebuild(refit=false){
     }
   }else{cancelSearch();plan=null}
 
-  if(lockedTiles&&!invalid&&!compactJob&&(!restricted||compactResult?.feasible)){
+  if(lockedTiles&&!invalid&&!compactJob&&(!restricted||mode==='custom'||compactResult?.feasible)){
     const segs=segments(path),goal=targets(validScore,cfg),tiles=lockedTiles,events=simulate(tiles,segs,cfg);
     plan={tiles,segs,goal,events,report:compare(goal,events,routeLength(segs)),reasons:new Map()};
-  }else if(!plan)plan=arrange(validScore,path,cfg,{minimizeTiles:mode==='custom'&&$('plan-tradeoff').value==='route'});
+  }else if(!plan){
+    const customRegion=restricted&&mode==='custom'&&painted.size?paintedRegion(painted.values()):undefined;
+    plan=arrange(validScore,path,cfg,{region:customRegion,minimizeTiles:mode==='custom'&&$('plan-tradeoff').value==='route'});
+  }
 
   visitCounts=new Map();for(const e of plan.report.matched.values())visitCounts.set(e.tile,(visitCounts.get(e.tile)||0)+1);
   staffMarks=new Map();
@@ -902,9 +986,15 @@ function rebuild(refit=false){
   }
   syncPolicyPills();
   $('field-strategy').hidden=mode!=='compact';
+  $('skeleton-tools').hidden=mode!=='custom'||edit;
   $('custom-tools').hidden=!restricted;
   $('edit').hidden=!restricted;
   syncAreaTools();
+  if(mode==='custom'){
+    const curLen=routeLength(plan.segs);
+    $('skel-length').textContent='路程 '+bFmt(curLen)+' / '+bFmt(neededLen)+' 砖 · '+(plan.segs.length?plan.segs.length-1:0)+' 弯';
+    $('skel-undo').disabled=!history.length;
+  }
 
   handHint();
   setupInspector(compactResult);showCompact(compactResult);
@@ -920,8 +1010,9 @@ function rebuild(refit=false){
   $('score-count').textContent=invalid?'待修正':score.notes.length+' 音 · '+fmt(score.beats,1)+' 拍'+(pairs.length?' · '+pairs.length+' 双音步':'');
   $('beat-distance').innerHTML=bFmt(cfg.speed*60/cfg.bpm)+' 砖/拍';
 
-  for(const id of ['straight','custom','compact']){
-    const on=id==='custom'?restricted:mode===id;
+  for(const id of ['straight','custom','compact','skeleton']){
+    if(!$(id))continue;
+    const on=id==='custom'?restricted&&mode!=='custom':id==='skeleton'?mode==='custom'&&!edit:mode===id&&(!restricted||id!=='compact'||!edit);
     $(id).classList.toggle('active',on);$(id).setAttribute('aria-pressed',String(on));
   }
   $('stage').classList.toggle('editing',edit);
@@ -1039,11 +1130,106 @@ const undoEdit=()=>{const last=history.pop();if(!last)return;({customPath,mode,l
 $('undo').onclick=undoEdit;$('p2-undo').onclick=undoEdit;
 function routeMode(next){
   if(next==='area'){startArea();return}
+  if(next==='custom'){
+    const reqLen=neededRouteLen();
+    const seed=path.length>=2?cleanPath(path):ensureSkeleton(customPath,reqLen);
+    snapshot();mode='custom';edit=false;customPath=structuredClone(seed);lockedTiles=null;selected=null;
+    rebuild(false);
+    hint('手拉骨架：拖动圆点改拐角、拖动路线平移走廊，松手自动重排星砖');
+    return;
+  }
   if(mode===next&&!edit&&!restricted){if(next==='compact')$('regen-auto').click();return}
   savedSourceLayout=null;snapshot();mode=next;edit=false;lockedTiles=null;selected=null;rebuild(true);
   hint(restricted?'保留已涂区域，按所选方式规划':next==='compact'?'自动规划路线':'直线布砖');
 }
 $('compact').onclick=()=>routeMode('compact');$('straight').onclick=()=>routeMode('straight');$('custom').onclick=()=>routeMode('area');
+if($('skeleton'))$('skeleton').onclick=()=>routeMode('custom');
+
+function neededRouteLen(){
+  const s=invalid||!score?{notes:[],beats:0}:score;
+  return Math.max(SIZE*2,straightPath(s,cfg)[1]?.x||40);
+}
+function previewSkeleton(nextPath){
+  customPath=nextPath;lockedTiles=null;
+  if((score?.notes?.length||0)<=180){
+    rebuild(false);
+  }else{
+    path=customPath;
+    const segs=segments(customPath);
+    plan={...plan,segs};
+    $('skel-length').textContent='路程 '+bFmt(routeLength(segs))+' / 需 '+bFmt(neededRouteLen())+' 砖';
+  }
+}
+function commitSkeleton(nextPath,basePath){
+  history.push({mode,customPath:structuredClone(basePath),lockedTiles:null,edit,restricted,painted:new Map(painted),brush});
+  if(history.length>60)history.shift();
+  customPath=nextPath;lockedTiles=null;
+  rebuild(false);
+  hint('骨架已更新，已沿新路线自动重排 '+plan.tiles.length+' 块星砖');
+}
+function appendSkeletonNode(worldPt,freeSnap=false){
+  snapshot();
+  const step=(freeSnap||!$('skel-snap-brick')?.checked)?1:SIZE;
+  customPath=appendSkeletonPoint(ensureSkeleton(customPath,neededRouteLen()),worldPt,step);
+  lockedTiles=null;rebuild(false);
+  hint('已在末尾追加直角走廊');
+}
+function removeSkeletonNodeAction(nodeIdx){
+  snapshot();
+  customPath=removeSkeletonNode(customPath,nodeIdx);
+  lockedTiles=null;rebuild(false);
+  hint('已折叠该拐点并重新排砖');
+}
+
+$('skel-from-auto').onclick=()=>{
+  if(invalid)return;
+  snapshot();
+  const auto=autoPlanRoute(score,cfg,policyArgs());
+  customPath=ensureSkeleton(auto.path,neededRouteLen());
+  mode='custom';edit=false;lockedTiles=null;selected=null;
+  rebuild(true);
+  hint('已载入自动规划骨架，可自由拖动拐点或走廊绕开障碍');
+};
+$('skel-seed-s').onclick=()=>{
+  snapshot();
+  customPath=seedSerpentineSkeleton(neededRouteLen());
+  mode='custom';edit=false;lockedTiles=null;selected=null;
+  rebuild(true);
+  hint('已生成 S 形折叠路线骨架');
+};
+$('skel-fit-len').onclick=()=>{
+  snapshot();
+  customPath=fitSkeletonLength(customPath,neededRouteLen());
+  lockedTiles=null;rebuild(false);
+  hint('已延伸末尾直道补齐曲目所需总长');
+};
+$('skel-undo').onclick=undoEdit;
+$('skel-milp').onclick=()=>{
+  if(invalid||mode!=='custom'||customPath.length<2)return;
+  milpRouteJob?.terminate();
+  const btn=$('skel-milp');
+  btn.disabled=true;btn.textContent='正在运行 HiGHS 整数精排…';
+  const w=new Worker(new URL('./compact-worker.js',import.meta.url),{type:'module'});
+  milpRouteJob=w;
+  const restore=()=>{btn.disabled=false;btn.textContent='HiGHS 整数省砖精排';if(milpRouteJob===w)milpRouteJob=null};
+  w.onmessage=({data})=>{
+    w.terminate();restore();
+    if(!data?.feasible||!data.tiles){hint(data?.reason||'当前骨架未能求得完整省砖布局');return}
+    snapshot();
+    lockedTiles=data.tiles;
+    rebuild(false);
+    hint('HiGHS 整数精排完成：共 '+data.tiles.length+' 块星砖（'+data.status+'）');
+  };
+  w.onerror=()=>{w.terminate();restore();hint('后台整数精排未完成')};
+  w.postMessage({
+    type:'milp-route',
+    score,
+    cfg,
+    path:customPath,
+    preference:$('plan-tradeoff').value,
+    areaCells:restricted&&painted.size?[...painted.values()]:null
+  });
+};
 
 function move(tile){
   if(compactJob){hint('路径生成完成后可调砖位');return false}
@@ -1221,6 +1407,7 @@ $('file').onchange=async()=>{
       const text=await f.text();
       if(text.trimStart().startsWith('星砖简谱 v1')){await importWhole(f,readNumberedFile(text,f.name));return}
       if(pianoDoc)$('accompaniment').value='';leavePiano();ex=null;sourceName=f.name;importedAudio=null;
+      setPendingConvert(false);
       $('score').readOnly=false;$('score').value=text;
       mode='compact';compactCache=null;lockedTiles=null;history=[];selected=null;
       rebuild(true);setClipFromCurrentScore(false);
@@ -1232,10 +1419,12 @@ $('file').onchange=async()=>{
         await importWhole(f,doc);return;
       }
       if(pianoDoc)$('accompaniment').value='';leavePiano();ex=null;sourceName=f.name;importedAudio=null;
+      $('score-name').textContent=f.name;
       rawClip=structuredClone(clip);activeClip=clip;clipModified=false;
       $('conv-bpm').value=clip.bpm;
+      $('clip-meta').textContent=f.name+' · '+fmt(clip.duration,1)+'s · '+clip.notes.length+' 音 · 裁剪或修音后点「转为简谱」';
+      setPendingConvert(true);
       timeline.setClip(activeClip,false);
-      convertActiveClip();
     }else{
       $('clip-meta').textContent='正在识别音频旋律…';
       const buf=await f.arrayBuffer();
@@ -1247,10 +1436,12 @@ $('file').onchange=async()=>{
       }
       const clip=transcribeAudioSamples(mono,decoded.sampleRate);
       if(pianoDoc)$('accompaniment').value='';leavePiano();ex=null;sourceName=f.name;importedAudio=decoded;
+      $('score-name').textContent=f.name;
       rawClip=structuredClone(clip);activeClip=clip;clipModified=false;
       $('conv-bpm').value=clip.bpm;
+      $('clip-meta').textContent=f.name+' · '+fmt(clip.duration,1)+'s · 识别 '+clip.notes.length+' 音 · 裁剪或修音后点「转为简谱」';
+      setPendingConvert(true);
       timeline.setClip(activeClip,false);
-      convertActiveClip();
     }
   }catch(err){
     $('clip-meta').textContent='导入失败：'+(err?.message||'格式不支持');
@@ -1276,7 +1467,7 @@ $('open-review').onclick=()=>{
   else $('review').hidden=!$('review').hidden;
 };
 
-map=createMap($('map'),()=>({...plan,path,edit,selected,visitCounts,staffMarks,midiParts:duetMode!=='source'||ex?.id==='pressure-duet'||pianoDoc?.format==='midi',viewSegs,viewPath,restricted,painted,brush}),{move,select,beginStroke,paintCells,endStroke});
+map=createMap($('map'),()=>({...plan,path,edit,selected,visitCounts,staffMarks,midiParts:duetMode!=='source'||ex?.id==='pressure-duet'||pianoDoc?.format==='midi',viewSegs,viewPath,restricted,painted,brush,skeleton:mode==='custom'&&!edit&&!ex?.times,skeletonSnap:$('skel-snap-brick')?.checked?SIZE:1,neededLen:neededRouteLen(),currentPage}),{move,select,beginStroke,paintCells,endStroke,previewSkeleton,commitSkeleton,appendSkeletonNode,removeSkeletonNode:removeSkeletonNodeAction});
 $('zoom-in').onclick=()=>map.zoom(1.25);$('zoom-out').onclick=()=>map.zoom(.8);$('fit').onclick=()=>map.fit();
 
 const requested=entryQuery.get('example'),initPage=entryQuery.get('page');

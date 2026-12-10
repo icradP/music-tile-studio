@@ -46,6 +46,15 @@
 
 <!-- ==================== 第 1 页：导入歌曲、时间轴裁剪与双轨简谱 ==================== -->
 <section id="panel-p1" class="page-view">
+  <div id="p1-stepper" class="serial-stepper" aria-label="第一页操作次序">
+    <div class="serial-steps">
+      <span id="step-badge-1" class="step-pill active"><b>1</b>导入裁剪与单音修音</span>
+      <i class="step-arrow" data-i="next"></i>
+      <span id="step-badge-2" class="step-pill"><b>2</b>简谱微调与双轨编配</span>
+    </div>
+    <button id="direct-jianpu" class="chip-action subtle" type="button" hidden>跳过裁剪，直接写简谱</button>
+  </div>
+
   <div class="card p1-card">
     <div class="panel-bar">
       <div class="panel-title">
@@ -125,14 +134,44 @@
       </div>
     </div>
 
-    <div class="timeline-stage">
-      <canvas id="timeline" aria-label="歌曲时间轴，拖两侧手柄截取首尾，拖内部框选中间段落"></canvas>
+    <div class="timeline-head-bar">
+      <div class="tl-left-tools">
+        <div class="segmented mini" id="tl-tools" role="group" aria-label="时间轴操作模式">
+          <button type="button" data-tl-tool="range" class="active">裁剪选区</button>
+          <button type="button" data-tl-tool="note">单音修音</button>
+        </div>
+        <label class="select-pill compact-pill"><span class="pill-prefix">吸附</span><select id="tl-snap"><option value="0">自由 0.01s</option><option value="0.25">1/4 拍</option><option value="0.5">1/2 拍</option><option value="1">1 拍</option></select></label>
+      </div>
+      <div class="tl-zoom-tools">
+        <button id="tl-zoom-out" class="chip-action icon-chip" type="button" title="缩小时间轴" aria-label="缩小时间轴"><i data-i="zoomout"></i></button>
+        <input id="tl-zoom" type="range" min="1" max="20" step="0.5" value="1" aria-label="时间轴放大倍率">
+        <span id="tl-zoom-val" class="meta-pill">1.0×</span>
+        <button id="tl-zoom-in" class="chip-action icon-chip" type="button" title="放大时间轴" aria-label="放大时间轴"><i data-i="zoomin"></i></button>
+        <button id="tl-focus-start" class="chip-action" type="button" title="放大 8 倍并聚焦到裁剪起点">聚焦起点</button>
+        <button id="tl-zoom-fit" class="chip-action subtle" type="button">全曲</button>
+      </div>
+    </div>
+
+    <div id="tl-note-bar" class="tl-note-bar" hidden>
+      <span id="tl-note-info" class="muted-note">双击轨道空白新增音符 · 上下拖音块改音高 · 左右拖改起音 · 拖右边缘改音长 · 右键删除</span>
+      <div class="bar-btns">
+        <button id="tl-del-note" class="chip-action" type="button" disabled><i data-i="trash"></i><span>删除选中音</span></button>
+        <button id="tl-undo-note" class="chip-action" type="button" disabled><i data-i="undo"></i><span>撤销修音</span></button>
+      </div>
+    </div>
+
+    <div id="timeline-stage" class="timeline-stage">
+      <canvas id="timeline" aria-label="歌曲时间轴，支持滚轮缩放、标尺点选播放头、首尾精细裁剪、中间段切除与单音拖拽修音"></canvas>
     </div>
 
     <div class="timeline-toolbar">
       <div class="trim-inputs">
-        <label class="input-pill"><span>起点</span><input type="number" id="trim-start" min="0" step="0.1" value="0"><em>s</em></label>
-        <label class="input-pill"><span>终点</span><input type="number" id="trim-end" min="0.1" step="0.1" value="4"><em>s</em></label>
+        <label class="input-pill"><span>起点</span><input type="number" id="trim-start" min="0" step="0.01" value="0"><em>s</em></label>
+        <button id="nudge-start-back" class="chip-action mini-step" type="button" title="起点前移 0.05 秒">-0.05</button>
+        <button id="nudge-start-fwd" class="chip-action mini-step" type="button" title="起点后移 0.05 秒">+0.05</button>
+        <button id="set-in-playhead" class="chip-action" type="button" title="将标尺播放头位置设为裁剪起点">[ 设起点</button>
+        <label class="input-pill"><span>终点</span><input type="number" id="trim-end" min="0.05" step="0.01" value="4"><em>s</em></label>
+        <button id="set-out-playhead" class="chip-action" type="button" title="将标尺播放头位置设为裁剪终点">] 设终点</button>
       </div>
       <div class="sel-actions">
         <span id="sel-info" class="sel-tag">拖动内部框选中间段</span>
@@ -149,7 +188,13 @@
         <button id="convert-btn" class="primary" type="button">转为简谱</button>
       </div>
     </div>
+
+    <div id="pending-convert-banner" class="pending-banner" hidden>
+      <span>片段已载入：滚轮可放大时间轴精细卡准起点，也可切换「单音修音」拖拽修整音符；完成后点击右侧「转为简谱」展开下方编辑区。</span>
+    </div>
   </div>
+
+  <div id="jianpu-stage" class="jianpu-stage">
 
   <section class="card voice-strip" id="voice-conversion">
     <div class="voice-bar">
@@ -284,9 +329,10 @@
     </div>
   </div>
 
-  <div class="page-nav">
-    <button id="p1-listen" class="secondary" type="button"><i data-i="sound"></i><span>试听简谱</span></button>
-    <button id="to-page-2" class="primary" type="button"><span>下一步：路线策略</span><i data-i="next"></i></button>
+    <div class="page-nav">
+      <button id="p1-listen" class="secondary" type="button"><i data-i="sound"></i><span>试听简谱</span></button>
+      <button id="to-page-2" class="primary" type="button"><span>下一步：路线策略</span><i data-i="next"></i></button>
+    </div>
   </div>
 </section>
 
@@ -296,8 +342,9 @@
   <aside id="panel-p2-left" class="card settings">
     <section class="ctrl-sec">
       <div class="panel-bar"><h2>路线方式</h2></div>
-      <div class="segmented full-seg" aria-label="路线模式">
+      <div class="segmented full-seg mode-seg" aria-label="路线模式">
         <button id="compact" type="button"><i data-i="map"></i><span>自动规划</span></button>
+        <button id="skeleton" type="button"><i data-i="route"></i><span>手拉骨架</span></button>
         <button id="straight" type="button"><i data-i="straight"></i><span>直线</span></button>
         <button id="custom" type="button"><i data-i="pencil"></i><span>限定区域</span></button>
       </div>
@@ -349,6 +396,24 @@
             <span id="hand-draft" class="muted-note" role="status"></span>
           </div>
         </form>
+      </div>
+
+      <!-- 手拉正交路线骨架（McMusicMaker 风格画布拖拽拐点与走廊自动布砖） -->
+      <div id="skeleton-tools" class="sub-box" hidden>
+        <div class="area-head">
+          <span id="skel-length" class="meta-pill" aria-live="polite">路程 0 / 0 砖</span>
+          <label class="check-pill compact-check"><input id="skel-snap-brick" type="checkbox" checked><span>整砖对齐</span></label>
+        </div>
+        <div class="area-btns">
+          <button id="skel-from-auto" type="button" class="chip-action">载入自动路线</button>
+          <button id="skel-seed-s" type="button" class="chip-action">折成 S 形</button>
+          <button id="skel-fit-len" type="button" class="chip-action">补足末尾路程</button>
+          <button id="skel-undo" type="button" class="chip-action">撤销</button>
+        </div>
+        <div class="skel-opt-row">
+          <button id="skel-milp" type="button" class="primary full-btn">HiGHS 整数省砖精排</button>
+        </div>
+        <p class="muted-note area-note">在右侧地图拖动拐点圆圈、平移整段走廊，或拖动线段中点 + 拉出绕障弯折（双击拐点折叠，按住 Alt 按 1 小格精细微调），松手即自动重排星砖。</p>
       </div>
 
       <!-- 以一整砖为单位涂选可走、可摆区 -->

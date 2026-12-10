@@ -26,7 +26,10 @@ const glyph={
  cut:'<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.5 19 18M8.6 15.5 19 6"/>',
  film:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.5 5 2.5-5 2.5z" fill="currentColor" stroke="none"/>',
  search:'<circle cx="10.8" cy="10.8" r="6.4"/><path d="m15.5 15.5 4.7 4.7"/>',
- swap:'<path d="M7 7.5h11m-3.2-3.2L18 7.5l-3.2 3.2M17 16.5H6m3.2-3.2L6 16.5l3.2 3.2"/>'
+ swap:'<path d="M7 7.5h11m-3.2-3.2L18 7.5l-3.2 3.2M17 16.5H6m3.2-3.2L6 16.5l3.2 3.2"/>',
+ trash:'<path d="M4.5 7h15M9.5 7V4.5h5V7m-7.5 0 .8 12.5h8.4L17 7M10.5 11v5.5M13.5 11v5.5"/>',
+ target:'<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>'
 };
 export const icon=(key,n=17)=>'<svg aria-hidden="true" width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(glyph[key]||glyph.music)+'</svg>';
 export const brand='<svg aria-hidden="true" viewBox="0 0 48 48" width="36" height="36"><rect x="3" y="6" width="42" height="39" rx="14" fill="#5da66f"/><rect x="3" y="3" width="42" height="39" rx="14" fill="#7bc489"/><rect x="6.5" y="6.5" width="35" height="32" rx="11" fill="#fff9e8" stroke="#e9dec0" stroke-width="1.5"/><path d="M24 10.5l3.3 6.7 7.4 1.1-5.3 5.2 1.2 7.3L24 27.3l-6.6 3.5 1.2-7.3-5.3-5.2 7.4-1.1z" fill="#ffd972" stroke="#e5a93c" stroke-width="1.6" stroke-linejoin="round"/><circle cx="22.2" cy="23.2" r="2.1" fill="#5b4a33"/><path d="M24.1 23.2v-6.8l4.5-1.1v2.3l-2.9.7v4.9" fill="none" stroke="#5b4a33" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
