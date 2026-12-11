@@ -214,8 +214,12 @@ export function candidates(t,segs,cfg,side=0,tolerance=WINDOW){
       const x=horiz?i:j,y=horiz?j:i,key=x+','+y;
       const intersection=(i-along-face)*dir,lat=j+SIZE/2-cross;
       if(intersection>=s.len||intersection+SIZE+2*pad<=0)continue;
-      const err=Math.abs(s.at+Math.max(0,intersection)-t.d);
-      const cost=Math.abs(lat-side)*.22+err*.02+Math.max(0,-intersection)*.08;
+      const hitPos=Math.max(0,intersection);
+      const err=Math.abs(s.at+hitPos-t.d);
+      const turnClear=(cfg?.speed>8.5&&segs.length>1)
+        ?Math.min(s.at>0?hitPos:99,s!==segs.at(-1)?s.len-hitPos:99)
+        :99;
+      const cost=Math.abs(lat-side)*.22+err*.02+Math.max(0,-intersection)*.08+(turnClear<6?(6-turnClear)*.001:0);
       if(!found.has(key)||cost<found.get(key).cost)found.set(key,{x,y,cost});
     }
   }

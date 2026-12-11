@@ -61,7 +61,7 @@ try{
  `});
  await rpc('Page.navigate',{url});
  const js=async expression=>{const r=await rpc('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
- for(let i=0;i<100 && !(await js('document.querySelector("#status")?.textContent?.includes("8 / 8")'));i++)await nap(50);
+ for(let i=0;i<100 && !(await js('/触发 \\d+ \\/ \\d+/.test(document.querySelector("#status")?.textContent||"")'));i++)await nap(50);
 
  if(process.argv.includes('--score-fit')){
    const verified=await auditScoreFit({rpc,js,url,nap});assert.deepEqual(errors,[]);
@@ -70,10 +70,24 @@ try{
  const q=s=>'document.querySelector('+JSON.stringify(s)+')',txt=s=>js(q(s)+'.textContent'),click=s=>js(q(s)+'.click()');
  const fill=async(s,value)=>js('(()=>{let e='+q(s)+';e.value='+JSON.stringify(value)+';e.dispatchEvent(new Event("input",{bubbles:true}))})()');
  const page=async n=>{await click('[data-goto="'+n+'"]');await nap(80)};
+ const hiddenFixtures=new Set(['valley','offset-t','pressure-duet','harmony-reuse','loop-reuse','two-laps-exit','straight','rest','return','seam']);
  const sample=async(id,whole=false,strict=!whole)=>{
-   await click('#examples');await click('[data-ex="'+id+'"]');
-   for(let i=0;i<180&&(await js(q('#dialog')+'.open'));i++)await nap(25);
-   if(!whole&&(await js('!'+q('#piano-whole')+'.hidden && !'+q('#piano-source')+'.hidden && !'+q('#piano-edition')+'.hidden')))await click('#piano-edition');
+   if(hiddenFixtures.has(id)){
+     await rpc('Page.navigate',{url:url+'/?example='+id});
+     for(let i=0;i<140&&!(await js('/触发 \\d+ \\/ \\d+/.test(document.querySelector("#status")?.textContent||"")'));i++)await nap(25);
+     return;
+   }
+   if(!(await js('document.querySelector("#left-project-drawer")?.dataset.open==="true" && !document.querySelector("#left-pane-examples")?.hidden'))){
+     await click('#examples');
+     for(let i=0;i<60&&!(await js('document.querySelector("#left-project-drawer")?.dataset.open==="true"'));i++)await nap(20);
+   }
+   if(await js('Boolean(document.querySelector("#library-query")?.value)'))await fill('#library-query','');
+   await click('[data-ex="'+id+'"]');
+   for(let i=0;i<240&&!(await js('new URL(location.href).searchParams.get("example")==='+JSON.stringify(id)));i++)await nap(25);
+   if(!whole&&(await js('!'+q('#piano-whole')+'.hidden && !'+q('#piano-source')+'.hidden && !'+q('#piano-edition')+'.hidden'))){
+     await click('#piano-edition');
+     for(let i=0;i<160&&!(await js('new URL(location.href).searchParams.get("edition")==="excerpt"'));i++)await nap(25);
+   }
    await nap(60);
    if(strict&&await js('!document.querySelector("#piano-source").hidden')){
      await js('(()=>{const el=document.querySelector("#score-fit");el.value="strict";el.dispatchEvent(new Event("change"))})()');
@@ -210,7 +224,7 @@ try{
  assert.equal(await js('document.querySelector("#gait-run").classList.contains("active")'),true);
  assert.match(await txt('#speed-bricks'),/跑步 · 4\.85 砖\/秒/);
  assert.match(await txt('#status'),/116 \/ 116/);
- assert.match(await txt('#compact-overview'),/拐弯零双音/);
+ assert.match(await txt('#compact-overview'),/拐弯零(踩砖|双音)/);
  await click('#gait-walk');await compactReady();
  assert.match(await txt('#status'),/116 \/ 116 · 58 砖/);
  await shot('page2-dango-walk');
@@ -495,8 +509,55 @@ try{
  assert.match(await txt('#voice-method'),/主旋律 8 音，伴奏 0 音/);await click('#convert-dual');assert.equal(await js(q('#voice-second-wrap')+'.hidden'),false);
  assert.ok((await js(q('#voice-second')+'.value')).length);await click('#voice-save');await waitText('#score-name',/双轨/);
  await rpc('Page.navigate',{url:await js('location.href')});await waitText('#piano-detail',/整份已载入/);assert.match(await txt('#score-name'),/双轨/);
+ await rpc('Page.navigate',{url:url+'/'});
+ await waitText('#status',/触发 \d+ \/ \d+/);
+ // Verify Left Collapsible Project & Complete Examples Drawer + Right Collapsible Network Search & One-Click Import Drawer
+ await click('#left-drawer-toggle');
+ assert.equal(await js('document.querySelector("#left-project-drawer").dataset.open'),'true');
+ await click('#left-tab-examples');
+ // Non-music synthetic demos must NOT exist in the UI example cards, and all built-in cards must be complete works
+ assert.equal(await js('document.querySelectorAll("[data-ex=straight],[data-ex=valley],[data-ex=offset-t],[data-ex=loop-reuse],[data-ex=harmony-reuse]").length'),0);
+ assert.ok((await js('document.querySelectorAll("#library-results [data-ex]").length'))>=21);
+ await click('#left-drawer-close');
+ assert.equal(await js('document.querySelector("#left-project-drawer").dataset.open'),'false');
+
+ // Save current project into Recent Projects, switch song, and restore saved project from Left Drawer
+ await sample('dango-daikazoku');await page(2);await compactReady();
+ await click('#open-projects');
+ assert.equal(await js('document.querySelector("#left-project-drawer").dataset.open'),'true');
+ await fill('#project-name-input','我的团子走路工程');
+ await click('#save-project');
+ for(let i=0;i<40&&!(await txt('#recent-projects-list')).includes('我的团子走路工程');i++)await nap(25);
+ assert.match(await txt('#recent-projects-list'),/58 砖/);
+ await click('#left-drawer-close');
+
+ // Open Right Network Hot Song Search Drawer, filter for 星露谷, and click One-Click Import & Generate
+ await click('#right-drawer-toggle');
+ assert.equal(await js('document.querySelector("#right-search-drawer").dataset.open'),'true');
+ for(let i=0;i<80&&!(await js('document.querySelectorAll("#net-search-results .net-song-card").length>0'));i++)await nap(30);
+ await fill('#net-search-input','星露谷');
+ await js('document.querySelector("#net-search-form").requestSubmit()');
+ for(let i=0;i<80&&!(await txt('#net-search-results')).includes('星露谷春之牧场');i++)await nap(30);
+ await click('#net-search-results [data-net-idx="0"]');
+ for(let i=0;i<160&&!(await js('document.body.dataset.page==="2" && document.querySelector("#score-name")?.textContent?.includes("星露谷春之牧场")'));i++)await nap(35);
+ await compactReady();
+ assert.equal(await js('document.querySelector("#right-search-drawer").dataset.open'),'false','一键导入后自动收起右侧搜索面板展示地形图');
+ assert.match(await txt('#status'),/触发 \d+ \/ \d+/);
+
+ // Reopen Left Project Drawer -> Recent Projects: both the network-imported song and saved Dango project appear!
+ await click('#open-projects');
+ assert.match(await txt('#recent-projects-list'),/星露谷春之牧场/);
+ assert.match(await txt('#recent-projects-list'),/我的团子走路工程/);
+ const dangoProjId=await js('[...document.querySelectorAll("[data-open-proj]")].find(b=>b.textContent.includes("我的团子走路工程"))?.dataset.openProj');
+ assert.ok(dangoProjId);
+ await click('[data-open-proj="'+dangoProjId+'"]');
+ await compactReady();
+ assert.equal(await js('Number(document.querySelector("#speed").value)'),5.72);
+ assert.match(await txt('#status'),/116 \/ 116 · 58 砖/);
+ console.log('✓ 左侧可收起工程保存/近期工程/完整示例卡片 与 右侧网络曲库搜索一键导入生成全链路验证通过');
+
  await rpc('Page.navigate',{url:localUrl});await waitText('#piano-detail',/850 个原谱音/);await click('#examples');
- assert.equal(await js('document.querySelectorAll('+JSON.stringify('[data-ex="'+new URL(localUrl).searchParams.get('example')+'"]')+').length'),1);await click('#close');
+ assert.equal(await js('document.querySelectorAll('+JSON.stringify('[data-ex="'+new URL(localUrl).searchParams.get('example')+'"]')+').length'),1);await click('#left-drawer-close');
  await sample('straight');await page(1);await click('#convert-dual');
  assert.match(await txt('#voice-method'),/主旋律 3 音，伴奏 6 音/);assert.equal(await js(q('#voice-lead')+'.value'),'1 2 3');
  assert.ok(await js(q('#voice-second')+'.value.length>0'));await click('#voice-listen');await nap(50);await click('#voice-listen');

@@ -12,7 +12,9 @@
   </nav>
   <div class="top-actions">
     <button id="open-review" class="pill-btn ghost" type="button"><span>原片</span></button>
-    <button id="examples" class="pill-btn" type="button"><i data-i="book"></i><span>曲目库</span></button>
+    <button id="open-projects" class="pill-btn" type="button"><i data-i="folder"></i><span>工程</span></button>
+    <button id="examples" class="pill-btn" type="button"><i data-i="book"></i><span>完整示例</span></button>
+    <button id="open-net-search" class="pill-btn accent-net" type="button"><i data-i="globe"></i><span>网络搜歌</span></button>
   </div>
 </div></header>
 
@@ -597,6 +599,118 @@
 </div>
 
 </main>
+
+<!-- ==================== 左侧可收起展开页面卡片：工程保存、近期工程与完整示例入口 ==================== -->
+<button id="left-drawer-toggle" class="side-dock-tab is-left" type="button" aria-controls="left-project-drawer" title="展开工程与完整示例">
+  <i data-i="folder"></i>
+  <span>工程 · 示例</span>
+  <em id="left-toggle-badge">21</em>
+</button>
+
+<aside id="left-project-drawer" class="side-drawer-card is-left" data-open="false" aria-hidden="true" aria-label="工程保存与完整示例">
+  <div class="side-drawer-head">
+    <div class="side-drawer-title">
+      <i data-i="folder"></i>
+      <h2>工程与示例</h2>
+    </div>
+    <button id="left-drawer-close" class="chip-action subtle" type="button" aria-label="收起工程面板">
+      <i data-i="prev"></i><span>收起</span>
+    </button>
+  </div>
+
+  <div class="proj-save-box">
+    <div class="proj-input-row">
+      <input id="project-name-input" type="text" maxlength="80" placeholder="输入当前工程名称" aria-label="当前工程名称">
+      <button id="save-project" class="primary" type="button"><i data-i="save"></i><span>保存工程</span></button>
+    </div>
+    <div class="proj-sub-row">
+      <span id="project-save-meta" class="muted-note">当前未保存快照</span>
+      <div class="proj-sub-btns">
+        <button id="save-as-project" class="chip-action" type="button">另存新档</button>
+        <button id="import-project-btn" class="chip-action subtle" type="button">导入档</button>
+        <input id="import-project-file" type="file" accept=".json,application/json" hidden>
+      </div>
+    </div>
+  </div>
+
+  <div class="segmented full-seg drawer-tabs" role="tablist" aria-label="工程与示例切换">
+    <button id="left-tab-recent" role="tab" type="button" class="active" aria-selected="true">
+      <span>近期工程</span><em id="recent-proj-count">0</em>
+    </button>
+    <button id="left-tab-examples" role="tab" type="button" aria-selected="false">
+      <span>完整示例</span><em id="example-song-count">21</em>
+    </button>
+  </div>
+
+  <div id="left-pane-recent" class="drawer-pane">
+    <div id="recent-projects-list" class="drawer-scroll-list"></div>
+  </div>
+
+  <div id="left-pane-examples" class="drawer-pane" hidden>
+    <label class="library-search drawer-search" for="library-query">
+      <i data-i="search"></i>
+      <input id="library-query" type="search" placeholder="搜完整示例：团子大家族 / 鸟之诗 / 三轮学 / 诀别书 / Luv(sic)" />
+    </label>
+    <div id="example-cat-bar" class="drawer-chip-row" role="group" aria-label="示例曲目分类">
+      <button type="button" class="chip-action active" data-ex-cat="all">全部</button>
+      <button type="button" class="chip-action" data-ex-cat="anime">动漫游戏</button>
+      <button type="button" class="chip-action" data-ex-cat="modern">现代钢琴</button>
+      <button type="button" class="chip-action" data-ex-cat="classic">古典八音盒</button>
+      <button type="button" class="chip-action" data-ex-cat="local" hidden>本机导入</button>
+    </div>
+    <div id="library-results" class="drawer-scroll-list"></div>
+  </div>
+</aside>
+
+<!-- ==================== 右侧可收起展开页面卡片：网络热门曲库搜索与一键导入生成 ==================== -->
+<button id="right-drawer-toggle" class="side-dock-tab is-right" type="button" aria-controls="right-search-drawer" title="展开网络热门曲库搜索">
+  <i data-i="globe"></i>
+  <span>网络搜歌</span>
+</button>
+
+<aside id="right-search-drawer" class="side-drawer-card is-right" data-open="false" aria-hidden="true" aria-label="网络热门曲库搜索">
+  <div class="side-drawer-head">
+    <div class="side-drawer-title">
+      <i data-i="globe"></i>
+      <h2>网络热门曲库</h2>
+    </div>
+    <button id="right-drawer-close" class="chip-action subtle" type="button" aria-label="收起网络搜歌面板">
+      <span>收起</span><i data-i="next"></i>
+    </button>
+  </div>
+
+  <form id="net-search-form" class="net-search-bar">
+    <label class="library-search drawer-search" for="net-search-input">
+      <i data-i="search"></i>
+      <input id="net-search-input" type="search" placeholder="搜歌名/作品：晴天 / 千与千寻 / Zelda…" />
+    </label>
+    <button id="net-search-submit" class="primary" type="button" onclick="this.form.requestSubmit()">搜索</button>
+  </form>
+
+  <div id="net-hot-tags" class="drawer-chip-row" aria-label="热门搜索词"></div>
+
+  <div id="net-cat-bar" class="drawer-chip-row net-source-tabs" role="group" aria-label="曲库来源筛选">
+    <button type="button" class="chip-action active" data-net-cat="all">全部来源</button>
+    <button type="button" class="chip-action" data-net-cat="cn">华语与动漫</button>
+    <button type="button" class="chip-action" data-net-cat="global">全球 MIDI</button>
+    <button type="button" class="chip-action" data-net-cat="piano">双谱钢琴</button>
+  </div>
+
+  <div class="net-meta-bar">
+    <span id="net-search-status" class="muted-note" role="status">热门精选曲库</span>
+    <label class="check-pill drawer-check"><input id="net-auto-goto2" type="checkbox" checked><span>导入后直达路线图</span></label>
+  </div>
+
+  <div id="net-search-results" class="drawer-scroll-list"></div>
+
+  <details class="cozy-drawer inline-drawer net-url-drawer">
+    <summary><span>通过曲谱直链导入 (.mid / .mxl)</span><i data-i="down"></i></summary>
+    <div class="net-url-row">
+      <input id="net-url-input" type="url" placeholder="https://example.com/song.mid" aria-label="HTTPS 曲谱直链">
+      <button id="net-url-import" class="chip-action active" type="button">导入生成</button>
+    </div>
+  </details>
+</aside>
 
 <dialog id="dialog">
   <div class="dialog-head"><h2 id="dialog-title"></h2><button id="close" type="button" aria-label="关闭"><i data-i="close"></i></button></div>

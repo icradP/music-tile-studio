@@ -126,4 +126,29 @@ test('running gait avoids dual-note seam triggers at 90-degree corners across du
   const auditRun=handAudit(manualScore,{...defaults,bpm:116.4,speed:RUN_SPEED},manualPlan);
   assert.ok(auditRun.cornerDuals>=1,'90-degree turn right at d=10 chord must be flagged in running mode');
   assert.ok(violations(auditRun,{...handDefaults,minBars:0}).some(msg=>msg.includes('拐弯处出现双音')));
+
+  // 4. Walking mode imposes NO corner or U-turn transition restrictions on the exact same corner-chord layout
+  const walkPlan=arrange(manualScore,cornerPath,{...defaults,bpm:116.4*(WALK_SPEED/RUN_SPEED),speed:WALK_SPEED});
+  const auditWalk=handAudit(manualScore,{...defaults,bpm:116.4*(WALK_SPEED/RUN_SPEED),speed:WALK_SPEED},walkPlan);
+  assert.equal(auditWalk.running,false);
+  assert.equal(auditWalk.cornerDuals,0);
+  assert.equal(auditWalk.cornerRapid,0);
+  assert.equal(violations(auditWalk,{...handDefaults,minRun:1,minBars:0}).some(msg=>msg.includes('拐弯')),false);
+});
+
+test('running gait places 2D turns and U-turn transitions on empty grass during rests to avoid rapid bursts',()=>{
+  // Alternating fast eighth-note bursts (5 cells = 258ms apart at 116.4 BPM) with 3-beat sustained phrase breaths
+  const phrase='1/2 2/2 3/2 4/2 5/2 6/2 5 - -';
+  const score=parseScore([phrase,phrase,phrase,phrase,phrase,phrase].join(' |\n'));
+  const runCfg={...defaults,bpm:116.4,speed:RUN_SPEED};
+  for(const strategy of ['balanced','wide']){
+    const res=autoPlanRoute(score,runCfg,{strategy});
+    assertCleanPlan(res,runCfg);
+    assert.ok(res.stats.turns>=2,`${strategy} must still fold into a 2D route with turns`);
+    const ca=runningCornerAudit(res.plan,runCfg);
+    assert.equal(ca.cornerDuals,0,`${strategy} must have 0 corner/transition dual triggers`);
+    assert.equal(ca.cornerRapid,0,`${strategy} must avoid turning inside rapid bursts`);
+    assert.equal(ca.cornerTouches,0,`${strategy} should utilize phrase breaths so turns step on nothing`);
+    assert.equal(ca.silentTurns,res.stats.turns,`${strategy} every turn should be a silent empty-grass turn`);
+  }
 });

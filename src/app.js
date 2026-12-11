@@ -30,6 +30,7 @@ import {icon,brand} from './icons.js';
 import {enhanceAllMenus,closeMenus} from './select-menu.js';
 import {createMap} from './map.js';
 import {ensureSkeleton,seedSerpentineSkeleton,fitSkeletonLength,appendSkeletonPoint,removeSkeletonNode} from './route-skeleton.js';
+import {initSideDrawers} from './side-drawers.js';
 import * as audio from './sound.js';
 
 const $=id=>document.getElementById(id);
@@ -74,7 +75,7 @@ for(const id of ['duet-mode','preview-duet-mode'])$(id).replaceChildren(...Objec
 const entryQuery=new URL(location.href).searchParams;
 let jumpToBar=Number(entryQuery.get('bar')),jumpExample=entryQuery.get('example');
 let inspectedBars=[],barIndex=0,viewSegs=null,viewPath=null,visibleField=null;
-let map,review,fullData,fullFrom=1,fullTo=136,loadVersion=0;
+let map,review,sideDrawers=null,fullData,fullFrom=1,fullTo=136,loadVersion=0;
 
 function goPage(p,refit=true){
   closeMenus();
@@ -766,7 +767,9 @@ async function importWhole(file,doc){
     if(builtin){await choose(builtin[0]);$('clip-meta').textContent='曲库已有同一文件，已打开整首。';return}
     saved=await saveScoreFile(file,doc,workId,rawHash);savedSongs=[saved,...savedSongs.filter(e=>e.id!==saved.id)]}
   catch{notice='本次可以试听，浏览器未能保存曲谱。';saved={id:'imported-piano',name:file.name,pianoDocument:doc,imported:true,completeFile:true,bpm:Math.round(Math.max(20,Math.min(400,doc.bpm||97))*10)/10,text:''}}
-  await load(saved);$('clip-meta').textContent=notice||('已保存到本机 · '+file.name+' · '+doc.measures.length+' 小节');
+  await load(saved);
+  $('clip-meta').textContent=notice||('已保存到本机 · '+file.name+' · '+doc.measures.length+' 小节');
+  sideDrawers?.refreshExamples();
 }
 
 async function load(exNew,opts){
@@ -806,6 +809,7 @@ async function load(exNew,opts){
   setPendingConvert(false);
   if($('dialog').open)$('dialog').close();
   hint('点击或拖动星砖可微调摆放位置');
+  sideDrawers?.syncSourceTitle(sourceName);
   rebuild(true);
   setClipFromCurrentScore(false);
   const url=new URL(location.href);for(const k of ['duet','delay','step','library','convert','bpm','speed'])url.searchParams.delete(k);url.searchParams.set('example',ex.id);
@@ -1018,7 +1022,10 @@ function showCompact(result){
   if(result.handStats){
     const a=lockedTiles?handAudit(score,cfg,plan):result.handStats;
     const cornerBadge=cfg.speed>8.5&&u.turns>0
-      ?(a.cornerDuals>0||a.cornerBursts>0?' · 拐角含双音 '+Math.max(a.cornerDuals,a.cornerBursts)+' 处':' · 拐弯零双音')
+      ?(a.cornerDuals>0?' · 拐角含双音 '+a.cornerDuals+' 处'
+        :a.cornerRapid>0?' · 拐弯零双音（含急踩 '+a.cornerRapid+' 处）'
+        :a.cornerTouches===0?' · 拐弯零踩砖（纯空草地转向）'
+        :' · 拐弯零双音（静默转向 '+a.silentTurns+'/'+u.turns+' 处）')
       :'';
     el.insertAdjacentHTML('beforeend','<div class="hand-result"><p>最短直道 '+(a.minRun===null?'全程直道':bFmt(a.minRun)+' 砖（'+fmt(a.minRun/cfg.speed,2)+' 秒）')+' · 复用音砖 '+u.reused+' 块（省 '+u.revisits+' 块）'+(a.repeatBars?' · 连续复用 '+a.repeatBars+' 小节':'')+cornerBadge+'</p></div>');
   }
@@ -1364,9 +1371,9 @@ function rebuild(refit=false){
   if(split.length){if(!missing.length&&!extra.length)$('status').innerHTML=icon('info',14)+'触发 '+plan.events.length+' / '+plan.goal.length;$('status').append(' · '+split.length+' 双音错开')}
   if(!invalid&&!compactJob&&!edit&&cfg.speed>8.5&&plan.segs.length>1){
     const ca=runningCornerAudit(plan,cfg);
-    if(ca.cornerDuals>0||(mode==='custom'&&ca.cornerBursts>0)){
+    if(ca.cornerDuals>0||(mode==='custom'&&ca.cornerRapid>0)){
       $('status').className='warn';
-      $('status').append(' · 拐弯处含双音 '+Math.max(ca.cornerDuals,ca.cornerBursts)+' 处');
+      $('status').append(ca.cornerDuals>0?' · 拐弯或衔接处含双音 '+ca.cornerDuals+' 处':' · 拐弯或衔接处含高频连踩 '+ca.cornerRapid+' 处');
     }
   }
   if(pianoDoc&&isPlayableFit(fitMode)&&!invalid&&!compactJob)$('status').append(fitMode==='phrase'?' · 乐句动态换挡':' · 自动适配谱');
@@ -1781,19 +1788,130 @@ $('file').onchange=async()=>{
   }finally{$('file').value=''}
 };
 
-$('examples').onclick=()=>{
-  const card=e=>'<button class="example '+(ex?.id===e.id||ex?.full&&e.full?'current':'')+'" type="button" data-ex="'+esc(e.id)+'"><span class="ex-title"><b>'+esc(e.name)+'</b><em>'+esc(e.tag)+'</em></span><small>'+esc(e.description)+'</small></button>';
-  modal('曲目库',(wholeLibraryNotice?'<p class="library-notice">'+esc(wholeLibraryNotice)+'</p>':'')+'<label class="library-search" for="library-query">'+icon('search',16)+'<input id="library-query" type="search" placeholder="搜索曲名、作曲或别名，例如：团子大家族 / 鸟之诗 / 三轮学 / 诀别书 / Luv(sic)" /></label><div id="library-results"></div>','is-library');
-  const paint=()=>{
-    const wholeInfo=e=>wholeManifest[e.id]||(e.completeBuiltin?{measures:e.pianoDocument.measures.length,edition:e.edition,staffInfo:'两个记录声部 · '+e.pianoDocument.notes.length+' 音'}:null);
-    const filter=titleKey($('library-query').value),extra=savedSongs.filter(e=>!e.workId&&!Object.values(wholeManifest).some(a=>a.sha256===e.fileHash)),found=[...extra,...examples.map(e=>{const info=wholeInfo(e);return info?{...e,tag:'整曲 · '+info.measures+' 小节',description:info.edition+' · '+info.staffInfo}:(savedSongs.find(v=>v.workId===e.id)||e)})].filter(e=>[e.name,e.id,e.credit,e.edition,...(e.aliases||[])].some(n=>n&&titleKey(n).includes(filter)));
-    const whole=found.filter(e=>wholeInfo(e)||e.imported||e.full),scores=found.filter(e=>!whole.includes(e)&&(e.source||e.pianoExample)),other=found.filter(e=>!whole.includes(e)&&!scores.includes(e));
-    $('library-results').innerHTML=[[whole,'完整曲目与本机导入'],[scores,'双手谱节选'],[other,'跑砖示例与练习']].filter(([rows])=>rows.length).map(([rows,label])=>'<h3 class="library-sec-head"><span>'+label+'</span><em>'+rows.length+'</em></h3><div class="example-list">'+rows.map(card).join('')+'</div>').join('')+'<div class="library-end"></div>';
-    if(!found.length)$('library-results').innerHTML='<p class="library-empty">没有匹配的曲目。</p>';
-    $('library-results').querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>choose(b.dataset.ex));
+function captureProjectSnapshot(){
+  const u=plan?usage(plan):null;
+  return {
+    sourceName:sourceName||'自定义简谱',
+    payload:{
+      kind:pianoDoc?'piano':ex?.full?'full':'jianpu',
+      exId:ex?.id||null,
+      completeFile:!!ex?.completeFile,
+      sourceName:sourceName||'自定义简谱',
+      scoreText:$('score').value,
+      accText:$('accompaniment').value,
+      thirds:$('thirds').checked,
+      chordVoicing,
+      pianoDocument:pianoDoc?structuredClone(pianoDoc):null,
+      pianoFrom,
+      pianoTo,
+      fullFrom,
+      fullTo,
+      fullFit:$('full-fit')?.checked??true,
+      mapSharp:$('map-sharp')?.checked??true,
+      fitMode,
+      manualKey,
+      tileTexture,
+      duetMode,
+      duetDelay:$('duet-delay').value,
+      duetStep:$('duet-step').value,
+      conversion,
+      bpm:cfg.bpm,
+      speed:cfg.speed,
+      mode,
+      strategy:$('field-policy').value,
+      tradeoff:$('plan-tradeoff').value,
+      customPath:structuredClone(customPath),
+      restricted,
+      paintedCells:[...painted.values()],
+      lockedTiles:lockedTiles?structuredClone(lockedTiles):null,
+      currentPage
+    },
+    summary:{
+      measures:pianoDoc?pianoDoc.measures.length:score?.measures?.length||0,
+      noteCount:score?.notes?.length||0,
+      tileCount:plan?.tiles?.length||0,
+      gait:cfg.speed<=8.5?'走路':'跑步',
+      sizeBricks:u?Math.ceil(u.siteWidth/SIZE)+'×'+Math.ceil(Math.max(SIZE,u.siteHeight)/SIZE)+' 砖':'—'
+    }
   };
-  $('library-query').oninput=paint;paint();
-};
+}
+
+async function restoreProjectRecord(rec){
+  const p=rec?.payload;
+  if(!p)return;
+  stop();
+  sourceName=rec.name||p.sourceName||'星砖工程';
+  if($('project-name-input'))$('project-name-input').value=sourceName;
+  cfg={...defaults,bpm:Number(p.bpm)||defaults.bpm,speed:Number(p.speed)||defaults.speed};
+  originalBpm=cfg.bpm;defaultSpeed=cfg.speed;syncCfg();
+  chordVoicing=p.chordVoicing||'arpeggio';
+  document.querySelectorAll('#voicing-modes button').forEach(b=>b.classList.toggle('active',b.dataset.voicing===chordVoicing));
+  fitMode=p.fitMode||'playable';
+  manualKey=p.manualKey??null;
+  tileTexture=p.tileTexture&&Object.hasOwn(TEXTURE_MODES,p.tileTexture)?p.tileTexture:'melody-first';
+  duetMode=p.duetMode&&Object.hasOwn(DUET_MODES,p.duetMode)?p.duetMode:'source';
+  $('duet-mode').value=$('preview-duet-mode').value=duetMode;
+  if(p.duetDelay)$('duet-delay').value=p.duetDelay;
+  if(p.duetStep)$('duet-step').value=p.duetStep;
+  conversion=['source','solo','dual'].includes(p.conversion)?p.conversion:'source';
+  if(p.strategy)$('field-policy').value=p.strategy;
+  if(p.tradeoff)$('plan-tradeoff').value=p.tradeoff;
+  syncPolicyPills();
+
+  if(p.kind==='piano'&&p.pianoDocument){
+    leavePiano();
+    pianoDoc=structuredClone(p.pianoDocument);
+    ex={id:p.exId||('proj-'+rec.id),name:sourceName,pianoDocument:pianoDoc,completeFile:p.completeFile!==false,bpm:cfg.bpm,text:'',compact:true};
+    keyMemo=null;
+    setPianoRange(p.pianoFrom||1,p.pianoTo||pianoDoc.measures.length);
+  }else if(p.kind==='full'){
+    leavePiano();
+    if(!fullData){
+      const r=await fetch(new URL('../scores/haruhikage.json',import.meta.url));
+      if(r.ok)fullData=await r.json();
+    }
+    ex=resolveExample('haruhikage');
+    fullFrom=p.fullFrom||1;fullTo=p.fullTo||(fullData?.bars||136);
+    if($('full-fit'))$('full-fit').checked=p.fullFit!==false;
+    if($('map-sharp'))$('map-sharp').checked=p.mapSharp!==false;
+  }else{
+    leavePiano();
+    ex=p.exId?resolveExample(p.exId):null;
+    $('score').value=p.scoreText||'';
+    $('accompaniment').value=p.accText||'';
+    $('thirds').checked=!!p.thirds;
+  }
+
+  mode=p.mode||'compact';
+  customPath=Array.isArray(p.customPath)?structuredClone(p.customPath):[];
+  restricted=!!p.restricted;
+  painted=new Map((p.paintedCells||[]).map(c=>[cellKey(c.x,c.y),{x:c.x,y:c.y}]));
+  edit=false;
+  lockedTiles=Array.isArray(p.lockedTiles)?structuredClone(p.lockedTiles):null;
+  selected=null;history=[];compactCache=null;
+  setPendingConvert(false);
+  rebuild(true);
+  setClipFromCurrentScore(false);
+  if(p.currentPage)goPage(p.currentPage);
+}
+
+sideDrawers=initSideDrawers({
+  getSnapshot:captureProjectSnapshot,
+  restoreProject:restoreProjectRecord,
+  getExamplesContext:()=>({ex,wholeManifest,wholeLibraryNotice,savedSongs}),
+  onChooseExample:async id=>{
+    await choose(id,'whole');
+    sideDrawers?.syncSourceTitle(sourceName);
+  },
+  onImportNetworkSong:async({file,doc,title,autoGoto2})=>{
+    await importWhole(file,doc);
+    sourceName=title;
+    if($('project-name-input'))$('project-name-input').value=title;
+    $('score-name').textContent=title;
+    if(autoGoto2)goPage(2);
+  },
+  hint
+});
 
 review=createReview({choose,stopAudio:stop,highlight:id=>{const tile=plan?.report.matched.get(id)?.tile;map?.animate(null,tile?[tile]:[])}});
 $('open-review').onclick=()=>{
@@ -1808,9 +1926,10 @@ const requested=entryQuery.get('example'),initPage=entryQuery.get('page');
 // Shareable rectangular starting areas use the same editable cells as a brush stroke.
 const rectParam=/^([1-9]\d{0,3})x([1-9]\d{0,3})$/.exec(entryQuery.get('area')||'');
 [wholeManifest,savedSongs]=await Promise.all([
-  fetch(new URL('../scores/whole/manifest.json',import.meta.url)).then(r=>{if(r.ok)return r.json();wholeLibraryNotice=r.status===403?'整谱库存放在本机，使用本地地址 127.0.0.1:4173 可打开。当前仍可导入自己的文件。':'未找到本机整谱目录，仍可导入整份文件。';return {}}).catch(()=>{wholeLibraryNotice='本机整谱目录未载入。';return {}}),
+  fetch(new URL('../scores/whole/manifest.json',import.meta.url)).then(r=>{if(r.ok)return r.json();wholeLibraryNotice='未找到整谱目录，仍可导入整份文件或使用右侧网络搜歌。';return {}}).catch(()=>{wholeLibraryNotice='整谱目录未载入。';return {}}),
   readSavedScores().catch(()=>[])
 ]);
+sideDrawers?.refreshExamples();
 const initOpts=entryQuery.has('texture')&&Object.hasOwn(TEXTURE_MODES,entryQuery.get('texture'))?{texture:entryQuery.get('texture')}:undefined;
 if(requested)await choose(requested,entryQuery.get('edition')==='excerpt'?'excerpt':'whole',initOpts);else await load(examples[0],initOpts);
 if(rectParam){
@@ -1845,4 +1964,6 @@ if(initPage)goPage(Number(initPage));
 else if(entryQuery.has('bar'))goPage(3);
 else goPage(1);
 
-if(entryQuery.get('library')==='1')$('examples').click();
+if(entryQuery.get('library')==='1')sideDrawers?.openExamples();
+if(entryQuery.get('projects')==='1')sideDrawers?.openProjects();
+if(entryQuery.get('net')==='1')sideDrawers?.openNetSearch();

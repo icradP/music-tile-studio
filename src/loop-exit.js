@@ -170,44 +170,69 @@ export function* chainedLoopPaths(goal,cfg,total){
  }
 }
 
+// Evaluate a U-turn bridge [t1, t1 + gap] for evenSweeps & serpentine folding.
+function bridgeScore(ds,sizes,t1,gap,running,relaxRapid=false){
+ const t2=t1+gap;
+ let l=0,r=ds.length;while(l<r){const m=(l+r)>>1;if(ds[m]<t1-10)l=m+1;else r=m}
+ let min1=12,min2=12,near1_4=0,near2_4=0,near1_6=0,near2_6=0,onBridge=0,chordOnBridge=false,inRapid=false;
+ for(let i=Math.max(0,l-2);i<ds.length&&ds[i]<=t2+10;i++){
+   const d=ds[i],sz=sizes[i],d1=Math.abs(d-t1),d2=Math.abs(d-t2);
+   const chordBuf=relaxRapid?3.6:4.5;
+   if(running&&sz>1&&(d1<chordBuf-EPS||d2<chordBuf-EPS))return -1e9;
+   if(d1<4-EPS)near1_4+=sz;
+   if(d2<4-EPS)near2_4+=sz;
+   if(d1<6-EPS)near1_6+=sz;
+   if(d2<6-EPS)near2_6+=sz;
+   if(d>=t1-2+EPS&&d<=t2+2-EPS){onBridge+=sz;if(sz>1)chordOnBridge=true}
+   if(running&&i+1<ds.length&&ds[i+1]-d<6.8-EPS){
+     if((t1>d-3.5+EPS&&t1<ds[i+1]+3.5-EPS)||(t2>d-3.5+EPS&&t2<ds[i+1]+3.5-EPS))inRapid=true;
+   }
+   min1=Math.min(min1,d1-(sz>1?2.5:0));
+   min2=Math.min(min2,d2-(sz>1?2.5:0));
+ }
+ if(!running)return Math.min(min1,min2);
+ if(gap<=12&&chordOnBridge)return -1e9;
+ const rapidViol=near1_4>=2||near2_4>=2||inRapid||(gap<=12&&onBridge>=2);
+ if(rapidViol&&!relaxRapid)return -1e9;
+ const emptyAll=near1_6===0&&near2_6===0&&onBridge===0;
+ const emptyTurns=near1_6===0&&near2_6===0;
+ return Math.min(min1,min2)+(emptyAll?35:emptyTurns?18:0)-onBridge*1.5-(rapidViol?120+(near1_4+near2_4)*15:0);
+}
+
 // Fix the row count first. Quantise the cumulative turn distance, rather than
 // letting a slightly short row create a large last-row overshoot.
 export function* evenSweeps(goal,total,minRun,widthLimit=0,heightLimit=0,running=false){
  const gs=groupOnsets(goal),ds=gs.map(g=>g[0].d),sizes=gs.map(g=>g.length);
- const clearance=d=>{
-   let a=0,b=ds.length;while(a<b){const m=(a+b)>>1;if(ds[m]<d)a=m+1;else b=m}
-   let v=10,nearBurst=0;
-   for(let i=Math.max(0,a-3);i<Math.min(ds.length,a+3);i++){
-     const dist=Math.abs(ds[i]-d);
-     if(running&&sizes[i]>1&&dist<4-EPS)return -100+dist;
-     if(running&&dist<2.5-EPS)nearBurst+=sizes[i];
-     v=Math.min(v,dist-(sizes[i]>1?2.5:0));
-   }
-   if(running&&nearBurst>=2)return -50;
-   return Math.max(0,v);
- };
- const h=snapTile(Math.max(running?16:12,minRun));
+ const hBase=snapTile(Math.max(running?16:12,minRun));
+ const hChoices=running?[...new Set([12,16,20,24].filter(g=>g>=minRun))]:[hBase];
  const counts=new Set([2,3,4,5,6,8,10,12,16]);
- if(widthLimit>8)counts.add(Math.ceil((total+h)/(widthLimit-8+h)));
+ if(widthLimit>8)counts.add(Math.ceil((total+hBase)/(widthLimit-8+hBase)));
  for(const rows of counts){
-   if(rows<2||rows>150||heightLimit&&(rows-1)*h+4>heightLimit)continue;
-   const w=(total-(rows-1)*h)/rows;if(w<minRun+4||widthLimit&&w>widthLimit)continue;
-   const wideSlack=Math.max(16,Math.min(48,Math.round(w*0.28)));
-   for(const slack of (running?[wideSlack,4]:[0,4,wideSlack])){
+   if(rows<2||rows>150||heightLimit&&(rows-1)*hBase+4>heightLimit)continue;
+   const w=(total-(rows-1)*hBase)/rows;if(w<minRun+4||widthLimit&&w>widthLimit)continue;
+   const wideSlack=Math.max(20,Math.min(64,Math.round(w*0.35)));
+   for(const slack of (running?[wideSlack,6]:[0,4,wideSlack])){
      const path=[P(0,2)];let x=0,y=2,dir=1,at=0,ok=true;
      for(let r=1;r<rows;r++){
-       const aim=Math.round(w*r+h*(r-1));let best=-Infinity,end=null;
-       for(let s=aim-slack;s<=aim+slack;s++){
-         const q=x+dir*(s-at);
-         const maxOver=slack>4?Math.min(32,slack):6;
-         if(s-at<minRun||q< -maxOver||q>w+maxOver)continue;
-         const c1=clearance(s),c2=clearance(s+h);
-         if(running&&(c1<0||c2<0))continue;
-         const val=Math.min(c1,c2)-.05*Math.abs(s-aim)-.06*Math.abs(q-(dir>0?w:0));
-         if(val>best){best=val;end=s}
+       const aim=Math.round(w*r+hBase*(r-1));let best=-Infinity,end=null,chosenH=hBase;
+       for(const relaxRapid of (running?[false,true]:[false])){
+         for(const hTry of hChoices){
+           if(heightLimit&&y+hTry+(rows-1-r)*minRun+2>heightLimit)continue;
+           for(let s=aim-slack;s<=aim+slack;s++){
+             const q=x+dir*(s-at);
+             const maxOver=slack>6?Math.min(40,slack):6;
+             if(s-at<minRun||total-(s+hTry)<minRun*(rows-r)||q< -maxOver||q>w+maxOver)continue;
+             if(widthLimit&&(q<0||q>widthLimit-4))continue;
+             const bSc=bridgeScore(ds,sizes,s,hTry,running,relaxRapid);
+             if(bSc<-1e8)continue;
+             const val=bSc-.04*Math.abs(s-aim)-.05*Math.abs(q-(dir>0?w:0));
+             if(val>best){best=val;end=s;chosenH=hTry}
+           }
+         }
+         if(end!==null)break;
        }
        if(end===null){ok=false;break}
-       x+=dir*(end-at);path.push(P(x,y),P(x,y+=h));at=end+h;dir=-dir;
+       x+=dir*(end-at);path.push(P(x,y),P(x,y+=chosenH));at=end+chosenH;dir=-dir;
      }
      if(ok&&total-at>=minRun){path.push(P(x+dir*(total-at),y));yield path}
    }

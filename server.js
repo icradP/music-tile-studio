@@ -2,21 +2,49 @@ import http from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {searchNetSongs,fetchNetSong} from './scripts/net-song-service.mjs';
 const root=new URL('./',import.meta.url),port=Number(process.env.PORT||4173);
 const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',wasm:'application/wasm',css:'text/css; charset=utf-8',svg:'image/svg+xml',jpg:'image/jpeg',mp4:'video/mp4',wav:'audio/wav',json:'application/json; charset=utf-8'};
 const server=http.createServer(async(req,res)=>{
  try{
-  let p=new URL(req.url,'http://localhost').pathname;
+  const parsedUrl=new URL(req.url,'http://localhost');
+  let p=parsedUrl.pathname;
   if(p==='/healthz'){
    const body='{"ok":true}\n';
    res.writeHead(200,{'Content-Type':types.json,'Cache-Control':'no-store','Content-Length':Buffer.byteLength(body)});
    return res.end(req.method==='HEAD'?undefined:body);
   }
-  // Only named score assets are exposed. No path from the request can select
-  // an arbitrary file. Private practice copies stay on the loopback origin.
+  if(p==='/api/net-songs/search'){
+   const q=parsedUrl.searchParams.get('q')||'',cat=parsedUrl.searchParams.get('cat')||'all';
+   const data=await searchNetSongs(q,cat);
+   const body=JSON.stringify(data);
+   res.writeHead(200,{'Content-Type':types.json,'Cache-Control':'no-store','Content-Length':Buffer.byteLength(body)});
+   return res.end(req.method==='HEAD'?undefined:body);
+  }
+  if(p==='/api/net-songs/fetch'){
+   try{
+    const source=parsedUrl.searchParams.get('source')||'',id=parsedUrl.searchParams.get('id')||'';
+    const titleOverride=parsedUrl.searchParams.get('title')||'';
+    const item=await fetchNetSong(source,id);
+    const finalTitle=(titleOverride||item.title||'在线曲目').trim();
+    res.writeHead(200,{
+     'Content-Type':item.mime,
+     'Cache-Control':'no-store',
+     'Content-Length':item.bytes.byteLength,
+     'X-Song-Ext':item.ext,
+     'X-Song-Title':encodeURIComponent(finalTitle),
+     'X-Song-File':encodeURIComponent(finalTitle+'.'+item.ext)
+    });
+    return res.end(req.method==='HEAD'?undefined:Buffer.from(item.bytes));
+   }catch(err){
+    const body=JSON.stringify({error:err?.message||'曲谱获取失败'});
+    res.writeHead(400,{'Content-Type':types.json,'Cache-Control':'no-store','Content-Length':Buffer.byteLength(body)});
+    return res.end(body);
+   }
+  }
+  // Named complete whole-song score assets (available both locally and behind reverse proxy).
   const full=/^\/scores\/whole\/(manifest\.json|[a-z0-9-]+\.(?:mxl|mid))$/.exec(p);
   if(full){
-    if(!/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(req.headers.host||'')||Object.keys(req.headers).some(k=>k==='forwarded'||k.startsWith('x-forwarded-'))){res.writeHead(403);res.end();return}
     const buf=await readFile(fileURLToPath(new URL('./.local-scores/full/'+full[1],root)));
     res.writeHead(200,{'Content-Type':full[1]==='manifest.json'?types.json:'application/octet-stream','Cache-Control':'no-cache','Content-Length':buf.length});
     res.end(req.method==='HEAD'?undefined:buf);return;

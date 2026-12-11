@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaults as cfg,P,parseScore,targets,straightPath,segments,routeLength,locate,overlaps,contacts,simulate,compare,arrange,metrics} from '../src/model.js';
-import {examples,exampleScore,recordingTakes} from '../src/examples.js';
+import {examples,resolveExample,exampleScore,recordingTakes} from '../src/examples.js';
 const run=(text,path,c=cfg)=>{const s=parseScore(text);return arrange(s,path||straightPath(s,c),c)};
 const ds=p=>p.events.map(e=>e.d);
 const tile={id:1,pitch:0,x:0,y:0};
@@ -44,7 +44,7 @@ test('离开后折返复用一砖，关闭重触发或启用冷却时只响一�
  const inside=segments([P(0,2),P(4,2),P(0,2)]);assert.equal(simulate([tile],inside,cfg).length,1);
 });
 test('两砖公共边同时发声，旧宽度与沿边容差不再放大或缩小人物',()=>{
- const e=examples.find(e=>e.id==='seam'),s=segments(e.path),goal=targets(exampleScore(e,e.text,cfg.bpm),cfg),events=simulate(e.tiles,s,cfg);
+ const e=resolveExample('seam'),s=segments(e.path),goal=targets(exampleScore(e,e.text,cfg.bpm),cfg),events=simulate(e.tiles,s,cfg);
  assert.deepEqual(events.map(e=>e.d),[10,10]);assert.deepEqual(events.map(e=>e.pitch),[0,2]);assert.equal(compare(goal,events).matched.size,2);
  assert.equal(overlaps(...e.tiles),false);assert.equal(simulate(e.tiles,s,{...cfg,voices:1}).length,1);
  assert.deepEqual(simulate(e.tiles,s,{...cfg,width:2}).map(e=>e.d),[10,10]);assert.deepEqual(simulate(e.tiles,s,{...cfg,edge:.5}).map(e=>e.d),[10,10]);
@@ -69,7 +69,7 @@ test('两遍视频分别保留八次非等时起音，改 BPM 不改变实测秒
  }assert.notDeepEqual(takes[0].times,takes[1].times);
 });
 test('复杂示例完整可跑，推荐指标包含偏差、操作、数量及占地',()=>{
- const e=examples[0],plan=run(e.text,e.path);assert.deepEqual(ds(plan),[0,10,20,30,40,50,60,70]);
+ const e=resolveExample('valley'),plan=run(e.text,e.path);assert.deepEqual(ds(plan),[0,10,20,30,40,50,60,70]);
  const m=metrics(plan,cfg);assert.ok(m.mean<1e-8);assert.ok(m.difficulty>=2);assert.ok(m.area>0);assert.ok(Number.isFinite(m.rank));
  for(const [i,t] of plan.tiles.entries())assert.ok(!plan.tiles.slice(i+1).some(other=>overlaps(t,other)));
 });

@@ -20,22 +20,36 @@ const signature=g=>g.map(t=>t.pitch).sort((a,b)=>a-b).join('.');
 
 function maxLinearSpan(u){return Math.max(u.siteWidth,u.siteHeight)}
 
-function cornerClearance(ds,sizes,d,running=false){
- let l=0,r=ds.length;
- while(l<r){const mid=(l+r)>>1;if(ds[mid]<d)l=mid+1;else r=mid}
- let best=Infinity,nearBurst=0;
- for(let k=Math.max(0,l-3);k<=Math.min(ds.length-1,l+2);k++){
-   const dist=Math.abs(ds[k]-d);
-   if(running&&sizes[k]>1&&dist<4-EPS)return -100+dist;
-   if(running&&dist<2.5-EPS)nearBurst+=sizes[k];
-   const v=dist-(sizes[k]>1?2.4:0);
-   if(v<best)best=v;
+function uTurnBridgeScore(ds,sizes,t1,gap,running,relaxRapid=false,chordBuf=4.5){
+ const t2=t1+gap;
+ let l=0,r=ds.length;while(l<r){const m=(l+r)>>1;if(ds[m]<t1-10)l=m+1;else r=m}
+ let min1=12,min2=12,near1_4=0,near2_4=0,near1_6=0,near2_6=0,onBridge=0,chordOnBridge=false,inRapid=false;
+ for(let k=Math.max(0,l-2);k<ds.length&&ds[k]<=t2+10;k++){
+   const d=ds[k],sz=sizes[k],d1=Math.abs(d-t1),d2=Math.abs(d-t2);
+   if(running&&sz>1&&(d1<chordBuf-EPS||d2<chordBuf-EPS))return -1e9;
+   if(d1<4-EPS)near1_4+=sz;
+   if(d2<4-EPS)near2_4+=sz;
+   if(d1<6-EPS)near1_6+=sz;
+   if(d2<6-EPS)near2_6+=sz;
+   if(d>=t1-2+EPS&&d<=t2+2-EPS){onBridge+=sz;if(sz>1)chordOnBridge=true}
+   if(running&&k+1<ds.length&&ds[k+1]-d<6.8-EPS){
+     if((t1>d-3.5+EPS&&t1<ds[k+1]+3.5-EPS)||(t2>d-3.5+EPS&&t2<ds[k+1]+3.5-EPS))inRapid=true;
+   }
+   min1=Math.min(min1,d1-(sz>1?2.4:0));
+   min2=Math.min(min2,d2-(sz>1?2.4:0));
  }
- if(running&&nearBurst>=2)return -50;
- return Math.max(0,best);
+ if(!running)return Math.min(min1,min2)*2.4+Math.min(4,min1+min2)*0.4;
+ if(gap<=12&&chordOnBridge)return -1e9;
+ const rapidViol=near1_4>=2||near2_4>=2||inRapid||(gap<=12&&onBridge>=2);
+ if(rapidViol&&!relaxRapid)return -1e9;
+ const emptyAll=near1_6===0&&near2_6===0&&onBridge===0;
+ const emptyTurns=near1_6===0&&near2_6===0;
+ return Math.min(min1,min2)*2.4+(emptyAll?42:emptyTurns?22:0)-onBridge*1.6-(rapidViol?150+(near1_4+near2_4)*20:0);
 }
 
 // Build quiet-corner 2D serpentine (S-curve) paths with >= 1 full brick clear grass between rows.
+// In running mode, dynamically chooses per-row bridge height (12..24) so turns and transitions
+// land inside musical rests / long notes ("拐弯和衔接处什么都不踩").
 export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=null,running=false){
  const out=[],seen=new Set();
  const add=(path,name)=>{
@@ -45,12 +59,14 @@ export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=
  };
  if(totalLen<=Math.max(20,minRun*2+4))return out;
  const ds=gs.map(g=>g[0].d),sizes=gs.map(g=>g.length);
- const stepSize=1;
- const scales=totalLen>600?[0.9,1.25]:running?[0.9,1.15,1.45,1.85]:[0.85,1.05,1.35,1.75];
+ const stepSize=2;
+ const scales=totalLen>600?[0.76,0.92,1.15]:running?[0.65,0.9,1.15,1.45,1.85]:[0.7,0.85,1.05,1.35,1.75];
  const gaps=minRun<=4&&totalLen<=240?[8,12,16]:running&&totalLen<=1800?[16,20,12]:[12,16];
 
  for(const laneGap of gaps){
    if(laneGap<minRun)continue;
+   const rawGaps=totalLen>3000?[laneGap,12,16]:[laneGap,12,16,20,24];
+   const gapChoices=running?[...new Set(rawGaps.filter(g=>g>=minRun))]:[laneGap];
    const idealSquare=Math.sqrt(totalLen*laneGap*1.25);
    const widths=scales.map(scale=>Math.round(idealSquare*scale));
    if(strategy==='wide')for(const rows of [3,4,6,8,12])widths.push(Math.ceil((totalLen-(rows-1)*laneGap)/rows));
@@ -61,31 +77,36 @@ export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=
 
      const path=[P(0,2)];
      let curX=0,curY=2,dir=1,s=0,ok=true;
+     const wideOver=totalLen>2400?14:40;
+     const windows=running?[[0.68,1.32,10,false,4.5],[0.45,1.72,wideOver,false,3.6],[0.55,1.45,14,true,3.6]]:[[0.72,1.28,8,false,3.6]];
      while(totalLen-s>baseW+laneGap+minRun){
        const rem=totalLen-s;
-       let bestLen=null,bestScore=-Infinity;
-       for(const [fLo,fHi,over] of [[0.72,1.28,8],[0.52,1.48,28]]){
-         const lo=Math.max(minRun,Math.floor(baseW*fLo));
-         const hi=Math.min(rem-laneGap-minRun,Math.ceil(baseW*fHi));
-         if(hi<lo)continue;
-         for(let cand=lo;cand<=hi;cand+=stepSize){
-           const nextX=curX+dir*cand;
-           if(dir>0&&nextX>baseW+over||dir<0&&nextX<-over)continue;
-           const c1=cornerClearance(ds,sizes,s+cand,running);
-           const c2=cornerClearance(ds,sizes,s+cand+laneGap,running);
-           if(running&&(c1<0||c2<0))continue;
-           const widthPreference=-Math.abs(cand-baseW)*0.025;
-           const sc=Math.min(c1,c2)*2.4+Math.min(4,c1+c2)*0.4+widthPreference;
-           if(sc>bestScore){bestScore=sc;bestLen=cand}
+       let bestLen=null,bestGap=laneGap,bestScore=-Infinity;
+       for(const [fLo,fHi,over,relaxRapid,cBuf] of windows){
+         const loRaw=Math.max(minRun,Math.floor(baseW*fLo)),lo=loRaw+(loRaw&1);
+         for(const gTry of gapChoices){
+           const hi=Math.min(rem-gTry-minRun,Math.ceil(baseW*fHi));
+           if(hi<lo)continue;
+           for(let cand=lo;cand<=hi;cand+=stepSize){
+             const nextX=curX+dir*cand;
+             if(dir>0&&nextX>baseW+over||dir<0&&nextX<-over)continue;
+             if(limits?.maxWidth&&(nextX<0||nextX>limits.maxWidth-4))continue;
+             const bSc=uTurnBridgeScore(ds,sizes,s+cand,gTry,running,relaxRapid,cBuf);
+             if(bSc<-1e8)continue;
+             const widthPreference=-Math.abs(cand-baseW)*0.025-Math.abs(gTry-laneGap)*0.08;
+             const sc=bSc+widthPreference;
+             if(sc>bestScore){bestScore=sc;bestLen=cand;bestGap=gTry}
+           }
          }
-         if(bestLen!==null)break;
+         // Stop widening if we already found an empty-turn or non-rapid bridge
+         if(bestLen!==null&&(!running||relaxRapid||bestScore>=15||fLo<0.5))break;
        }
        if(bestLen===null){ok=false;break}
        curX+=dir*bestLen;
        appendPoint(path,curX,curY);
-       curY+=laneGap;
+       curY+=bestGap;
        appendPoint(path,curX,curY);
-       s+=bestLen+laneGap;
+       s+=bestLen+bestGap;
        dir=-dir;
      }
      if(!ok)continue;
@@ -329,29 +350,43 @@ export function autoPlanRoute(score,cfg,options={}){
    const aspect=Math.max(1,maxLinearSpan(s)/minDim);
    const aspectPenalty=Math.max(0,Math.log2(aspect)-0.7)*0.18;
    const shortPenalty=c.minSeg<minRun?(minRun-c.minSeg)*0.35:0;
-   const straightPenalty=(totalLen>24&&s.turns===0)?0.65:0;
+   const straightPenalty=(totalLen>24&&s.turns===0)?(runMode?1.45:0.65):0;
 
-   const cornerSinglePen=runMode?((c.handStats?.cornerBursts||0)*0.02+(c.handStats?.cornerSingles||0)*0.01):0;
+   const touchPen=runMode?((c.handStats?.cornerRapid||0)*0.18+(c.handStats?.cornerTouches||0)*0.085+(c.handStats?.cornerSingles||0)*0.025):0;
    if(strategy==='shared'){
-     const dualPen=runMode?((c.handStats?.cornerDuals||0)*0.08+(c.handStats?.cornerBursts||0)*0.02):0;
-     return tileRatio*6.0 + spanRatio*0.55 + aspectPenalty*0.5 + s.turns*0.0004 + c.meanMs*0.0015 + dualPen;
+     const dualPen=runMode?Math.min(0.45,(c.handStats?.cornerDuals||0)*0.025+(c.handStats?.cornerRapid||0)*0.006):0;
+     return tileRatio*6.0 + spanRatio*0.55 + aspectPenalty*0.5 + straightPenalty*0.4 + s.turns*0.0004 + c.meanMs*0.0015 + dualPen;
    }
    if(strategy==='reuse'){
-     return tileRatio*5.6 + spanRatio*0.65 + aspectPenalty*0.55 + (s.siteArea/Math.max(1,baseline.siteArea))*0.16 + shortPenalty + straightPenalty*0.5 + s.turns*0.002 + cornerSinglePen*0.35;
+     const reuseTouch=c.matrix?0:Math.min(0.12,touchPen*0.025);
+     const squareBias=Math.max(0,aspect-1.2)*0.9;
+     return tileRatio*5.6 + spanRatio*0.65 + aspectPenalty*0.55 + squareBias + (s.siteArea/Math.max(1,baseline.siteArea))*0.16 + shortPenalty + straightPenalty*0.5 + s.turns*0.002 + reuseTouch;
    }
    if(strategy==='wide'){
      const minWide=walkMode?8:12;
      const tooTight=c.minSeg<minWide?(minWide-c.minSeg)*0.9:0;
-     return tooTight + tileRatio*1.1 + spanRatio*0.85 + s.turns*0.024 + straightPenalty + cornerSinglePen;
+     return tooTight + tileRatio*1.1 + spanRatio*0.85 + s.turns*0.024 + straightPenalty + touchPen;
    }
-   // 'balanced': compact 2D shape + comfortable straightaways + tile reuse bonus
+   // 'balanced': preserve tile-reusing loops, fold non-repeating songs into 2D parks, and prefer silent empty-grass turns
    const balAspect=options.preference==='route'?0:aspectPenalty*.45;
-   const turnW=runMode?.34:.22;
-   return .42*tileRatio+.36*s.siteArea/Math.max(1,baseline.siteArea)+.1*spanRatio+balAspect+turnW*s.turns/90+shortPenalty+straightPenalty*.5+c.meanMs*.0005+cornerSinglePen;
+   const turnW=runMode?.30:.22;
+   const areaRatio=Math.min(runMode?2.1:10,s.siteArea/Math.max(1,baseline.siteArea));
+   const balTouch=runMode?((c.handStats?.cornerRapid||0)*0.16+(c.handStats?.cornerTouches||0)*0.016+(c.handStats?.cornerSingles||0)*0.005):0;
+   return .42*tileRatio+.36*areaRatio+.1*spanRatio+balAspect+turnW*s.turns/90+shortPenalty+straightPenalty+c.meanMs*.0005+balTouch;
  };
 
  const explicitKey={turns:'turns',tiles:'tiles',space:'siteArea'}[customLimits?.priority];
- const strategyRank=(a,b)=>(explicitKey?a.stats[explicitKey]-b.stats[explicitKey]:0)||scoreCandidate(a)-scoreCandidate(b);
+ const runSafetyRank=(a,b)=>{
+   if(!runMode||strategy==='shared')return 0;
+   const dualDiff=(a.handStats?.cornerDuals||0)-(b.handStats?.cornerDuals||0);
+   if(dualDiff)return dualDiff;
+   if(strategy==='reuse')return 0;
+   if(a.stats.turns>0&&b.stats.turns>0){
+     return (a.handStats?.cornerRapid||0)-(b.handStats?.cornerRapid||0);
+   }
+   return 0;
+ };
+ const strategyRank=(a,b)=>runSafetyRank(a,b)||(explicitKey?a.stats[explicitKey]-b.stats[explicitKey]:0)||scoreCandidate(a)-scoreCandidate(b);
  const reuseBoundMs=(gs.length>80?WINDOW:1)*1000/cfg.speed+1e-3;
  const rank=(a,b)=>{
    if(options.preference==='route')return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
@@ -359,6 +394,17 @@ export function autoPlanRoute(score,cfg,options={}){
      const tierA=a.maxMs<=reuseBoundMs?0:1,tierB=b.maxMs<=reuseBoundMs?0:1;
      if(tierA!==tierB)return tierA-tierB;
      if(tierA===0)return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
+   }
+   // In running mode, prefer compact 2D routes with silent empty-grass corners over
+   // sub-half-brick meanMs jitter or 1D straight baselines, while honoring exact 0 ms layouts.
+   if(runMode&&(strategy==='balanced'||strategy==='reuse'||strategy==='shared')){
+     const exactA=a.maxMs<=1e-5?0:1,exactB=b.maxMs<=1e-5?0:1;
+     if(exactA!==exactB)return exactA-exactB;
+     const tierA=a.maxMs<=reuseBoundMs?0:1,tierB=b.maxMs<=reuseBoundMs?0:1;
+     if(tierA!==tierB)return tierA-tierB;
+     if(tierA===0&&exactA===1){
+       return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
+     }
    }
    return compareTiming(a.handStats,b.handStats)||strategyRank(a,b);
  };
@@ -388,7 +434,7 @@ export function autoPlanRoute(score,cfg,options={}){
  const walk=improveWalk(best,cfg,{minRun:customLimits?.minRun||0});
  const improved=refineCorridors(walk,cfg,{objective:strategy,passes:4,accept:p=>{
    const a=handAudit(score,cfg,p);
-   const cornerOk=!runMode||(a.cornerDuals<=(best.handStats?.cornerDuals||0)&&a.cornerBursts<=(best.handStats?.cornerBursts||0));
+   const cornerOk=!runMode||(a.cornerDuals<=(best.handStats?.cornerDuals||0)&&a.cornerRapid<=(best.handStats?.cornerRapid||0)&&a.cornerTouches<=(best.handStats?.cornerTouches||0));
    return cornerOk&&(!customLimits||!violations(a,customLimits).length)&&a.repeatBars>=best.handStats.repeatBars;
  }});
  if(improved!==best&&legal(improved.path,improved.plan.tiles)){
@@ -399,7 +445,7 @@ export function autoPlanRoute(score,cfg,options={}){
  const refined=refinePlacement(best.plan,cfg,land?.tile,explicitKey==='tiles'||['reuse','shared'].includes(strategy));
  if(refined){
    const a=handAudit(score,cfg,refined);
-   const cornerOk=!runMode||(a.cornerDuals<=(best.handStats?.cornerDuals||0)&&a.cornerBursts<=(best.handStats?.cornerBursts||0));
+   const cornerOk=!runMode||(a.cornerDuals<=(best.handStats?.cornerDuals||0)&&a.cornerRapid<=(best.handStats?.cornerRapid||0)&&a.cornerTouches<=(best.handStats?.cornerTouches||0));
    if(cornerOk&&a.repeatBars>=best.handStats.repeatBars&&(!customLimits||!violations(a,customLimits).length)){
      const st=usage(refined),candidate={...best,plan:refined,stats:st,handStats:a,meanMs:a.meanMs,maxMs:a.maxMs,phrases:a.phrases,shared:best.shared||st.reused>0};
      if(rank(candidate,best)<=EPS)best=candidate;
