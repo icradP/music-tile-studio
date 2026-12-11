@@ -45,19 +45,19 @@ export function findOnsetMotifs(gs,tol=0.35){
  }
  return pairs;
 }
-function arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,staggerClose){
+function arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,staggerSign){
  const tiles=[],notesByPitch=Array.from({length:8},()=>[]),matched=new Set(),atBeat=new Map(),sides=new Map();
  const ogs=groupOnsets(goal);
- let laneFlip=1;
+ let laneFlip=staggerSign||1;
  for(let gi=0;gi<ogs.length;gi++){
    const g=ogs[gi];
-   if(g.length>1||!staggerClose){
+   if(g.length>1||!staggerSign){
      g.forEach((n,i)=>{notesByPitch[n.pitch].push(n);sides.set(n.id,(i-(g.length-1)/2)*SIZE)});
    }else{
      const prevGap=gi>0?g[0].d-ogs[gi-1][0].d:99;
      const nextGap=gi+1<ogs.length?ogs[gi+1][0].d-g[0].d:99;
      if(Math.min(prevGap,nextGap)<SIZE+0.35){
-       if(prevGap>=SIZE+0.35)laneFlip=1;else laneFlip=-laneFlip;
+       if(prevGap>=SIZE+0.35)laneFlip=staggerSign;else laneFlip=-laneFlip;
        sides.set(g[0].id,laneFlip*(SIZE/2));
      }else{
        sides.set(g[0].id,0);
@@ -99,11 +99,81 @@ function arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,staggerClose){
  if(report.extra.length||report.split.length||report.missing.length)return null;
  return {tiles,segs,events,report,goal,reasons:new Map()};
 }
+
+// Bounded backtracking reuse solver for tight cyclic / multi-ring routes where
+// greedy corner choices can collide across inner and outer half-brick lanes.
+function arrangeOnRouteDfs(goal,segs,len,cfg,limit,allowTile,budget=1400){
+ if(!goal.length||goal.length>160)return null;
+ const notesByPitch=Array.from({length:8},()=>[]);
+ for(const n of goal)notesByPitch[n.pitch].push(n);
+ const optionsById=new Map();
+ for(const t of goal){
+   const opts=[];
+   for(const c of candidates(t,segs,cfg,0,limit)){
+     if(allowTile&&!allowTile(c))continue;
+     const hits=simulate([{id:1,pitch:t.pitch,x:c.x,y:c.y}],segs,cfg),taken=[];
+     let valid=true,worst=0,sum=0;
+     for(const e of hits){
+       const pool=notesByPitch[t.pitch];let l=0,r=pool.length;
+       while(l<r){const mid=(l+r)>>1;if(pool[mid].d<e.d)l=mid+1;else r=mid}
+       let pick=null,delta=Infinity;
+       for(let k=Math.max(0,l-1);k<=Math.min(l,pool.length-1);k++){
+         const q=pool[k],v=Math.abs(q.d-e.d);
+         if(v<=limit+EPS&&v<delta&&!taken.some(a=>a.q.id===q.id)){pick=q;delta=v}
+       }
+       if(!pick){valid=false;break}
+       taken.push({q:pick,d:e.d});worst=Math.max(worst,delta);sum+=delta;
+     }
+     if(!valid||!taken.some(o=>o.q.id===t.id))continue;
+     const cost=-taken.length*4+worst*10+sum/taken.length+c.cost;
+     opts.push({x:c.x,y:c.y,pitch:t.pitch,taken,cost});
+   }
+   if(!opts.length)return null;
+   opts.sort((a,b)=>a.cost-b.cost);
+   optionsById.set(t.id,opts);
+ }
+ const tiles=[],matched=new Set(),beatD=new Map(),beatRefs=new Map();
+ let steps=0;
+ function dfs(idx){
+   while(idx<goal.length&&matched.has(goal[idx].id))idx++;
+   if(idx>=goal.length)return true;
+   if(++steps>budget)return false;
+   const opts=optionsById.get(goal[idx].id);
+   for(let i=0;i<opts.length;i++){
+     const opt=opts[i];
+     if(opt.taken.some(o=>matched.has(o.q.id)||(beatRefs.get(o.q.beat)>0&&Math.abs(beatD.get(o.q.beat)-o.d)>=EPS)))continue;
+     if(tiles.some(u=>overlaps(u,opt)))continue;
+     tiles.push({id:tiles.length+1,pitch:opt.pitch,x:opt.x,y:opt.y});
+     for(const o of opt.taken){
+       matched.add(o.q.id);
+       const rc=beatRefs.get(o.q.beat)||0;
+       if(!rc)beatD.set(o.q.beat,o.d);
+       beatRefs.set(o.q.beat,rc+1);
+     }
+     if(dfs(idx+1))return true;
+     tiles.pop();
+     for(const o of opt.taken){
+       matched.delete(o.q.id);
+       const rc=beatRefs.get(o.q.beat)-1;
+       if(rc<=0){beatRefs.delete(o.q.beat);beatD.delete(o.q.beat)}
+       else beatRefs.set(o.q.beat,rc);
+     }
+   }
+   return false;
+ }
+ if(!dfs(0))return null;
+ const events=simulate(tiles,segs,cfg),report=compare(goal,events,len);
+ if(report.extra.length||report.split.length||report.missing.length)return null;
+ return {tiles,segs,events,report,goal,reasons:new Map()};
+}
+
 export function arrangeOnRoute(base,path,cfg,limit=1,allowTile=null){
  const segs=Array.isArray(path)?segments(path):path.segs,goal=base.goal,len=routeLength(segs);
  if(segs.length===1){const p=freeStraight(goal,segs,cfg,{allowTile,tolerance:limit});if(p)return p}
- return arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,false)
-   ||arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,true);
+ return arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,0)
+   ||arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,1)
+   ||arrangeOnRoutePass(goal,segs,len,cfg,limit,allowTile,-1)
+   ||arrangeOnRouteDfs(goal,segs,len,cfg,limit,allowTile);
 }
 export function appendPoint(path,x,y){
  const a=path.at(-1),p=P(x,y);if(a&&a.x===x&&a.y===y)return;

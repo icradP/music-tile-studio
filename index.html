@@ -468,6 +468,14 @@
 
     <section class="ctrl-sec">
       <div class="panel-bar"><h2>速度参数</h2><strong id="beat-distance" class="meta-pill"></strong></div>
+      <div class="strategy-grid gait-switch" role="group" aria-label="步态生成模式">
+        <button id="gait-run" type="button" data-speed="19.4" class="strat-btn active">
+          <b>跑步方案</b><small>4.85 砖/秒 · 标准跑速</small>
+        </button>
+        <button id="gait-walk" type="button" data-speed="5.72" class="strat-btn">
+          <b>走路方案</b><small>1.43 砖/秒 · 省地绕圈</small>
+        </button>
+      </div>
       <div class="slider-card">
         <div class="slider-top">
           <label for="bpm">曲速</label>
@@ -478,12 +486,12 @@
       <div class="slider-card">
         <div class="slider-top">
           <label for="speed">移速 <small id="speed-bricks" class="muted-note"></small></label>
-          <span class="numeric"><input type="number" id="speed" value="19.4" min="1" max="100" step="0.1"><em>小格/s</em></span>
+          <span class="numeric"><input type="number" id="speed" value="19.4" min="1" max="100" step="0.01"><em>小格/s</em></span>
         </div>
-        <input type="range" id="speed-slider" min="4" max="40" step="0.1" value="19.4" aria-label="跑速滑块">
+        <input type="range" id="speed-slider" min="3" max="40" step="0.02" value="19.4" aria-label="移速滑块">
         <div class="speed-presets">
+          <button type="button" data-speed="5.72">走路 1.43砖/s</button>
           <button type="button" data-speed="19.4">跑步 4.85砖/s</button>
-          <button type="button" data-speed="9.7">慢走 2.43砖/s</button>
           <button type="button" data-speed="25">疾跑 6.25砖/s</button>
         </div>
       </div>

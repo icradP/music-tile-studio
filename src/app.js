@@ -21,7 +21,7 @@ import {usage} from './compact.js';
 import {autoPlanRoute} from './auto-route.js';
 import {createReview} from './review.js';
 import {prepareFull} from './full-score.js';
-import {SIZE,TILE_STEP,isAlignedTile,pitches,defaults,targets,straightPath,segments,routeLength,locate,simulate,compare,arrange,overlaps,metrics,groupOnsets} from './model.js';
+import {SIZE,TILE_STEP,RUN_SPEED,WALK_SPEED,isAlignedTile,pitches,defaults,targets,straightPath,segments,routeLength,locate,simulate,compare,arrange,overlaps,metrics,groupOnsets} from './model.js';
 import {buildDualTrack,autoChordsForScore} from './chord-track.js';
 import {transcribeAudioSamples,parseMidiBuffer,clipFromScore,cutMiddleRange,silenceMiddleRange,cropClipRange,shiftRangePitch,editPianoDocByTime,convertClipToJianpu} from './song-import.js';
 import {createTimeline} from './timeline.js';
@@ -47,7 +47,7 @@ const pianoLabels={'hear-upper':'听上谱表','hear-lower':'听下谱表','hear
 let cfg={...defaults},ex,mode='compact',customPath=[],path=[],baseScore,score,plan,lockedTiles=null;
 let restricted=false,painted=new Map(),brush='paint',stroke=null;
 let chordVoicing='arpeggio',useCustomLimits=false;
-let edit=false,selected=null,tab='tiles',history=[],originalBpm=defaults.bpm,sourceName='',playing=null,recRows=null,invalid=false,playVersion=0;
+let edit=false,selected=null,tab='tiles',history=[],originalBpm=defaults.bpm,defaultSpeed=defaults.speed,sourceName='',playing=null,recRows=null,invalid=false,playVersion=0;
 let userTradeoff=null,compactCache,compactJob,tempoJob,visitCounts=new Map(),staffMarks=new Map();
 let rawClip=null,activeClip=null,clipModified=false,importedAudio=null,timeline=null,musicBoxStrip=null,pendingConvert=false,milpRouteJob=null;
 let clipEditStack=[],originalSongSnapshot=null;
@@ -182,9 +182,14 @@ function hint(text){$('hint').textContent=text}
 
 function syncSliders(){
   if($('bpm-slider'))$('bpm-slider').value=Math.max(40,Math.min(220,cfg.bpm));
-  if($('speed-slider'))$('speed-slider').value=Math.max(4,Math.min(40,cfg.speed));
-  if($('speed-bricks'))$('speed-bricks').textContent='（'+bFmt(cfg.speed)+' 砖/秒）';
-  document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',Math.abs(Number(b.dataset.speed)-cfg.speed)<0.05));
+  if($('speed-slider'))$('speed-slider').value=Math.max(3,Math.min(40,cfg.speed));
+  const gaitLabel=Math.abs(cfg.speed-WALK_SPEED)<0.08?'走路 · ':Math.abs(cfg.speed-RUN_SPEED)<0.08?'跑步 · ':'';
+  if($('speed-bricks'))$('speed-bricks').textContent='（'+gaitLabel+bFmt(cfg.speed)+' 砖/秒）';
+  document.querySelectorAll('[data-speed]').forEach(b=>{
+    const on=Math.abs(Number(b.dataset.speed)-cfg.speed)<0.05;
+    b.classList.toggle('active',on);
+    b.setAttribute('aria-pressed',String(on));
+  });
 }
 function syncCfg(){
   for(const key of Object.keys(defaults)){
@@ -784,7 +789,7 @@ async function load(exNew,opts){
   useCustomLimits=false;$('plan-tradeoff').value=userTradeoff??(exNew.hand?'route':'timing');
   $('field-policy').value=exNew.hand?'balanced':(exNew.completeFile||exNew.imported)?'reuse':(exNew.source||exNew.pianoExample)?'balanced':(exNew.full&&exNew.compact?'shared':exNew.compact?'reuse':'balanced');
   syncPolicyPills();barIndex=0;
-  ex=exNew;cfg={...defaults,bpm:ex.bpm??(ex.full?fullData.bpm:defaults.bpm)};syncCfg();originalBpm=ex.full?fullData.bpm:cfg.bpm;sourceName=ex.name;
+  ex=exNew;cfg={...defaults,bpm:ex.bpm??(ex.full?fullData.bpm:defaults.bpm),speed:ex.speed??defaults.speed};syncCfg();originalBpm=ex.full?fullData.bpm:cfg.bpm;defaultSpeed=cfg.speed;sourceName=ex.name;
   $('score').value=ex.text;$('accompaniment').value=ex.accompaniment||'';$('thirds').checked=!!ex.thirds;
   fitMode='playable';manualKey=null;activeFit=null;
   tileTexture=opts?.texture&&Object.hasOwn(TEXTURE_MODES,opts.texture)?opts.texture:defaultTexture(ex);
@@ -802,7 +807,7 @@ async function load(exNew,opts){
   hint('点击或拖动星砖可微调摆放位置');
   rebuild(true);
   setClipFromCurrentScore(false);
-  const url=new URL(location.href);for(const k of ['duet','delay','step','library','convert','bpm'])url.searchParams.delete(k);url.searchParams.set('example',ex.id);
+  const url=new URL(location.href);for(const k of ['duet','delay','step','library','convert','bpm','speed'])url.searchParams.delete(k);url.searchParams.set('example',ex.id);
   if((wholeManifest[ex.id]||ex.completeBuiltin)&&!ex.completeFile)url.searchParams.set('edition','excerpt');else url.searchParams.delete('edition');
   if(jumpToBar&&ex.id===jumpExample)url.searchParams.set('bar',String(jumpToBar));else url.searchParams.delete('bar');
   fitParams(url);historyReplace(url);
@@ -1143,8 +1148,9 @@ function animateRun(d){
 }
 function rebuild(refit=false){
   if(ex&&!ex.times){
-    const url=new URL(location.href),atDefault=Math.abs(cfg.bpm-originalBpm)<1e-7;
+    const url=new URL(location.href),atDefault=Math.abs(cfg.bpm-originalBpm)<1e-7,atDefSpeed=Math.abs(cfg.speed-defaultSpeed)<1e-7;
     if(atDefault)url.searchParams.delete('bpm');else url.searchParams.set('bpm',String(cfg.bpm));
+    if(atDefSpeed)url.searchParams.delete('speed');else url.searchParams.set('speed',String(cfg.speed));
     if(url.href!==location.href)historyReplace(url);
   }
   stop();cancelTempo();recRows=null;
@@ -1693,7 +1699,12 @@ for(const key of Object.keys(defaults).filter(key=>$(key)))$(key).addEventListen
 });
 $('bpm-slider').oninput=e=>{$('bpm').value=e.target.value;$('bpm').dispatchEvent(new Event('input',{bubbles:true}))};
 $('speed-slider').oninput=e=>{$('speed').value=e.target.value;$('speed').dispatchEvent(new Event('input',{bubbles:true}))};
-document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{$('speed').value=b.dataset.speed;$('speed').dispatchEvent(new Event('input',{bubbles:true}))});
+document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{
+  $('speed').value=b.dataset.speed;
+  $('speed').dispatchEvent(new Event('input',{bubbles:true}));
+  const sp=Number(b.dataset.speed);
+  hint(Math.abs(sp-WALK_SPEED)<0.08?'已切换为走路方案（1.43 砖/秒），已重排路线与星砖':Math.abs(sp-RUN_SPEED)<0.08?'已切换为跑步方案（4.85 砖/秒），已重排路线与星砖':'已按当前移速重排路线与星砖');
+});
 
 // Multi-format Song Import
 $('import-whole').onclick=()=>$('whole-file').click();
@@ -1761,7 +1772,7 @@ $('file').onchange=async()=>{
 
 $('examples').onclick=()=>{
   const card=e=>'<button class="example '+(ex?.id===e.id||ex?.full&&e.full?'current':'')+'" type="button" data-ex="'+esc(e.id)+'"><span class="ex-title"><b>'+esc(e.name)+'</b><em>'+esc(e.tag)+'</em></span><small>'+esc(e.description)+'</small></button>';
-  modal('曲目库',(wholeLibraryNotice?'<p class="library-notice">'+esc(wholeLibraryNotice)+'</p>':'')+'<label class="library-search" for="library-query">'+icon('search',16)+'<input id="library-query" type="search" placeholder="搜索曲名、作曲或别名，例如：鸟之诗 / 三轮学 / 诀别书 / Luv(sic)" /></label><div id="library-results"></div>','is-library');
+  modal('曲目库',(wholeLibraryNotice?'<p class="library-notice">'+esc(wholeLibraryNotice)+'</p>':'')+'<label class="library-search" for="library-query">'+icon('search',16)+'<input id="library-query" type="search" placeholder="搜索曲名、作曲或别名，例如：团子大家族 / 鸟之诗 / 三轮学 / 诀别书 / Luv(sic)" /></label><div id="library-results"></div>','is-library');
   const paint=()=>{
     const wholeInfo=e=>wholeManifest[e.id]||(e.completeBuiltin?{measures:e.pianoDocument.measures.length,edition:e.edition,staffInfo:'两个记录声部 · '+e.pianoDocument.notes.length+' 音'}:null);
     const filter=titleKey($('library-query').value),extra=savedSongs.filter(e=>!e.workId&&!Object.values(wholeManifest).some(a=>a.sha256===e.fileHash)),found=[...extra,...examples.map(e=>{const info=wholeInfo(e);return info?{...e,tag:'整曲 · '+info.measures+' 小节',description:info.edition+' · '+info.staffInfo}:(savedSongs.find(v=>v.workId===e.id)||e)})].filter(e=>[e.name,e.id,e.credit,e.edition,...(e.aliases||[])].some(n=>n&&titleKey(n).includes(filter)));
@@ -1806,16 +1817,19 @@ if(pianoDoc&&(entryQuery.has('fit')||entryQuery.has('key'))){
  applyPianoRange(pianoFrom,pianoTo);const u=new URL(location.href);fitParams(u);historyReplace(u);
 }
 const initialDuet=entryQuery.get('duet'),initialConversion=entryQuery.get('convert');
-const linkBpm=Number(entryQuery.get('bpm'));
+const linkBpm=Number(entryQuery.get('bpm')),linkSpeed=Number(entryQuery.get('speed'));
 if(!ex?.times&&linkBpm>=20&&linkBpm<=400){
   cfg.bpm=linkBpm;syncCfg();const url=new URL(location.href);url.searchParams.set('bpm',String(linkBpm));historyReplace(url);
+}
+if(!ex?.times&&linkSpeed>=1&&linkSpeed<=100){
+  cfg.speed=linkSpeed;syncCfg();const url=new URL(location.href);url.searchParams.set('speed',String(linkSpeed));historyReplace(url);
 }
 if(['solo','dual'].includes(initialConversion))conversion=initialConversion;
 if(conversion!=='source'||Object.hasOwn(DUET_MODES,initialDuet)&&initialDuet!=='source'){
   $('duet-mode').value=conversion==='solo'?'source':Object.hasOwn(DUET_MODES,initialDuet)?initialDuet:'arpeggio';
   for(const [id,key] of [['duet-delay','delay'],['duet-step','step']])if(Number.isFinite(beatValue(entryQuery.get(key))))$(id).value=entryQuery.get(key);
   applyDuetChoice(true,true);
-}else if(cfg.bpm===linkBpm)rebuild(true);
+}else if(cfg.bpm===linkBpm||cfg.speed===linkSpeed)rebuild(true);
 if(initPage)goPage(Number(initPage));
 else if(entryQuery.has('bar'))goPage(3);
 else goPage(1);

@@ -1121,6 +1121,7 @@ textarea[readonly] { background-color: #f4efe1; color: var(--ink-soft); }
   gap: 7px;
   margin-bottom: 9px;
 }
+.gait-switch { margin-top: 2px; margin-bottom: 10px; }
 .strat-btn {
   display: flex;
   flex-direction: column;

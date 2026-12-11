@@ -196,6 +196,25 @@ try{
  assert.match(await txt('#compact-overview'),/16 → 6 块/);
  await shot('page2-strategy');
 
+ // Calibrated walking gait (1.43 bricks/s = 5.72 cells/s) vs running gait (4.85 bricks/s = 19.4 cells/s)
+ // and CLANNAD Dango Daikazoku multi-ring cyclic loop reuse
+ await sample('dango-daikazoku');await page(2);await compactReady();
+ assert.equal(await js('Number(document.querySelector("#speed").value)'),5.72);
+ assert.equal(await js('document.querySelector("#gait-walk").classList.contains("active")'),true);
+ assert.match(await txt('#speed-bricks'),/走路 · 1\.43 砖\/秒/);
+ assert.match(await txt('#status'),/116 \/ 116 · 58 砖/);
+ assert.match(await txt('#compact-overview'),/多环循环绕圈/);
+ assert.match(await txt('#compact-overview'),/116 → 58 块/);
+ await click('#gait-run');await compactReady();
+ assert.equal(await js('Number(document.querySelector("#speed").value)'),19.4);
+ assert.equal(await js('document.querySelector("#gait-run").classList.contains("active")'),true);
+ assert.match(await txt('#speed-bricks'),/跑步 · 4\.85 砖\/秒/);
+ assert.match(await txt('#status'),/116 \/ 116/);
+ await click('#gait-walk');await compactReady();
+ assert.match(await txt('#status'),/116 \/ 116 · 58 砖/);
+ await shot('page2-dango-walk');
+ console.log('✓ 走路方案 (1.43 砖/秒) / 跑步方案 (4.85 砖/秒) 切换与《团子大家族》多环循环绕圈复用验证通过');
+
  // Region paint uses whole brick cells, including negative coordinates.
  await sample('straight');await page(1);await fill('#score','1 2 1');await page(2);await click('#custom');await nap(90);
  assert.equal(await js('document.querySelector("#edit").hidden'),false);

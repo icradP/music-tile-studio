@@ -2,7 +2,7 @@ import {timedToken} from './note-duration.js';
 // Model units: integer tile origins, continuous grid distance and seconds.
 import {BODY_SIZE,BODY_HALF,bodyOnPlate} from './runner.js';
 export {BODY_SIZE} from './runner.js';
-export const SIZE=4, TILE_STEP=2, EPS=1e-7;
+export const SIZE=4, TILE_STEP=2, RUN_SPEED=19.4, WALK_SPEED=5.72, EPS=1e-7;
 export const snapTile=v=>(Math.round(v/TILE_STEP)*TILE_STEP)+0;
 export const ceilTile=v=>(Math.ceil((v-EPS)/TILE_STEP)*TILE_STEP)+0;
 export const floorTile=v=>(Math.floor((v+EPS)/TILE_STEP)*TILE_STEP)+0;
@@ -13,7 +13,7 @@ export const pitches = [
   ['7','B4','#b9a7ef',493.8833],["1'",'C5','#ebaad1',523.2511]
 ];
 export const tileMidi=Object.freeze([60,62,64,65,67,69,71,72]);
-export const defaults={speed:19.4,bpm:116.4,width:BODY_SIZE,edge:0,cooldown:0,retrigger:true,voices:0};
+export const defaults={speed:RUN_SPEED,bpm:116.4,width:BODY_SIZE,edge:0,cooldown:0,retrigger:true,voices:0};
 export function parseScore(text) {
   let beat=0,last=null;
   const notes=[], errors=[],cuts=[0];

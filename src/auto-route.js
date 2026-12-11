@@ -14,7 +14,7 @@ import {quietTail} from './quiet-tail.js';
 import {compileLand,rasterizeRegion} from './land.js';
 import {searchBoard} from './board-search.js';
 import {cleanPath,checkedPlan,complete,improveWalk,refineCorridors} from './route-improve.js';
-import {loopExitPaths,evenSweeps} from './loop-exit.js';
+import {loopExitPaths,chainedLoopPaths,evenSweeps} from './loop-exit.js';
 
 const signature=g=>g.map(t=>t.pitch).sort((a,b)=>a-b).join('.');
 
@@ -44,7 +44,7 @@ export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=
  const stepSize=1;
  const scales=totalLen>600?[0.9,1.25]:[0.85,1.05,1.35,1.75];
 
- for(const laneGap of [12,16]){
+ for(const laneGap of (minRun<=4&&totalLen<=240?[8,12,16]:[12,16])){
    if(laneGap<minRun)continue;
    const idealSquare=Math.sqrt(totalLen*laneGap*1.25);
    const widths=scales.map(scale=>Math.round(idealSquare*scale));
@@ -172,7 +172,8 @@ export function autoPlanRoute(score,cfg,options={}){
    const audit=handAudit(score,cfg,base),issues=customLimits?violations(audit,customLimits):[];
    return {region,name:issues.length?'静音直线（参考预览，超出限制）':'静音直线',strategy,feasible:!issues.length,status:issues.length?'unknown':'feasible',issues,limits:customLimits,path:basePath,plan:base,baseline,stats:baseline,handStats:audit,phrases:[]};
  }
- const minRun=customLimits?customLimits.minRun:(strategy==='wide'?12:strategy==='reuse'?4:8);
+ const walkMode=cfg.speed<=8.5;
+ const minRun=customLimits?customLimits.minRun:(strategy==='wide'?(walkMode?8:12):walkMode?2:strategy==='reuse'?4:8);
  const totalLen=Math.max(basePath[1].x,Math.ceil(gs.at(-1)[0].d)+4);
  let partial=null;
  const cache=new Set();
@@ -273,8 +274,13 @@ export function autoPlanRoute(score,cfg,options={}){
    }
  }
 
- if(gs.length<=180)for(const path of loopExitPaths(base.goal,cfg,totalLen)){
-   const p=arrangeOnRoute(base,path,cfg,WINDOW);if(p)admit(path,p,'循环后分支退出');
+ if(gs.length<=180){
+   for(const path of chainedLoopPaths(base.goal,cfg,totalLen)){
+     const p=arrangeOnRoute(base,path,cfg,WINDOW,land?.tile);if(p)admit(path,p,'多环循环绕圈',{shared:true});
+   }
+   for(const path of loopExitPaths(base.goal,cfg,totalLen)){
+     const p=arrangeOnRoute(base,path,cfg,WINDOW,land?.tile);if(p)admit(path,p,'循环绕圈复用',{shared:true});
+   }
  }
 
  // 6. Cross-bar dense shared tile field (when strategy is 'shared' or 'reuse')
@@ -314,7 +320,8 @@ export function autoPlanRoute(score,cfg,options={}){
      return tileRatio*5.2 + spanRatio*0.65 + aspectPenalty*0.55 + (s.siteArea/Math.max(1,baseline.siteArea))*0.25 + shortPenalty + straightPenalty*0.5 + s.turns*0.002;
    }
    if(strategy==='wide'){
-     const tooTight=c.minSeg<12?(12-c.minSeg)*0.9:0;
+     const minWide=walkMode?8:12;
+     const tooTight=c.minSeg<minWide?(minWide-c.minSeg)*0.9:0;
      return tooTight + tileRatio*1.1 + spanRatio*0.85 + s.turns*0.018 + straightPenalty;
    }
    // 'balanced': compact 2D shape + reasonable turns + tile reuse bonus

@@ -1,12 +1,22 @@
 import {pianoRepertoire} from './library-scores.js';
 import {recordingTiles,recordingPath,relativeTimes} from './recording.js';
-import {P,parseScore} from './model.js';
+import {P,WALK_SPEED,parseScore} from './model.js';
 const existingExamples=[
  {id:'valley',name:'山谷练习曲',tag:'折线示例',description:'沿两处直角转弯跑完八个音，观察同一旋律如何展开。',text:'1 2 3 5 | 6 5 3 2',path:[P(4,6),P(36,6),P(36,18),P(2,18)]},
  {id:'twinkle',name:'小星星',tag:'童谣 · 12 小节',description:'C 大调单旋律。开头四小节在结尾重现，可以对照两段的踩砖顺序。',bpm:97,compact:true,hand:true,
   text:['1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 -',
         '5 5 4 4 | 3 3 2 - | 5 5 4 4 | 3 3 2 -',
         '1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 -'].join(' |\n')},
+ {id:'dango-daikazoku',name:'团子大家族 · CLANNAD',aliases:['CLANNAD','だんご大家族','Dango Daikazoku','团子大家族','漫步循环'],tag:'走路循环 · 多环复用',
+  description:'按实测走速 1.43 砖/秒编排，副歌与主歌各自绕方环两圈复用，也可切回跑步方案对比占地。',bpm:85.8,speed:WALK_SPEED,compact:true,hand:true,
+  text:[
+    '3/2 2/2 | 5 5 6 6 | 7 5 2 3/2 2/2 | 5 5 6 6 | 7 6 5 3/2 2/2',
+    '5 5 6 6 | 7 5 2 3/2 2/2 | 5 5 6 6 | 7 6 5 - - -',
+    '2/2 3/2 5/2 6/2 6 6 | 5/2 6/2 5/2 3/2 2 - | 2/2 3/2 5/2 6/2 6 6 | 5/2 6/2 5/2 3/2 5 -',
+    '2/2 3/2 5/2 6/2 6 6 | 5/2 6/2 5/2 3/2 2 - | 2/2 3/2 5/2 6/2 6 6 | 5/2 6/2 5/2 3/2 5 - | 0 0 0 0',
+    '3/2 2/2 | 5 5 6 6 | 7 5 2 3/2 2/2 | 5 5 6 6 | 7 6 5 3/2 2/2',
+    '5 5 6 6 | 7 5 2 3/2 2/2 | 5 5 6 6 | 7 6 5 -'
+  ].join(' |\n')},
  {id:'brahms-lullaby',name:'勃拉姆斯摇篮曲 · 八音盒原域',aliases:['Wiegenlied','Brahms Lullaby','摇篮曲','8 note music box'],tag:'八音盒原域 · C4–C5',
   description:'经典八音盒母曲，全曲 16 小节恰好完整落在 C4–C5 八音内零折叠，默认开启八音盒错位拨音与分解和弦。',bpm:82,compact:true,musicBox:true,
   text:[
