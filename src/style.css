@@ -2006,6 +2006,18 @@ body[data-arranged] #chord-stickers, body[data-arranged] #accompaniment, body[da
 body[data-arranged] #clear-chord, body[data-arranged] #auto-chord, body[data-arranged] #voicing-modes { display: none; }
 
 /* ==================== Left & Right Collapsible Floating Drawer Cards ==================== */
+.grid-lock-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 10px;
+  padding: 7px 10px;
+  background: var(--butter-tint);
+  border: 1.5px solid #ead292;
+  border-radius: 14px;
+}
+.grid-lock-row .check-pill { flex: none; }
+#grid-lock-note { font-size: 11.5px; line-height: 1.5; padding-top: 2px; }
 .pill-btn.accent-net {
   background: var(--clover-tint);
   border-color: #7dc08e;

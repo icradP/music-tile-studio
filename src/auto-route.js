@@ -387,7 +387,9 @@ export function autoPlanRoute(score,cfg,options={}){
    return 0;
  };
  const strategyRank=(a,b)=>runSafetyRank(a,b)||(explicitKey?a.stats[explicitKey]-b.stats[explicitKey]:0)||scoreCandidate(a)-scoreCandidate(b);
- const reuseBoundMs=(gs.length>80?WINDOW:1)*1000/cfg.speed+1e-3;
+ // Tolerance tier in ms. One cell is 52 ms running but 175 ms walking, so walking
+ // caps the tier at 60 ms: an exact layout beats a smaller-but-off-beat one.
+ const reuseBoundMs=Math.min((gs.length>80?WINDOW:1)*1000/cfg.speed,walkMode?60:Infinity)+1e-3;
  const rank=(a,b)=>{
    if(options.preference==='route')return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
    if(strategy==='wide'||((strategy==='reuse'||strategy==='shared')&&(a.stats.reused>0||b.stats.reused>0))){

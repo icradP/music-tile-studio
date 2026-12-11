@@ -227,6 +227,22 @@ try{
  assert.match(await txt('#compact-overview'),/拐弯零(踩砖|双音)/);
  await click('#gait-walk');await compactReady();
  assert.match(await txt('#status'),/116 \/ 116 · 58 砖/);
+ assert.match(await txt('#grid-lock-note'),/锁拍 85\.8 BPM：八分音符 = 半砖/);
+ // Twinkle (97 BPM) switched to walking locks to 85.8 BPM and plays with zero onset error; back to running restores 97.
+ await sample('twinkle');await page(2);await compactReady();
+ await click('#gait-walk');await compactReady();
+ assert.equal(await js('Number(document.querySelector("#bpm").value)'),85.8);
+ assert.match(await txt('#grid-lock-note'),/原 97 BPM/);
+ assert.match(await txt('#compact-overview'),/最大偏差 0 ms/);
+ await click('#gait-run');await compactReady();
+ assert.equal(await js('Number(document.querySelector("#bpm").value)'),97);
+ await click('#gait-walk');await compactReady();
+ await click('#grid-lock');await compactReady();
+ assert.equal(await js('Number(document.querySelector("#bpm").value)'),97);
+ assert.match(await txt('#grid-lock-note'),/未锁拍/);
+ await click('#grid-lock');await compactReady();
+ await click('#gait-run');await compactReady();
+ await sample('dango-daikazoku');await page(2);await compactReady();
  await shot('page2-dango-walk');
  console.log('✓ 走路方案 (1.43 砖/秒) / 跑步方案 (4.85 砖/秒) 切换与《团子大家族》多环循环绕圈复用验证通过');
 
@@ -537,7 +553,8 @@ try{
  for(let i=0;i<80&&!(await js('document.querySelectorAll("#net-search-results .net-song-card").length>0'));i++)await nap(30);
  await fill('#net-search-input','星露谷');
  await js('document.querySelector("#net-search-form").requestSubmit()');
- for(let i=0;i<80&&!(await txt('#net-search-results')).includes('星露谷春之牧场');i++)await nap(30);
+ for(let i=0;i<400&&!(await txt('#net-search-results')).includes('星露谷春之牧场');i++)await nap(30);
+ assert.match(await txt('#net-search-results'),/星露谷春之牧场/);
  await click('#net-search-results [data-net-idx="0"]');
  for(let i=0;i<160&&!(await js('document.body.dataset.page==="2" && document.querySelector("#score-name")?.textContent?.includes("星露谷春之牧场")'));i++)await nap(35);
  await compactReady();

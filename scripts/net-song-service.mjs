@@ -15,12 +15,13 @@ const CURATED_HOT=[
   {source:'sky',id:'Songs/Chinese/Q/千与千寻 _~{[#v2]}~_.txt',title:'千与千寻 · 永远同在',category:'cn',badge:'吉卜力 · 双轨完整版',size:12099,hot:96},
   {source:'sky',id:'Songs/Chinese/W/我不曾忘记(原神).txt',title:'我不曾忘记 · 原神兰那罗之歌',category:'cn',badge:'游戏原声 · 完整双轨',size:48759,hot:95},
   {source:'builtin',id:'stardew-spring',title:'星露谷春之牧场 · Stardew Overture',category:'global',badge:'田园原声 · 双轨完整版',hot:94.5},
-  {source:'bitmidi',id:'104765',title:'邻家的龙猫 · Tonari no Totoro',category:'global',badge:'吉卜力 MIDI · 2.5万播放',plays:6523,hot:94},
-  {source:'musetrainer',id:'Chopin_Nocturne_Op._9_No._2.mxl',title:'肖邦降 E 大调夜曲 Op.9 No.2',category:'piano',badge:'双谱表钢琴 · 完整 MXL',hot:93},
-  {source:'musetrainer',id:'Turkish_March_Mozart.mxl',title:'土耳其进行曲 · 莫扎特',category:'piano',badge:'双谱表钢琴 · 完整 MXL',hot:92},
-  {source:'musetrainer',id:'Clair_de_Lune.mxl',title:'月光 · 德彪西 Clair de Lune',category:'piano',badge:'双谱表钢琴 · 完整 MXL',hot:91},
-  {source:'musetrainer',id:'Moonlight_Sonata_1st_Movement.mxl',title:'月光奏鸣曲第一乐章 · 贝多芬',category:'piano',badge:'双谱表钢琴 · 完整 MXL',hot:90},
-  {source:'bitmidi',id:'113163',title:'塞尔达传说主题曲 · Zelda Overworld',category:'global',badge:'游戏 MIDI · 热门精选',plays:9800,hot:89}
+  {source:'musetrainer',id:'Chopin_-_Nocturne_Op_9_No_2_E_Flat_Major.mxl',title:'肖邦降 E 大调夜曲 Op.9 No.2',category:'piano',badge:'双谱表钢琴 · 完整 MXL',hot:93},
+  {source:'musetrainer',id:'WA_Mozart_Marche_Turque_Turkish_March_fingered.mxl',title:'土耳其进行曲 · 莫扎特',category:'piano',badge:'双谱表钢琴 · 完整 MXL',hot:92},
+  {source:'musetrainer',id:'Clair_de_Lune__Debussy.mxl',title:'月光 · 德彪西 Clair de Lune',category:'piano',badge:'双谱表钢琴 · 完整 MXL',hot:91},
+  {source:'musetrainer',id:'Sonate_No._14_Moonlight_1st_Movement.mxl',title:'月光奏鸣曲第一乐章 · 贝多芬',category:'piano',badge:'双谱表钢琴 · 完整 MXL',hot:90},
+  {source:'musetrainer',id:'Erik_Satie_-_Gymnopedie_No.1.mxl',title:'裸体舞曲第一号 · 萨蒂',category:'piano',badge:'双谱表钢琴 · 完整 MXL',hot:89.5},
+  {source:'bitmidi',id:'104765',title:'邻家的龙猫 · Tonari no Totoro',category:'global',badge:'多轨编曲 MIDI · 自动量化',plays:6523,hot:89},
+  {source:'bitmidi',id:'68140',title:'塞尔达传说主题曲 · Zelda Overworld',category:'global',badge:'游戏 MIDI · 5.2万播放 · 自动量化',plays:52025,hot:88.5}
 ];
 
 let skyCache={at:0,items:null,pending:null};
@@ -110,7 +111,7 @@ async function searchBitMidi(query){
         id:String(item.id),
         title:rawName,
         category:'global',
-        badge:'全球 MIDI · '+pop,
+        badge:'多轨编曲 MIDI · 自动提取主旋律 · '+pop,
         plays
       };
     });
@@ -167,16 +168,17 @@ export async function searchNetSongs(query='',category='all'){
   const curatedMatches=CURATED_HOT
     .filter(x=>(cat==='all'||x.category===cat)&&tokens.every(t=>norm(x.title+' '+x.id).includes(t)));
 
-  // Interleave results across active sources for balanced discovery
+  // Clean notated sources first (Sky sheets are gridded, MuseTrainer is engraved piano);
+  // BitMidi files are multi-instrument band arrangements and go last.
   const merged=[],seen=new Set();
   const push=x=>{const k=x.source+':'+x.id;if(!seen.has(k)){seen.add(k);merged.push(x)}};
   for(const x of curatedMatches)push(x);
-  const maxLen=Math.max(skyMatches.length,bitList.length,museMatches.length);
+  const maxLen=Math.max(skyMatches.length,museMatches.length);
   for(let i=0;i<maxLen&&merged.length<28;i++){
     if(i<skyMatches.length)push(skyMatches[i]);
     if(i<museMatches.length)push(museMatches[i]);
-    if(i<bitList.length)push(bitList[i]);
   }
+  for(const x of bitList){if(merged.length>=32)break;push(x)}
 
   const data={query:q,category:cat,results:merged,curated:false};
   if(searchMemo.size>120)searchMemo.clear();
@@ -206,6 +208,46 @@ function buildMidiTrack(events,endTick){
   new DataView(out.buffer).setUint32(4,bytes.length,false);
   out.set(bytes,8);
   return out;
+}
+
+// Recover the sheet's real column period. The declared bpm is often rounded
+// (e.g. 310 -> 193.5 ms while notes sit on 192.5 ms), which makes onsets
+// drift off the beat over a long song. Fit period + least-squares refine.
+function estimateColumn(times,declared){
+  const t0=times[0],N=times.length;
+  const fitAt=p=>{let hit=0;for(const t of times){const x=(t-t0)/p;if(Math.abs(x-Math.round(x))<0.12)hit++}return hit/N};
+  // Progressive least squares: refine on the first notes, then double the window.
+  const refine=p0=>{
+    let p=p0;
+    for(let n=Math.min(N,8);;n=Math.min(N,n*2)){
+      let num=0,den=0;
+      for(let i=0;i<n;i++){const d=times[i]-t0,k=Math.round(d/p);num+=k*d;den+=k*k}
+      if(den)p=num/den;
+      if(n===N)break;
+    }
+    return p;
+  };
+  let best=null;
+  for(const base of [declared,declared/2,declared/3]){
+    const p=refine(base),hit=fitAt(p);
+    if(!best||hit>best.hit+1e-9)best={p,hit};
+    if(best.hit>=0.995)break;
+  }
+  if(!best||best.hit<0.9)return null;
+  return {period:best.p,fit:best.hit,index:times.map(t=>Math.round((t-t0)/best.p))};
+}
+
+// Choose columns per quarter: 16th-note grid must hold, tempo nearest 90 BPM.
+function chooseColumnsPerQuarter(index,period){
+  const opts=[];
+  for(let k=1;k<=24;k++){
+    const bpm=60000/(k*period);if(bpm<55||bpm>160)continue;
+    const on16=index.filter(i=>(i*4)%k===0).length/index.length;
+    opts.push({k,bpm,on16});
+  }
+  if(!opts.length)return null;
+  const top=Math.max(...opts.map(o=>o.on16));
+  return opts.filter(o=>o.on16>=top-0.03).sort((a,b)=>Math.abs(Math.log2(a.bpm/90))-Math.abs(Math.log2(b.bpm/90)))[0];
 }
 
 // Pure JS converter from SkyStudio JSON/TXT sheet (UTF-8 or UTF-16) to a 2-track Type-1 Standard MIDI File.
@@ -241,6 +283,19 @@ export function skySheetToMidi(rawBuf){
   const t0=rawNotes[0].timeMs;
   const multiLane=rawNotes.some(n=>n.lane>=2);
 
+  // Snap each attack to its exact column, and derive the real tempo from the grid.
+  const uniqTimes=[...new Set(rawNotes.map(n=>n.timeMs))];
+  const col=estimateColumn(uniqTimes,60000/rawBpm);
+  const cpq=col&&chooseColumnsPerQuarter(col.index,col.period);
+  let tickOf,qBpmFinal=qBpm,usPQ=usPerQuarter,gridded=false;
+  if(col&&cpq){
+    const colIndex=new Map(uniqTimes.map((t,i)=>[t,col.index[i]]));
+    tickOf=ms=>Math.round((colIndex.get(ms)??Math.round((ms-t0)/col.period))*ppq/cpq.k);
+    qBpmFinal=Math.round(cpq.bpm*10)/10;usPQ=Math.round(60_000_000/qBpmFinal);gridded=true;
+  }else{
+    tickOf=ms=>Math.max(0,Math.round(((ms-t0)*1000/usPerQuarter)*ppq));
+  }
+
   // Group near-simultaneous attacks (<= 18ms) to assign clean melody (hand 0) vs backing (hand 1) when single-lane
   const groups=[];
   for(const n of rawNotes){
@@ -251,10 +306,10 @@ export function skySheetToMidi(rawBuf){
   for(let gi=0;gi<groups.length;gi++){
     const g=groups[gi];
     g.sort((a,b)=>b.midi-a.midi);
-    const nextGroupMs=gi+1<groups.length?groups[gi+1][0].timeMs:g[0].timeMs+60_000/qBpm;
-    const gapTicks=Math.round(((nextGroupMs-g[0].timeMs)*1000/usPerQuarter)*ppq);
+    const nextTick=gi+1<groups.length?tickOf(groups[gi+1][0].timeMs):tickOf(g[0].timeMs)+ppq;
+    const tick=Math.max(0,tickOf(g[0].timeMs));
+    const gapTicks=nextTick-tick;
     const durTicks=Math.max(Math.round(ppq*0.25),Math.min(Math.round(ppq*1.5),gapTicks>20?gapTicks-8:Math.round(ppq*0.5)));
-    const tick=Math.max(0,Math.round(((g[0].timeMs-t0)*1000/usPerQuarter)*ppq));
 
     g.forEach((n,idxInChord)=>{
       const hand=multiLane?(n.lane===1?0:1):(idxInChord===0?0:1);
@@ -269,7 +324,7 @@ export function skySheetToMidi(rawBuf){
   const activeHands=hands.filter(h=>h.length>0);
   const endTick=Math.max(ppq,...activeHands.flatMap(h=>h.map(e=>e.tick)));
   const metaEvents=[
-    {tick:0,prio:0,midi:0,msg:[0xff,0x51,0x03,(usPerQuarter>>16)&0xff,(usPerQuarter>>8)&0xff,usPerQuarter&0xff]},
+    {tick:0,prio:0,midi:0,msg:[0xff,0x51,0x03,(usPQ>>16)&0xff,(usPQ>>8)&0xff,usPQ&0xff]},
     {tick:0,prio:0,midi:0,msg:[0xff,0x58,0x04,0x04,0x02,0x18,0x08]}
   ];
   const tracks=[buildMidiTrack(metaEvents,endTick),...activeHands.map(h=>buildMidiTrack(h,endTick))];
@@ -283,7 +338,7 @@ export function skySheetToMidi(rawBuf){
   dv.setUint16(12,ppq,false);
   let pos=14;
   for(const tr of tracks){out.set(tr,pos);pos+=tr.length}
-  return {midi:out,title:String(doc.name||'在线乐谱').trim(),bpm:qBpm,noteCount:rawNotes.length};
+  return {midi:out,title:String(doc.name||'在线乐谱').trim(),bpm:qBpmFinal,noteCount:rawNotes.length,gridded,gridFit:col?.fit??0};
 }
 
 function isBlockedHost(hostname){

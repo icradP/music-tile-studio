@@ -7,6 +7,7 @@ import {icon} from './icons.js';
 import {listProjects,getProject,saveProject,deleteProject,formatProjectTime} from './project-store.js';
 import {parseMidiBuffer} from './song-import.js';
 import {readPianoFile} from './piano-score.js';
+import {quantizeDocument} from './rhythm-grid.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HOT_TAGS=['','晴天','起风了','青花瓷','大鱼','千与千寻','原神','Totoro','Zelda','Clair de Lune'];
@@ -352,13 +353,16 @@ export function initSideDrawers(ctx){
         doc=parsed.pianoDocument;
       }
       if(!doc?.notes?.length)throw Error('该曲谱未解析出有效音符，请换选同曲其他版本');
+      // Performed MIDI (human timing) is snapped to its grid; notated scores are left untouched.
+      const q=quantizeDocument(doc);doc=q.doc;
+      const qualityText='节奏规整度 '+Math.round(q.quality.regular*100)+'%'+(q.quantized?'，已自动量化':'');
       doc.title=title;
 
       const autoGoto2=$('net-auto-goto2')?$('net-auto-goto2').checked:true;
       setRightOpen(false);
       await ctx.onImportNetworkSong({file,doc,title,autoGoto2});
       await handleSaveProject(true,true);
-      if(statusEl)statusEl.textContent='已导入「'+title+'」（'+doc.measures.length+' 小节 / '+doc.notes.length+' 音）';
+      if(statusEl)statusEl.textContent='已导入「'+title+'」（'+doc.measures.length+' 小节 / '+doc.notes.length+' 音 · '+qualityText+'）';
       ctx.hint?.('已导入「'+title+'」并自动生成二维星砖路线');
     }catch(err){
       const msg=err?.message||'在线导入未完成';

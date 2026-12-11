@@ -31,6 +31,7 @@ import {enhanceAllMenus,closeMenus} from './select-menu.js';
 import {createMap} from './map.js';
 import {ensureSkeleton,seedSerpentineSkeleton,fitSkeletonLength,appendSkeletonPoint,removeSkeletonNode} from './route-skeleton.js';
 import {initSideDrawers} from './side-drawers.js';
+import {chooseGridTempo,snapScoreToGrid} from './rhythm-grid.js';
 import * as audio from './sound.js';
 
 const $=id=>document.getElementById(id);
@@ -52,6 +53,10 @@ let edit=false,selected=null,tab='tiles',history=[],originalBpm=defaults.bpm,def
 let userTradeoff=null,compactCache,compactJob,tempoJob,visitCounts=new Map(),staffMarks=new Map();
 let rawClip=null,activeClip=null,clipModified=false,importedAudio=null,timeline=null,musicBoxStrip=null,pendingConvert=false,milpRouteJob=null;
 let clipEditStack=[],originalSongSnapshot=null;
+// Half-brick rhythm lock: at walking speed one lattice step is 350 ms, so pick a tempo
+// whose rhythm lands on even cells (eighth = half brick -> 85.8 BPM). On by default for walking.
+const gridLock={walk:true,run:false};
+let bpmBeforeLock=null,lockInfo=null;
 
 function syncConvertBtnLabel(){
   if(!$('convert-btn'))return;
@@ -199,6 +204,36 @@ function syncCfg(){
   $('conv-bpm').value=cfg.bpm;
   timeline?.setBpm(cfg.bpm);
   syncSliders();
+}
+
+const gridLockActive=()=>!ex?.times&&(cfg.speed<=8.5?gridLock.walk:gridLock.run);
+// Called at the top of rebuild(): pick the lattice-exact tempo from the written onsets.
+function applyGridLockTempo(){
+  lockInfo=null;
+  const notes=baseScore?.notes;
+  if(gridLockActive()&&notes?.length){
+    const prefer=bpmBeforeLock??cfg.bpm;
+    const pick=chooseGridTempo(notes,cfg.speed,prefer);
+    if(pick){
+      if(bpmBeforeLock===null)bpmBeforeLock=cfg.bpm;
+      if(Math.abs(cfg.bpm-pick.bpm)>1e-6){cfg.bpm=pick.bpm;syncCfg()}
+      lockInfo={...pick,from:bpmBeforeLock};
+      return;
+    }
+  }
+  if(bpmBeforeLock!==null){cfg.bpm=bpmBeforeLock;bpmBeforeLock=null;syncCfg()}
+}
+function syncGridLockNote(){
+  const el=$('grid-lock-note'),box=$('grid-lock');if(!el)return;
+  const walking=cfg.speed<=8.5,stepMs=Math.round(TILE_STEP*1000/cfg.speed);
+  if(box){box.checked=walking?gridLock.walk:gridLock.run;box.disabled=!!ex?.times}
+  if(lockInfo){
+    const unit=TILE_STEP/lockInfo.cpb;
+    const name=Math.abs(unit-.5)<1e-9?'八分音符':Math.abs(unit-.25)<1e-9?'十六分音符':Math.abs(unit-1)<1e-9?'四分音符':Math.abs(unit-1/3)<1e-9?'三连音八分':'每 '+fmt(unit,3)+' 拍';
+    const r=lockInfo.report||{};
+    const changes=[r.moved?'挪位 '+r.moved+' 处':'',r.merged?'并拍 '+r.merged+' 处':'',r.thinned?'减伴奏 '+r.thinned+' 音':'',r.dropped?'舍弃 '+r.dropped+' 音':''].filter(Boolean).join('，');
+    el.textContent='锁拍 '+fmt(lockInfo.bpm,2)+' BPM：'+name+' = 半砖（'+stepMs+' ms）'+(Math.abs(lockInfo.from-lockInfo.bpm)>.05?'，原 '+fmt(lockInfo.from,1)+' BPM':'')+(changes?' · '+changes:' · 节奏零偏差');
+  }else el.textContent=walking?'未锁拍：步行时半砖 = '+stepMs+' ms，起音最多偏 '+Math.round(stepMs/2)+' ms':'半砖 = '+stepMs+' ms，按谱速编排';
 }
 
 // Timeline integration (DAW Zoom / Scrub / Fine Trim + OpenNBS Piano-Roll Note Editor)
@@ -793,7 +828,7 @@ async function load(exNew,opts){
   const nextSpeed=exNew.speed??defaults.speed;
   $('field-policy').value=exNew.hand?'balanced':(exNew.completeFile||exNew.imported)?'reuse':(exNew.source||exNew.pianoExample)?'balanced':(exNew.full&&exNew.compact?'shared':(exNew.compact&&(nextSpeed<=8.5||exNew.id==='loop-reuse'||exNew.id==='harmony-reuse'))?'reuse':'balanced');
   syncPolicyPills();barIndex=0;
-  ex=exNew;cfg={...defaults,bpm:ex.bpm??(ex.full?fullData.bpm:defaults.bpm),speed:ex.speed??defaults.speed};syncCfg();originalBpm=ex.full?fullData.bpm:cfg.bpm;defaultSpeed=cfg.speed;sourceName=ex.name;
+  ex=exNew;cfg={...defaults,bpm:ex.bpm??(ex.full?fullData.bpm:defaults.bpm),speed:ex.speed??defaults.speed};bpmBeforeLock=null;syncCfg();originalBpm=ex.full?fullData.bpm:cfg.bpm;defaultSpeed=cfg.speed;sourceName=ex.name;
   $('score').value=ex.text;$('accompaniment').value=ex.accompaniment||'';$('thirds').checked=!!ex.thirds;
   fitMode='playable';manualKey=null;activeFit=null;
   tileTexture=opts?.texture&&Object.hasOwn(TEXTURE_MODES,opts.texture)?opts.texture:defaultTexture(ex);
@@ -1166,6 +1201,7 @@ function rebuild(refit=false){
   }
   stop();cancelTempo();recRows=null;
   baseScore=pianoDoc?pianoPart:ex?.full?prepareFull(fullData,fullFrom,fullTo,$('map-sharp').checked):exampleScore(ex,$('score').value,cfg.bpm);
+  applyGridLockTempo();
   $('full-panel').hidden=!ex?.full;
   if(ex?.full){
     $('score').value=baseScore.text;
@@ -1182,6 +1218,8 @@ function rebuild(refit=false){
     textured=pianoDoc?applyPianoTexture(textured,tex,{melodySource:$('melody-source').value,cfg}):applyJianpuTexture(textured,baseScore,tex,{cfg});
   }
   score=textured;
+  if(lockInfo){const snapped=snapScoreToGrid(score,lockInfo.cpb);score=snapped.score;lockInfo.report=snapped.report}
+  syncGridLockNote();
   rawRunScore=(pianoDoc&&isPlayableFit(fitMode)||ex?.full&&$('full-fit').checked&&!baseScore.unsupported.length)?score:null;
   if(rawRunScore)score=fitTileTiming(rawRunScore,cfg);
   if(ex?.full&&score.adaptation?.shifted)$('full-summary').append(' · 微调 '+score.adaptation.shifted+' 个起音'+(score.adaptation.slowerBars?'，'+score.adaptation.slowerBars+' 个小节放慢':''));
@@ -1709,13 +1747,22 @@ $('score').oninput=()=>{
 
 for(const key of Object.keys(defaults).filter(key=>$(key)))$(key).addEventListener('input',()=>{
   const el=$(key);
-  if(el.value!==''&&el.validity.valid){cfg[key]=Number(el.value);if(key==='bpm'){if(!ex&&!pianoDoc)originalBpm=cfg.bpm;$('conv-bpm').value=cfg.bpm}}
+  if(el.value!==''&&el.validity.valid){
+    if(key==='bpm'&&gridLockActive()){gridLock[cfg.speed<=8.5?'walk':'run']=false;bpmBeforeLock=null;hint('已关闭半砖锁拍，按手动曲速编排')}
+    cfg[key]=Number(el.value);if(key==='bpm'){if(!ex&&!pianoDoc)originalBpm=cfg.bpm;$('conv-bpm').value=cfg.bpm}
+  }
   syncSliders();
   compactCache=null;history=[];
   lockedTiles=duetMode==='source'&&mode==='custom'&&ex?.tiles&&JSON.stringify(path)===JSON.stringify(ex.path)&&$('accompaniment').value.trim()===(ex.accompaniment||'').trim()&&!$('thirds').checked?structuredClone(ex.tiles):null;
   rebuild(mode!=='custom');if(pianoDoc&&key==='bpm')setClipFromCurrentScore(false);
 });
 $('bpm-slider').oninput=e=>{$('bpm').value=e.target.value;$('bpm').dispatchEvent(new Event('input',{bubbles:true}))};
+$('grid-lock').onchange=()=>{
+  gridLock[cfg.speed<=8.5?'walk':'run']=$('grid-lock').checked;
+  compactCache=null;lockedTiles=null;history=[];rebuild(true);
+  if(pianoDoc)setClipFromCurrentScore(false);
+  hint($('grid-lock').checked?'已开启半砖锁拍，节奏按半砖格对齐':'已关闭半砖锁拍，恢复原曲速');
+};
 $('speed-slider').oninput=e=>{$('speed').value=e.target.value;$('speed').dispatchEvent(new Event('input',{bubbles:true}))};
 document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{
   $('speed').value=b.dataset.speed;
@@ -1815,7 +1862,8 @@ function captureProjectSnapshot(){
       duetDelay:$('duet-delay').value,
       duetStep:$('duet-step').value,
       conversion,
-      bpm:cfg.bpm,
+      bpm:bpmBeforeLock??cfg.bpm,
+      gridLock:{...gridLock},
       speed:cfg.speed,
       mode,
       strategy:$('field-policy').value,
@@ -1843,6 +1891,8 @@ async function restoreProjectRecord(rec){
   sourceName=rec.name||p.sourceName||'星砖工程';
   if($('project-name-input'))$('project-name-input').value=sourceName;
   cfg={...defaults,bpm:Number(p.bpm)||defaults.bpm,speed:Number(p.speed)||defaults.speed};
+  bpmBeforeLock=null;
+  if(p.gridLock&&typeof p.gridLock==='object'){gridLock.walk=p.gridLock.walk!==false;gridLock.run=!!p.gridLock.run}
   originalBpm=cfg.bpm;defaultSpeed=cfg.speed;syncCfg();
   chordVoicing=p.chordVoicing||'arpeggio';
   document.querySelectorAll('#voicing-modes button').forEach(b=>b.classList.toggle('active',b.dataset.voicing===chordVoicing));
