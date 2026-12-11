@@ -15,6 +15,7 @@ import {compileLand,rasterizeRegion} from './land.js';
 import {searchBoard} from './board-search.js';
 import {cleanPath,checkedPlan,complete,improveWalk,refineCorridors} from './route-improve.js';
 import {loopExitPaths,chainedLoopPaths,evenSweeps} from './loop-exit.js';
+import {hubLoopPaths} from './hub-loops.js';
 
 const signature=g=>g.map(t=>t.pitch).sort((a,b)=>a-b).join('.');
 
@@ -313,6 +314,16 @@ export function autoPlanRoute(score,cfg,options={}){
    }
  }
 
+ // 5b. 日字 / 8字 interlocking loops: two rectangles meeting at one hub corner, switch straight through.
+ if(strategy!=='wide'){
+   let tried=0;
+   for(const cand of hubLoopPaths(score,base.goal,cfg,totalLen)){
+     if(++tried>12)break;
+     const p=arrangeOnRoute(base,cand.path,cfg,1,land?.tile)||arrangeOnRoute(base,cand.path,cfg,WINDOW,land?.tile);
+     if(p)admit(cand.path,p,cand.name,{shared:true});
+   }
+ }
+
  if(gs.length<=180){
    for(const path of chainedLoopPaths(base.goal,cfg,totalLen)){
      const p=arrangeOnRoute(base,path,cfg,WINDOW,land?.tile);if(p)admit(path,p,'多环循环绕圈',{shared:true});
@@ -322,8 +333,9 @@ export function autoPlanRoute(score,cfg,options={}){
    }
  }
 
- // 6. Cross-bar dense shared tile field (when strategy is 'shared' or 'reuse', still strictly subject to cornerDuals===0 in 'reuse')
- if(strategy==='shared'||strategy==='reuse'){
+ // 6. Cross-bar dense shared tile field: only for '共用砖阵'. '省砖复用' stays on closed loops
+ // (日字/8字, rings, folded loops) so the run never zigzags through a cramped matrix.
+ if(strategy==='shared'){
    for(const sh of sharedFieldCandidates(score,base,cfg,basePath[1].x,{deep:strategy==='shared'})){
      admit(sh.path,sh.plan,sh.name,{shared:true,matrix:true});
    }
@@ -360,7 +372,9 @@ export function autoPlanRoute(score,cfg,options={}){
    if(strategy==='reuse'){
      const reuseTouch=c.matrix?0:Math.min(0.12,touchPen*0.025);
      const squareBias=Math.max(0,aspect-1.2)*0.9;
-     return tileRatio*5.6 + spanRatio*0.65 + aspectPenalty*0.55 + squareBias + (s.siteArea/Math.max(1,baseline.siteArea))*0.16 + shortPenalty + straightPenalty*0.5 + s.turns*0.002 + reuseTouch;
+     // Easy to run: long straights between turns are worth a few extra tiles.
+     const zigzag=Math.max(0,12-avgSeg(c))*0.06+s.turns/Math.max(1,baseline.tiles)*0.8;
+     return tileRatio*5.6 + spanRatio*0.65 + aspectPenalty*0.55 + squareBias + (s.siteArea/Math.max(1,baseline.siteArea))*0.16 + shortPenalty + straightPenalty*0.5 + s.turns*0.002 + reuseTouch + zigzag;
    }
    if(strategy==='wide'){
      const minWide=walkMode?8:12;
@@ -375,6 +389,13 @@ export function autoPlanRoute(score,cfg,options={}){
    return .42*tileRatio+.36*areaRatio+.1*spanRatio+balAspect+turnW*s.turns/90+shortPenalty+straightPenalty+c.meanMs*.0005+balTouch;
  };
 
+ // Average straight length per segment (cells), and an operability tier for 省砖复用:
+ // Running: no straight under 1.5 bricks and 1.75 bricks per straight on average (a small
+ // square loop is fine; the cramped matrix zigzags every 1-2 cells). Walking is slow and easy,
+ // so a half-brick sidestep is fine; only dense zigzags are ranked down.
+ function avgSeg(c){return routeLength(c.plan.segs)/Math.max(1,c.plan.segs.length)}
+ const operable=c=>c.stats.turns===0||(runMode?(c.minSeg>=6-EPS&&avgSeg(c)>=7-EPS):(c.minSeg>=2-EPS&&avgSeg(c)>=6-EPS));
+ const operableRank=(a,b)=>strategy==='reuse'&&!customLimits?Number(!operable(a))-Number(!operable(b)):0;
  const explicitKey={turns:'turns',tiles:'tiles',space:'siteArea'}[customLimits?.priority];
  const runSafetyRank=(a,b)=>{
    if(!runMode||strategy==='shared')return 0;
@@ -386,7 +407,7 @@ export function autoPlanRoute(score,cfg,options={}){
    }
    return 0;
  };
- const strategyRank=(a,b)=>runSafetyRank(a,b)||(explicitKey?a.stats[explicitKey]-b.stats[explicitKey]:0)||scoreCandidate(a)-scoreCandidate(b);
+ const strategyRank=(a,b)=>runSafetyRank(a,b)||operableRank(a,b)||(explicitKey?a.stats[explicitKey]-b.stats[explicitKey]:0)||scoreCandidate(a)-scoreCandidate(b);
  // Tolerance tier in ms. One cell is 52 ms running but 175 ms walking, so walking
  // caps the tier at 60 ms: an exact layout beats a smaller-but-off-beat one.
  const reuseBoundMs=Math.min((gs.length>80?WINDOW:1)*1000/cfg.speed,walkMode?60:Infinity)+1e-3;

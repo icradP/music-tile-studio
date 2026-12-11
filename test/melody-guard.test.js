@@ -87,7 +87,9 @@ test('纸带八音盒编曲模式：1～2 小格错位拨音、同齿防卡顿�
  assert.ok(twBox.texture.stripAudit.arpeggioNotes>=4);
  assert.ok(twBox.texture.stripAudit.minSameToothCells>=4);
  const tw2d=autoPlanRoute(twBox,twCfg,{strategy:'reuse'});
- assert.ok(tw2d.feasible&&tw2d.stats.tiles<=12);
+ // 省砖复用 uses closed loops (not the cramped matrix): real savings with few, long straights.
+ assert.ok(tw2d.feasible&&tw2d.stats.tiles<=tw2d.baseline.tiles*0.75,'reuse tiles '+tw2d.stats.tiles+'/'+tw2d.baseline.tiles);
+ assert.ok(tw2d.stats.turns<=16&&tw2d.handStats.minRun>=6,'reuse route stays easy to run');
  assert.deepEqual(simulate(tw2d.plan.tiles,segments(tw2d.path),twCfg),tw2d.plan.events);
  assert.equal(tw2d.plan.report.missing.length+tw2d.plan.report.extra.length+tw2d.plan.report.split.length,0);
 

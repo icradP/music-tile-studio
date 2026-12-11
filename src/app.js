@@ -47,7 +47,7 @@ const wholeDocs=new Map();
 let currentPage=1,pianoDoc=null,pianoPart=null,pianoFrom=1,pianoTo=2,suggestedChords=false;
 const pianoLabels={'hear-upper':'听上谱表','hear-lower':'听下谱表','hear-both':'听原谱合奏','hear-tiles':'听双轨跑砖'};
 let cfg={...defaults},ex,mode='compact',customPath=[],path=[],baseScore,score,plan,lockedTiles=null;
-let restricted=false,painted=new Map(),brush='paint',stroke=null;
+let restricted=false,painted=new Map(),brush='paint',areaShape='rect',stroke=null;
 let chordVoicing='arpeggio',useCustomLimits=false;
 let edit=false,selected=null,tab='tiles',history=[],originalBpm=defaults.bpm,defaultSpeed=defaults.speed,sourceName='',playing=null,recRows=null,invalid=false,playVersion=0;
 let userTradeoff=null,compactCache,compactJob,tempoJob,visitCounts=new Map(),staffMarks=new Map();
@@ -1454,18 +1454,19 @@ function clearAreaParam(){
 }
 function syncAreaTools(){
   $('area-count').textContent='已涂 '+painted.size+' 格';
-  $('brush-hint').textContent=brush==='erase'?'拖动擦除方块':'拖动涂选方块';
-  for(const [id,v] of [['p2-draw','paint'],['fork-auto','erase']]){
-    const on=edit&&brush===v;$(id).classList.toggle('active',on);$(id).setAttribute('aria-pressed',String(on));
+  $('brush-hint').textContent=areaShape==='rect'?'拖出矩形框选，可连续框多块':brush==='erase'?'拖动擦除方块（Shift+拖动框选擦除）':'拖动逐格涂选（Shift+拖动框选）';
+  const tool=areaShape==='rect'?'box':brush;
+  for(const [id,v] of [['p2-box','box'],['p2-draw','paint'],['fork-auto','erase']]){
+    const on=edit&&tool===v;$(id).classList.toggle('active',on);$(id).setAttribute('aria-pressed',String(on));
   }
   $('done').disabled=!painted.size;
 }
-function startArea(tool='paint'){
+function startArea(tool='box'){
   const entering=!restricted,wasEditing=edit;
   if(entering){snapshot();mode='compact';restricted=true}
-  brush=tool;edit=true;lockedTiles=null;selected=null;rebuild();
+  areaShape=tool==='box'?'rect':'cell';brush=tool==='erase'?'erase':'paint';edit=true;lockedTiles=null;selected=null;rebuild();
   if(!wasEditing)map?.brushView(entering);
-  hint('每格是一块 4×4 地砖。涂好后点「完成并规划」。');
+  hint('每格一块 4×4 地砖。先拖框选出大块区域，再用「涂选」「擦除」逐格修改；Shift+拖动随时框选。完成后点「完成并规划」。');
 }
 function finishArea(){
   if(!restricted)return;
@@ -1489,7 +1490,7 @@ function endStroke(cancel=false){
   if(stroke.saved){if(!cancel)clearAreaParam();compactCache=null;lockedTiles=null}
   stroke=null;syncAreaTools();$('p2-undo').disabled=$('undo').disabled=!history.length;
 }
-$('p2-draw').onclick=()=>startArea('paint');$('fork-auto').onclick=()=>startArea('erase');
+$('p2-box').onclick=()=>startArea('box');$('p2-draw').onclick=()=>startArea('paint');$('fork-auto').onclick=()=>startArea('erase');
 $('edit').onclick=()=>edit?finishArea():startArea();
 $('done').onclick=finishArea;
 const clearCustom=()=>{snapshot();clearAreaParam();painted=new Map();edit=true;compactCache=null;lockedTiles=null;rebuild();hint('已清空。可重新涂选或撤销。')};
@@ -1969,7 +1970,7 @@ $('open-review').onclick=()=>{
   else $('review').hidden=!$('review').hidden;
 };
 
-map=createMap($('map'),()=>({...plan,path,edit,selected,visitCounts,staffMarks,midiParts:duetMode!=='source'||ex?.id==='pressure-duet'||pianoDoc?.format==='midi',viewSegs,viewPath,restricted,painted,brush,skeleton:mode==='custom'&&!edit&&!ex?.times,skeletonSnap:$('skel-snap-brick')?.checked?SIZE:TILE_STEP,neededLen:neededRouteLen(),currentPage}),{move,select,beginStroke,paintCells,endStroke,previewSkeleton,commitSkeleton,appendSkeletonNode,removeSkeletonNode:removeSkeletonNodeAction});
+map=createMap($('map'),()=>({...plan,path,edit,selected,visitCounts,staffMarks,midiParts:duetMode!=='source'||ex?.id==='pressure-duet'||pianoDoc?.format==='midi',viewSegs,viewPath,restricted,painted,brush,areaShape,skeleton:mode==='custom'&&!edit&&!ex?.times,skeletonSnap:$('skel-snap-brick')?.checked?SIZE:TILE_STEP,neededLen:neededRouteLen(),currentPage}),{move,select,beginStroke,paintCells,endStroke,previewSkeleton,commitSkeleton,appendSkeletonNode,removeSkeletonNode:removeSkeletonNodeAction});
 $('zoom-in').onclick=()=>map.zoom(1.25);$('zoom-out').onclick=()=>map.zoom(.8);$('fit').onclick=()=>map.fit();
 
 const requested=entryQuery.get('example'),initPage=entryQuery.get('page');

@@ -459,12 +459,13 @@
           <button id="release-area" type="button" class="chip-action subtle">解除区域限制</button>
         </div>
         <div class="area-btns">
+          <button id="p2-box" type="button" class="chip-action"><i data-i="fit"></i><span>框选</span></button>
           <button id="p2-draw" type="button" class="chip-action"><i data-i="pencil"></i><span>涂选</span></button>
           <button id="fork-auto" type="button" class="chip-action">擦除</button>
           <button id="p2-undo" type="button" class="chip-action">撤销</button>
           <button id="p2-clear" type="button" class="chip-action subtle">清空区域</button>
         </div>
-        <p class="muted-note area-note">每格 1 砖。拖动涂选，滚轮缩放，中键平移；未涂区域不走人也不摆砖。</p>
+        <p class="muted-note area-note">每格 1 砖。先「框选」拖出大块矩形，再用「涂选」「擦除」逐格修改；任何工具下按住 Shift 拖动都是框选。滚轮缩放，中键平移。</p>
       </div>
     </section>
 
@@ -540,7 +541,7 @@
         <button id="zoom-in" type="button" title="放大" aria-label="放大"><i data-i="zoomin"></i></button>
         <button id="fit" type="button" title="适应全图" aria-label="适应全图"><i data-i="fit"></i></button>
       </div>
-      <div id="edit-bar" hidden><span id="brush-hint">拖动涂选方块</span> <button id="clear-path" type="button">清空</button><button id="done" type="button">完成并规划</button></div>
+      <div id="edit-bar" hidden><span id="brush-hint">拖出矩形框选</span> <button id="clear-path" type="button">清空</button><button id="done" type="button">完成并规划</button></div>
       <div class="map-bottom"><span id="map-scale"></span><span id="cursor-pos">砖 (0, 0)</span></div>
     </div>
 
@@ -695,9 +696,11 @@
 
   <div id="net-cat-bar" class="drawer-chip-row net-source-tabs" role="group" aria-label="曲库来源筛选">
     <button type="button" class="chip-action active" data-net-cat="all">全部来源</button>
+    <button type="button" class="chip-action" data-net-cat="pop">华语流行钢琴</button>
     <button type="button" class="chip-action" data-net-cat="cn">华语与动漫</button>
     <button type="button" class="chip-action" data-net-cat="global">全球 MIDI</button>
     <button type="button" class="chip-action" data-net-cat="piano">双谱钢琴</button>
+    <button type="button" class="chip-action" data-net-cat="folk">民谣旋律</button>
   </div>
 
   <div class="net-meta-bar">

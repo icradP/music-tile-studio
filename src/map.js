@@ -370,7 +370,21 @@ export function createMap(canvas,get,actions){
    }
 
    hover=pointer?worldCell(world(pointer.x,pointer.y)):null;
-   if(hover&&!gesture?.tile&&!gesture?.kind){
+   if(gesture?.box){
+      // Live rectangle preview with its size in cells (1 cell = 1 brick).
+      const x0=Math.min(gesture.start.x,gesture.end.x),x1=Math.max(gesture.start.x,gesture.end.x);
+      const y0=Math.min(gesture.start.y,gesture.end.y),y1=Math.max(gesture.start.y,gesture.end.y);
+      const erase=s.brush==='erase',big=(x1-x0+1)*(y1-y0+1)>BOX_LIMIT;
+      const bx=sx(x0*SIZE),by=sy(y0*SIZE),bw=(x1-x0+1)*SIZE*k,bh=(y1-y0+1)*SIZE*k;
+      ctx.fillStyle=big?'rgba(200,80,60,.18)':erase?'rgba(220,111,76,.22)':'rgba(55,133,85,.24)';ctx.fillRect(bx,by,bw,bh);
+      ctx.setLineDash([6,4]);ctx.strokeStyle=big||erase?'#ac533a':'#2f6a40';ctx.lineWidth=2;ctx.strokeRect(bx,by,bw,bh);ctx.setLineDash([]);
+      const label=(x1-x0+1)+' × '+(y1-y0+1)+' 格'+(erase?' · 擦除':'')+(big?'（过大）':'');
+      ctx.font='800 12px system-ui';const tw=ctx.measureText(label).width+12;
+      ctx.fillStyle='rgba(255,252,243,.95)';ctx.fillRect(bx,by-22,tw,18);
+      ctx.fillStyle=big||erase?'#9b3a1f':'#2f5a39';ctx.fillText(label,bx+6,by-9);
+      canvas.dataset.boxSize=(x1-x0+1)+'x'+(y1-y0+1);
+    }else delete canvas.dataset.boxSize;
+    if(hover&&!gesture?.tile&&!gesture?.kind&&!gesture?.box){
      const x=sx(hover.x*SIZE),y=sy(hover.y*SIZE),d=SIZE*k,erase=s.edit&&s.brush==='erase';
      ctx.fillStyle=erase?'rgba(220,111,76,.24)':s.edit?'rgba(55,133,85,.27)':'rgba(255,255,255,.09)';
      ctx.fillRect(x,y,d,d);ctx.strokeStyle=erase?'#ac533a':s.edit?'#326842':'rgba(70,106,70,.48)';
@@ -387,7 +401,14 @@ export function createMap(canvas,get,actions){
    scale.style.width=(k*SIZE*scaleBricks)+'px';
  }
 
- function zoom(f,x=w/2,y=h/2){const a=world(x,y);k=Math.max(get().edit?1:baseK*.25,Math.min(65,k*f));const b=world(x,y);cx+=a.x-b.x;cy+=a.y-b.y;draw()}
+ const BOX_LIMIT=22500;
+  function boxCells(a,b){
+    const out=[],x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y);
+    if((x1-x0+1)*(y1-y0+1)>BOX_LIMIT)return new Array(BOX_LIMIT+1);
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)out.push({x,y});
+    return out;
+  }
+  function zoom(f,x=w/2,y=h/2){const a=world(x,y);k=Math.max(get().edit?1:baseK*.25,Math.min(65,k*f));const b=world(x,y);cx+=a.x-b.x;cy+=a.y-b.y;draw()}
  function point(e){const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
  function hit(p){return get().tiles.findLast(t=>p.x>=t.x&&p.x<=t.x+SIZE&&p.y>=t.y&&p.y<=t.y+SIZE)}
  function pos(e){
@@ -426,6 +447,12 @@ export function createMap(canvas,get,actions){
      canvas.setPointerCapture(e.pointerId);return;
    }
    if(edit){
+      // Box select: drag a rectangle (框选 mode, or Shift+drag with any brush).
+      if(s.areaShape==='rect'||e.shiftKey){
+        const c=worldCell(p);
+        gesture={a,p,box:true,start:c,end:c,cx,cy,moved:false,id:e.pointerId};
+        canvas.setPointerCapture(e.pointerId);draw();return;
+      }
      gesture={a,p,paint:true,cx,cy,moved:false,id:e.pointerId};
      canvas.setPointerCapture(e.pointerId);
      actions.beginStroke();dab(e);draw();return;
@@ -476,7 +503,8 @@ export function createMap(canvas,get,actions){
      return;
    }
    const g=gesture;
-   if(g.paint){for(const ev of e.getCoalescedEvents?.()||[])dab(ev);dab(e);draw();return}
+   if(g.box){const c2=worldCell(p);if(c2.x!==g.end.x||c2.y!==g.end.y){g.end=c2;g.moved=true;draw()}return}
+    if(g.paint){for(const ev of e.getCoalescedEvents?.()||[])dab(ev);dab(e);draw();return}
    const dx=a.x-g.a.x,dy=a.y-g.a.y;if(Math.hypot(dx,dy)<3.5&&!g.moved)return;
    g.moved=true;
    if(g.kind){
@@ -497,7 +525,16 @@ export function createMap(canvas,get,actions){
 
  canvas.onpointerup=e=>{
    if(gesture?.id!==e.pointerId)return;
-   const g=gesture;if(g.paint){dab(e);actions.endStroke()}gesture=null;
+   const g=gesture;
+    if(g.box){
+      gesture=null;
+      // Use the release position too: a fast drag can deliver pointerup before the last move.
+      {const r=point(e);g.end=worldCell(world(r.x,r.y))}
+      const cells=boxCells(g.start,g.end);
+      if(cells.length<=BOX_LIMIT){actions.beginStroke();actions.paintCells(cells);actions.endStroke()}
+      draw();return;
+    }
+    if(g.paint){dab(e);actions.endStroke()}gesture=null;
    if(g.kind){
      if(g.moved&&g.nextPath)actions.commitSkeleton?.(g.nextPath,g.basePath);
      draw();return;
@@ -506,6 +543,7 @@ export function createMap(canvas,get,actions){
    ghost=null;draw();
  };
  const cancel=()=>{
+    if(gesture?.box){gesture=null;draw();return}
    if(gesture?.paint)actions.endStroke(true);
    if(gesture?.kind&&gesture.basePath)actions.previewSkeleton?.(gesture.basePath);
    gesture=null;ghost=null;draw();

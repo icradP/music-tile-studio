@@ -2,12 +2,26 @@
 // Aggregates full-length Chinese/Anime/Game sheets (Sky1984), global MIDI (BitMidi),
 // and dual-staff MusicXML classics (MuseTrainer), converting Sky sheets on the fly to 2-track MIDI.
 
+import {readFileSync} from 'node:fs';
+import {parseMidiBuffer} from '../src/song-import.js';
+
+// Offline title indexes (scripts/build-net-indexes.mjs): POP909 (MIT, 909 Chinese pop piano
+// arrangements with melody track + beat annotations) and the Nottingham folk set (melody + chords).
+const loadIndex=name=>{try{return JSON.parse(readFileSync(new URL('./data/'+name,import.meta.url),'utf8'))}catch{return []}};
+const POP909=loadIndex('pop909-index.json').map(x=>({source:'pop909',id:x.id,title:x.title+(x.artist?' · '+x.artist:''),category:'pop',
+  badge:'华语流行钢琴编配 · 主旋律+伴奏 · 节拍校准',meter:x.meter,key:''}));
+const FOLK=loadIndex('nottingham-index.json').map(x=>({source:'folk',id:x.id,title:x.title,category:'folk',
+  badge:'英伦民谣 · 旋律+和弦'+(x.meter?' · '+x.meter:''),key:''}));
 const UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) StarTileStudio/1.0';
 const MAX_FETCH_BYTES=2*1024*1024;
 const MAJOR_OFFSETS=[0,2,4,5,7,9,11];
 
 // Instant curated hot repertoire (works immediately with zero cold-start latency, even if GitHub rate-limits).
 const CURATED_HOT=[
+  {source:'pop909',id:'516',title:'晴天 · 周杰伦',category:'pop',badge:'华语流行钢琴编配 · 主旋律+伴奏 · 节拍校准',hot:101},
+  {source:'pop909',id:'330',title:'小幸运 · 田馥甄',category:'pop',badge:'华语流行钢琴编配 · 主旋律+伴奏 · 节拍校准',hot:100.5},
+  {source:'pop909',id:'292',title:'夜曲 · 周杰伦',category:'pop',badge:'华语流行钢琴编配 · 主旋律+伴奏 · 节拍校准',hot:100.2},
+  {source:'folk',id:'waltzes1',title:'Alnwick Castle · 英伦圆舞曲',category:'folk',badge:'英伦民谣 · 旋律+和弦 · 3/4',hot:88},
   {source:'sky',id:'Songs/Chinese/Q/晴天.txt',title:'晴天 · 周杰伦',category:'cn',badge:'华语热门 · 双轨完整版',size:55480,hot:100},
   {source:'sky',id:'Songs/Chinese/Q/起风了 高度还原.txt',title:'起风了 · 买辣椒也用券',category:'cn',badge:'华语热门 · 完整高还原',size:113132,hot:99},
   {source:'sky',id:'Songs/Chinese/Q/青花瓷 _~{[#v4]}~_.txt',title:'青花瓷 · 周杰伦',category:'cn',badge:'国风经典 · 双轨完整版',size:61161,hot:98},
@@ -120,7 +134,7 @@ async function searchBitMidi(query){
 
 export async function searchNetSongs(query='',category='all'){
   const q=String(query||'').trim();
-  const cat=['all','cn','global','piano'].includes(category)?category:'all';
+  const cat=['all','cn','pop','global','piano','folk'].includes(category)?category:'all';
   if(!q){
     const base=cat==='all'?CURATED_HOT:CURATED_HOT.filter(x=>x.category===cat);
     return {query:'',category:cat,results:base,curated:true};
@@ -143,6 +157,11 @@ export async function searchNetSongs(query='',category='all'){
     return sc;
   };
 
+  const localMatch=(list,limit)=>list.map(item=>{item.key||=norm(item.title+' '+item.id);return {item,sc:matchScore(item)}})
+    .filter(x=>x.sc>=0).sort((a,b)=>b.sc-a.sc).slice(0,limit)
+    .map(({item})=>({source:item.source,id:item.id,title:item.title,category:item.category,badge:item.badge}));
+  const popMatches=(cat==='all'||cat==='cn'||cat==='pop')?localMatch(POP909,12):[];
+  const folkMatches=(cat==='all'||cat==='folk')?localMatch(FOLK,10):[];
   const tasks=[
     (cat==='all'||cat==='cn')?getSkyIndex():Promise.resolve([]),
     (cat==='all'||cat==='global')?searchBitMidi(q):Promise.resolve([]),
@@ -173,12 +192,15 @@ export async function searchNetSongs(query='',category='all'){
   const merged=[],seen=new Set();
   const push=x=>{const k=x.source+':'+x.id;if(!seen.has(k)){seen.add(k);merged.push(x)}};
   for(const x of curatedMatches)push(x);
+  // POP909 first: notated melody track + piano accompaniment, beat-calibrated.
+  for(const x of popMatches)push(x);
   const maxLen=Math.max(skyMatches.length,museMatches.length);
   for(let i=0;i<maxLen&&merged.length<28;i++){
     if(i<skyMatches.length)push(skyMatches[i]);
     if(i<museMatches.length)push(museMatches[i]);
   }
-  for(const x of bitList){if(merged.length>=32)break;push(x)}
+  for(const x of folkMatches){if(merged.length>=36)break;push(x)}
+  for(const x of bitList){if(merged.length>=40)break;push(x)}
 
   const data={query:q,category:cat,results:merged,curated:false};
   if(searchMemo.size>120)searchMemo.clear();
@@ -393,7 +415,66 @@ const BUILTIN_NET_SHEETS={
   }
 };
 
+// POP909: warp performed MIDI times onto the annotated beats, quantize to the 16th (or
+// triplet) grid, and write two tracks: MELODY -> track 1, BRIDGE + PIANO -> track 2.
+async function fetchPop909(id){
+  const num=String(id||'').padStart(3,'0');
+  if(!/^\d{3}$/.test(num)||Number(num)<1||Number(num)>909)throw Error('无效的 POP909 编号');
+  const base='https://raw.githubusercontent.com/music-x-lab/POP909-Dataset/master/POP909/'+num+'/';
+  const [midRes,beatRes]=await Promise.all([fetchWithTimeout(base+num+'.mid',8000),fetchWithTimeout(base+'beat_midi.txt',8000)]);
+  if(!midRes.ok||!beatRes.ok)throw Error('POP909 曲谱读取失败（'+midRes.status+'）');
+  const midBytes=await readBoundedBytes(midRes);
+  const beatRows=(await beatRes.text()).trim().split(/\n+/).map(l=>l.trim().split(/\s+/).map(Number)).filter(r=>Number.isFinite(r[0]));
+  if(beatRows.length<8)throw Error('POP909 节拍标注缺失');
+  const clip=parseMidiBuffer(midBytes.buffer.slice(midBytes.byteOffset,midBytes.byteOffset+midBytes.byteLength));
+  // Track name per MTrk chunk (the tempo track usually has none), so indices match clip.notes[].tr.
+  const names=[];
+  {const dv=new DataView(midBytes.buffer,midBytes.byteOffset,midBytes.byteLength);let off=14;
+   while(off+8<=midBytes.length){const len=dv.getUint32(off+4);const body=midBytes.subarray(off+8,Math.min(midBytes.length,off+8+len));let name='';
+     for(let i=0;i<body.length-3;i++)if(body[i]===0xff&&body[i+1]===0x03){name=new TextDecoder().decode(body.subarray(i+3,i+3+body[i+2])).toUpperCase();break}
+     names.push(name);off+=8+len}}
+  const melodyTrack=Math.max(0,names.indexOf('MELODY'));
+  const beats=beatRows.map(r=>r[0]),firstDown=Math.max(0,beatRows.findIndex(r=>r[2]===1));
+  const entry=POP909.find(x=>x.id===num),meter=entry?.meter||4;
+  const pad=(meter-(firstDown%meter))%meter;
+  const step=(beats.at(-1)-beats[0])/(beats.length-1);
+  const toBeat=t=>{
+    if(t<=beats[0])return (t-beats[0])/step;
+    let l=0,r=beats.length-1;while(l<r-1){const m=(l+r)>>1;if(beats[m]<=t)l=m;else r=m}
+    if(t>=beats.at(-1))return beats.length-1+(t-beats.at(-1))/step;
+    return l+(t-beats[l])/(beats[l+1]-beats[l]);
+  };
+  const grid=4,ppq=480;
+  const tracks=[[],[]];let last=0;
+  for(const n of clip.notes){
+    const b0=Math.round((toBeat(n.startSec)+pad)*grid)/grid,b1=Math.round((toBeat(n.startSec+n.durSec)+pad)*grid)/grid;
+    if(b0<0)continue;
+    const hand=n.tr===melodyTrack?0:1,len=Math.max(1/grid,b1-b0);
+    const t0=Math.round(b0*ppq),t1=Math.round((b0+len)*ppq)-4;last=Math.max(last,t1);
+    tracks[hand].push({tick:t0,prio:1,midi:n.midi,msg:[0x90+hand,n.midi,hand?72:96]},{tick:t1,prio:0,midi:n.midi,msg:[0x80+hand,n.midi,0]});
+  }
+  if(!tracks[0].length)throw Error('POP909 主旋律轨为空');
+  const bpm=Math.round(600/step)/10,us=Math.round(60_000_000/bpm);
+  const meta=[{tick:0,prio:0,midi:0,msg:[0xff,0x51,0x03,(us>>16)&255,(us>>8)&255,us&255]},{tick:0,prio:0,midi:0,msg:[0xff,0x58,0x04,meter,0x02,0x18,0x08]}];
+  const parts=[buildMidiTrack(meta,last),...tracks.filter(t=>t.length).map(t=>buildMidiTrack(t,last))];
+  const out=new Uint8Array(14+parts.reduce((a,t)=>a+t.length,0)),dv=new DataView(out.buffer);
+  out.set([0x4d,0x54,0x68,0x64],0);dv.setUint32(4,6);dv.setUint16(8,1);dv.setUint16(10,parts.length);dv.setUint16(12,ppq);
+  let p=14;for(const t of parts){out.set(t,p);p+=t.length}
+  const title=entry?.title||('POP909 #'+num);
+  return {bytes:out,ext:'mid',mime:'audio/midi',fileName:title+'.mid',title,meta:{bpm,source:'pop909'}};
+}
+
 export async function fetchNetSong(source,id){
+  if(source==='pop909')return fetchPop909(id);
+  if(source==='folk'){
+    const key=String(id||'');
+    if(!/^[a-z-]+\d{1,3}$/.test(key))throw Error('无效的民谣编号');
+    const res=await fetchWithTimeout('https://raw.githubusercontent.com/jukedeck/nottingham-dataset/master/MIDI/'+key+'.mid',8000);
+    if(!res.ok)throw Error('民谣曲谱读取失败（'+res.status+'）');
+    const bytes=await readBoundedBytes(res);
+    const title=FOLK.find(x=>x.id===key)?.title||key;
+    return {bytes,ext:'mid',mime:'audio/midi',fileName:title+'.mid',title,meta:{source:'folk'}};
+  }
   if(source==='builtin'){
     const sheet=BUILTIN_NET_SHEETS[id];
     if(!sheet)throw Error('未找到内置精选曲谱');

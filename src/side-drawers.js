@@ -10,7 +10,7 @@ import {readPianoFile} from './piano-score.js';
 import {quantizeDocument} from './rhythm-grid.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const HOT_TAGS=['','晴天','起风了','青花瓷','大鱼','千与千寻','原神','Totoro','Zelda','Clair de Lune'];
+const HOT_TAGS=['','周杰伦','小幸运','起风了','青花瓷','大鱼','千与千寻','原神','waltz','Clair de Lune'];
 
 export function initSideDrawers(ctx){
   const $=id=>document.getElementById(id);
@@ -265,7 +265,7 @@ export function initSideDrawers(ctx){
     if(!box)return;
     if(netLoading){
       if(statusEl)statusEl.textContent='正在检索在线曲库…';
-      box.innerHTML='<div class="drawer-loading"><b>正在搜索完整曲谱…</b><small>聚合华语动漫曲库、BitMidi 与双谱表钢琴库</small></div>';
+      box.innerHTML='<div class="drawer-loading"><b>正在搜索完整曲谱…</b><small>POP909 华语流行钢琴、光遇华语动漫曲库、双谱钢琴、民谣与 BitMidi</small></div>';
       return;
     }
     if(errorMsg){
@@ -355,6 +355,8 @@ export function initSideDrawers(ctx){
       if(!doc?.notes?.length)throw Error('该曲谱未解析出有效音符，请换选同曲其他版本');
       // Performed MIDI (human timing) is snapped to its grid; notated scores are left untouched.
       const q=quantizeDocument(doc);doc=q.doc;
+      if(item.source==='pop909')doc.labels=['主旋律','钢琴伴奏'];
+      else if(item.source==='folk')doc.labels=['旋律','和弦伴奏'];
       const qualityText='节奏规整度 '+Math.round(q.quality.regular*100)+'%'+(q.quantized?'，已自动量化':'');
       doc.title=title;
 

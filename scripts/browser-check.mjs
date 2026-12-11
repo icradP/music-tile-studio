@@ -257,7 +257,20 @@ try{
  await click('#fork-auto');await drag(g.x,ay,g.x,ay);assert.match(await txt('#area-count'),/4 格/);
  await click('#p2-undo');assert.match(await txt('#area-count'),/5 格/);
  await click('#p2-undo');assert.match(await txt('#area-count'),/0 格/);
- await click('#p2-draw');await drag(ax,ay,ax+4*d,ay);
+ await click('#p2-draw');{const gd=await geo(),dd=gd.k*4;await drag(gd.x-1.5*dd,gd.y+0.5*dd,gd.x+2.5*dd,gd.y+0.5*dd)}
+ assert.match(await txt('#area-count'),/5 格/);
+ // Box select: a 3×3 drag adds 6 new cells over the existing row (3 overlap); one undo removes the whole box.
+ await click('#p2-box');assert.equal(await js('document.querySelector("#p2-box").classList.contains("active")'),true);
+ {
+   const before=Number((await txt('#area-count')).match(/\d+/)[0]);
+   const gb=await geo(),db=gb.k*4;
+   // Cell centres: from cell (+1,+1) to (-1,-1) relative to the map centre = a 3×3 box.
+   await drag(gb.x+1.5*db,gb.y+1.5*db,gb.x-0.5*db,gb.y-0.5*db);
+   const after=Number((await txt('#area-count')).match(/\d+/)[0]);
+   assert.ok(after>before&&after<=before+9,'box select adds up to 9 cells: '+before+' -> '+after);
+   assert.equal(await js(q('#map')+'.dataset.boxSize'),undefined);
+   await click('#p2-undo');assert.equal(Number((await txt('#area-count')).match(/\d+/)[0]),before,'one undo removes the whole box');
+ }
  await click('#done');await compactReady();
  assert.match(await txt('#status'),/3 \/ 3 · 2 砖/);
  assert.match(await txt('#compact-overview'),/0 → 1 次/);

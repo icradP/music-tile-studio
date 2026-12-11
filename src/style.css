@@ -1209,9 +1209,11 @@ textarea[readonly] { background-color: #f4efe1; color: var(--ink-soft); }
 }
 .area-btns {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
 }
+#custom-tools .area-btns #p2-undo { grid-column: 1 / 2; }
+#custom-tools .area-btns #p2-clear { grid-column: 2 / 4; }
 .area-note { margin-top: 9px; font-size: 11.5px; }
 
 .slider-card {
