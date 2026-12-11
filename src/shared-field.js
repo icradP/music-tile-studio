@@ -87,12 +87,17 @@ function timetable(groups,runUntil=0){
      ivs.push({i,d,lo,hi});
    }
  }
- const want=new Uint16Array(end+1),deadline=new Uint8Array(end+1),target=new Float64Array(end+1),groupAt=new Int32Array(end+1).fill(-1);
+ const want=new Uint16Array(end+1),deadline=new Uint8Array(end+1),target=new Float64Array(end+1),groupAt=new Int32Array(end+1).fill(-1),chordNear=new Uint8Array(end+2);
  for(const {i,d,lo,hi} of ivs){
-   for(let t=lo;t<=hi;t++){want[t]=names(groups[i]);target[t]=d;groupAt[t]=i}
+   const mask=names(groups[i]),isChord=groups[i].length>=2;
+   for(let t=lo;t<=hi;t++){want[t]=mask;target[t]=d;groupAt[t]=i}
+   if(isChord){
+     const cLo=Math.max(0,Math.floor(d-4)),cHi=Math.min(end+1,Math.ceil(d+4));
+     for(let t=cLo;t<=cHi;t++)chordNear[t]=1;
+   }
    deadline[hi]=1;
  }
- return {start,end,want,deadline,target,groupAt,ivs};
+ return {start,end,want,deadline,target,groupAt,chordNear,ivs};
 }
 
 function feasible(b,clock){
@@ -144,7 +149,7 @@ function traceFeasible(tiles,clock){
 }
 
 function recover(b,clock,minRun=1){
- const {size:S,w,x0,y0,startMask,edge,delta}=b,{start,end,want,deadline,target}=clock;
+ const {size:S,w,x0,y0,startMask,edge,delta}=b,{start,end,want,deadline,target,chordNear}=clock;
  const phase=S*8,Q=phase*2,span=112,INF=1e30,pref=clock.prefer;
  let price=new Float64Array(Q),nextPrice=new Float64Array(Q),active=new Int32Array(Q),next=new Int32Array(Q),n=0;
  price.fill(INF);nextPrice.fill(INF);
@@ -162,7 +167,8 @@ function recover(b,clock,minRun=1){
        const yes=hit||m!==0;if(close&&!yes)continue;
        const straight=heading===j;if(!straight&&!mature&&minRun>=2)continue;
        const u=(c+delta[j])*8+j*2+(straight?1:0)+(yes&&!close?phase:0);
-       const nc=cost+(straight?0:1+(mature?0:16)+(Math.abs(heading-j)===2?.35:0))+(m?7*Math.abs(tick-target[tick])+(pref&&pref[tick]&&pref[tick]!==b.entered[eidx]?70:0):0);
+       const turnChordPen=!straight&&chordNear?.[tick]?((m&&(m&(m-1)))?55:28):0;
+       const nc=cost+(straight?0:1+(mature?0:16)+turnChordPen+(Math.abs(heading-j)===2?.35:0))+(m?7*Math.abs(tick-target[tick])+(pref&&pref[tick]&&pref[tick]!==b.entered[eidx]?70:0):0);
        if(nc<nextPrice[u]-1e-9){
          if(nextPrice[u]===INF)next[count++]=u;nextPrice[u]=nc;
          if(parents)parents[at+u]=old;

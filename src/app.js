@@ -5,7 +5,7 @@ import {leadForConversion,numberedLine,readNumberedFile,writeNumberedFile} from 
 import {tileMidi} from './model-core.js';
 import {performedDocument} from './performed-score.js';
 import {readSavedScores,saveScoreFile} from './full-library.js';
-import {timingAudit,tempoOrder} from './timing.js';
+import {timingAudit,tempoOrder,runningCornerAudit} from './timing.js';
 import {arrangeDuet,DUET_MODES,beatValue} from './duet.js';
 import {pressedAt} from './model-core.js';
 import {complete as completeScore,cleanPath} from './route-improve.js';
@@ -787,7 +787,8 @@ async function load(exNew,opts){
   review?.pause();
   $('review').hidden=exNew.take===undefined;
   useCustomLimits=false;$('plan-tradeoff').value=userTradeoff??(exNew.hand?'route':'timing');
-  $('field-policy').value=exNew.hand?'balanced':(exNew.completeFile||exNew.imported)?'reuse':(exNew.source||exNew.pianoExample)?'balanced':(exNew.full&&exNew.compact?'shared':exNew.compact?'reuse':'balanced');
+  const nextSpeed=exNew.speed??defaults.speed;
+  $('field-policy').value=exNew.hand?'balanced':(exNew.completeFile||exNew.imported)?'reuse':(exNew.source||exNew.pianoExample)?'balanced':(exNew.full&&exNew.compact?'shared':(exNew.compact&&(nextSpeed<=8.5||exNew.id==='loop-reuse'||exNew.id==='harmony-reuse'))?'reuse':'balanced');
   syncPolicyPills();barIndex=0;
   ex=exNew;cfg={...defaults,bpm:ex.bpm??(ex.full?fullData.bpm:defaults.bpm),speed:ex.speed??defaults.speed};syncCfg();originalBpm=ex.full?fullData.bpm:cfg.bpm;defaultSpeed=cfg.speed;sourceName=ex.name;
   $('score').value=ex.text;$('accompaniment').value=ex.accompaniment||'';$('thirds').checked=!!ex.thirds;
@@ -1016,7 +1017,10 @@ function showCompact(result){
 
   if(result.handStats){
     const a=lockedTiles?handAudit(score,cfg,plan):result.handStats;
-    el.insertAdjacentHTML('beforeend','<div class="hand-result"><p>最短直道 '+(a.minRun===null?'全程直道':bFmt(a.minRun)+' 砖（'+fmt(a.minRun/cfg.speed,2)+' 秒）')+' · 复用音砖 '+u.reused+' 块（省 '+u.revisits+' 块）'+(a.repeatBars?' · 连续复用 '+a.repeatBars+' 小节':'')+'</p></div>');
+    const cornerBadge=cfg.speed>8.5&&u.turns>0
+      ?(a.cornerDuals>0||a.cornerBursts>0?' · 拐角含双音 '+Math.max(a.cornerDuals,a.cornerBursts)+' 处':' · 拐弯零双音')
+      :'';
+    el.insertAdjacentHTML('beforeend','<div class="hand-result"><p>最短直道 '+(a.minRun===null?'全程直道':bFmt(a.minRun)+' 砖（'+fmt(a.minRun/cfg.speed,2)+' 秒）')+' · 复用音砖 '+u.reused+' 块（省 '+u.revisits+' 块）'+(a.repeatBars?' · 连续复用 '+a.repeatBars+' 小节':'')+cornerBadge+'</p></div>');
   }
   if(result.phrases?.length&&!lockedTiles){
     const range=(a,n)=>n===1?String(a):a+'–'+(a+n-1);
@@ -1358,6 +1362,13 @@ function rebuild(refit=false){
   $('status').className=invalid||missing.length||extra.length||split.length?'warn':'';
   $('status').innerHTML=invalid?icon('info',14)+'待修正简谱':missing.length||extra.length?icon('info',14)+missing.length+' 漏音 · '+extra.length+' 误触':icon('check',14)+'触发 '+plan.events.length+' / '+plan.goal.length+' · '+plan.tiles.length+' 砖';
   if(split.length){if(!missing.length&&!extra.length)$('status').innerHTML=icon('info',14)+'触发 '+plan.events.length+' / '+plan.goal.length;$('status').append(' · '+split.length+' 双音错开')}
+  if(!invalid&&!compactJob&&!edit&&cfg.speed>8.5&&plan.segs.length>1){
+    const ca=runningCornerAudit(plan,cfg);
+    if(ca.cornerDuals>0||(mode==='custom'&&ca.cornerBursts>0)){
+      $('status').className='warn';
+      $('status').append(' · 拐弯处含双音 '+Math.max(ca.cornerDuals,ca.cornerBursts)+' 处');
+    }
+  }
   if(pianoDoc&&isPlayableFit(fitMode)&&!invalid&&!compactJob)$('status').append(fitMode==='phrase'?' · 乐句动态换挡':' · 自动适配谱');
   if(ex?.full&&baseScore.unsupported.length){$('status').className='warn';$('status').append(' · '+baseScore.unsupported.length+' 缺砖')}
   if(compactResult?.feasible===false&&!lockedTiles){$('status').className='warn';$('status').append(' · 参考预览，未通过规划校验')}

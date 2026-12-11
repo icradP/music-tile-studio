@@ -20,19 +20,23 @@ const signature=g=>g.map(t=>t.pitch).sort((a,b)=>a-b).join('.');
 
 function maxLinearSpan(u){return Math.max(u.siteWidth,u.siteHeight)}
 
-function cornerClearance(ds,chords,d){
+function cornerClearance(ds,sizes,d,running=false){
  let l=0,r=ds.length;
  while(l<r){const mid=(l+r)>>1;if(ds[mid]<d)l=mid+1;else r=mid}
- let best=Infinity;
- for(let k=Math.max(0,l-2);k<=Math.min(ds.length-1,l+1);k++){
-   const dist=Math.abs(ds[k]-d)-(chords[k]?1.8:0);
-   if(dist<best)best=dist;
+ let best=Infinity,nearBurst=0;
+ for(let k=Math.max(0,l-3);k<=Math.min(ds.length-1,l+2);k++){
+   const dist=Math.abs(ds[k]-d);
+   if(running&&sizes[k]>1&&dist<4-EPS)return -100+dist;
+   if(running&&dist<2.5-EPS)nearBurst+=sizes[k];
+   const v=dist-(sizes[k]>1?2.4:0);
+   if(v<best)best=v;
  }
- return best;
+ if(running&&nearBurst>=2)return -50;
+ return Math.max(0,best);
 }
 
 // Build quiet-corner 2D serpentine (S-curve) paths with >= 1 full brick clear grass between rows.
-export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=null){
+export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=null,running=false){
  const out=[],seen=new Set();
  const add=(path,name)=>{
    if(!path||path.length<2)return;
@@ -40,15 +44,16 @@ export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=
    if(!seen.has(key)){seen.add(key);out.push({path,name})}
  };
  if(totalLen<=Math.max(20,minRun*2+4))return out;
- const ds=gs.map(g=>g[0].d),chords=gs.map(g=>g.length>1);
+ const ds=gs.map(g=>g[0].d),sizes=gs.map(g=>g.length);
  const stepSize=1;
- const scales=totalLen>600?[0.9,1.25]:[0.85,1.05,1.35,1.75];
+ const scales=totalLen>600?[0.9,1.25]:running?[0.9,1.15,1.45,1.85]:[0.85,1.05,1.35,1.75];
+ const gaps=minRun<=4&&totalLen<=240?[8,12,16]:running&&totalLen<=1800?[16,20,12]:[12,16];
 
- for(const laneGap of (minRun<=4&&totalLen<=240?[8,12,16]:[12,16])){
+ for(const laneGap of gaps){
    if(laneGap<minRun)continue;
    const idealSquare=Math.sqrt(totalLen*laneGap*1.25);
    const widths=scales.map(scale=>Math.round(idealSquare*scale));
-   if(strategy==='wide')for(const rows of [4,6,8,12])widths.push(Math.ceil((totalLen-(rows-1)*laneGap)/rows));
+   if(strategy==='wide')for(const rows of [3,4,6,8,12])widths.push(Math.ceil((totalLen-(rows-1)*laneGap)/rows));
    if(limits?.maxWidth)widths.unshift(limits.maxWidth-8);
    for(const requested of new Set(widths)){
      const baseW=Math.max(minRun+4,requested);
@@ -58,20 +63,24 @@ export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=
      let curX=0,curY=2,dir=1,s=0,ok=true;
      while(totalLen-s>baseW+laneGap+minRun){
        const rem=totalLen-s;
-       const lo=Math.max(minRun,Math.floor(baseW*0.72));
-       const hi=Math.min(rem-laneGap-minRun,Math.ceil(baseW*1.28));
-       if(hi<lo){ok=false;break}
-
-       let bestLen=Math.min(hi,Math.max(lo,baseW)),bestScore=-Infinity;
-       for(let cand=lo;cand<=hi;cand+=stepSize){
-         const nextX=curX+dir*cand;
-         if(dir>0&&nextX>baseW+8||dir<0&&nextX<-8)continue;
-         const c1=cornerClearance(ds,chords,s+cand);
-         const c2=cornerClearance(ds,chords,s+cand+laneGap);
-         const widthPreference=-Math.abs(cand-baseW)*0.025;
-         const sc=Math.min(c1,c2)*2.4+Math.min(4,c1+c2)*0.4+widthPreference;
-         if(sc>bestScore){bestScore=sc;bestLen=cand}
+       let bestLen=null,bestScore=-Infinity;
+       for(const [fLo,fHi,over] of [[0.72,1.28,8],[0.52,1.48,28]]){
+         const lo=Math.max(minRun,Math.floor(baseW*fLo));
+         const hi=Math.min(rem-laneGap-minRun,Math.ceil(baseW*fHi));
+         if(hi<lo)continue;
+         for(let cand=lo;cand<=hi;cand+=stepSize){
+           const nextX=curX+dir*cand;
+           if(dir>0&&nextX>baseW+over||dir<0&&nextX<-over)continue;
+           const c1=cornerClearance(ds,sizes,s+cand,running);
+           const c2=cornerClearance(ds,sizes,s+cand+laneGap,running);
+           if(running&&(c1<0||c2<0))continue;
+           const widthPreference=-Math.abs(cand-baseW)*0.025;
+           const sc=Math.min(c1,c2)*2.4+Math.min(4,c1+c2)*0.4+widthPreference;
+           if(sc>bestScore){bestScore=sc;bestLen=cand}
+         }
+         if(bestLen!==null)break;
        }
+       if(bestLen===null){ok=false;break}
        curX+=dir*bestLen;
        appendPoint(path,curX,curY);
        curY+=laneGap;
@@ -81,7 +90,7 @@ export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=
      }
      if(!ok)continue;
      const tail=totalLen-s;
-     if(tail>=1){
+     if(tail>=(running?Math.min(minRun,8):1)){
        appendPoint(path,curX+dir*tail,curY);
        add(path,'自动盘绕回路');
      }
@@ -172,7 +181,7 @@ export function autoPlanRoute(score,cfg,options={}){
    const audit=handAudit(score,cfg,base),issues=customLimits?violations(audit,customLimits):[];
    return {region,name:issues.length?'静音直线（参考预览，超出限制）':'静音直线',strategy,feasible:!issues.length,status:issues.length?'unknown':'feasible',issues,limits:customLimits,path:basePath,plan:base,baseline,stats:baseline,handStats:audit,phrases:[]};
  }
- const walkMode=cfg.speed<=8.5;
+ const walkMode=cfg.speed<=8.5,runMode=!walkMode;
  const minRun=customLimits?customLimits.minRun:(strategy==='wide'?(walkMode?8:12):walkMode?2:strategy==='reuse'?4:8);
  const totalLen=Math.max(basePath[1].x,Math.ceil(gs.at(-1)[0].d)+4);
  let partial=null;
@@ -199,8 +208,14 @@ export function autoPlanRoute(score,cfg,options={}){
    const checked=checkedPlan(base.goal,path,plan.tiles,cfg);
    if(!checked)return;
    const st=usage(checked),audit=handAudit(score,cfg,checked);
+   // Running gait hard constraint: forbid simultaneous dual-note seam triggers at 90-degree corners,
+   // and reject sub-2-brick twitch turns in balanced / wide corridors.
+   if(runMode&&!land&&checked.segs.length>1){
+     if(strategy!=='shared'&&audit.cornerDuals>0)return;
+     if((strategy==='balanced'||strategy==='wide')&&audit.minRun!==null&&audit.minRun<8-EPS)return;
+   }
    const candidate={name,path,plan:checked,stats:st,minSeg:audit.minRun??routeLength(checked.segs),
-      meanMs:audit.meanMs,maxMs:audit.maxMs,phrases:audit.phrases,
+      meanMs:audit.meanMs,maxMs:audit.maxMs,phrases:audit.phrases,matrix:!!meta.matrix,
       shared:!!(meta.shared||audit.phrases.length||st.reused>0),handStats:audit};
    cache.add(key);candidates.push(candidate);
  }
@@ -240,7 +255,7 @@ export function autoPlanRoute(score,cfg,options={}){
  // 4. Quiet-corner 2D serpentine folding (works on ANY song, with or without repeated bars)
  {
    const maxSerp=strategy==='wide'?12:gs.length>140?4:6;
-   for(const cand of serpentinePaths(gs,totalLen,Math.max(4,minRun),strategy,customLimits)){
+   for(const cand of serpentinePaths(gs,totalLen,Math.max(4,minRun),strategy,customLimits,runMode)){
      const p=gs.length>140?arrangeOnRoute(base,cand.path,cfg,WINDOW):arrange(score,cand.path,cfg,{probe:true});
      if(p)admit(cand.path,p,cand.name);
      if((!p||!complete(p.report,base.goal)||!nearestEntries(p,cfg))&&(!land||land.legalPath(cand.path))){
@@ -253,14 +268,17 @@ export function autoPlanRoute(score,cfg,options={}){
 
  // 4b. Planar stacked multi-motif 2D square-folded reuse circuits
  if(cfg.retrigger&&gs.length>=16&&(strategy==='reuse'||strategy==='shared')){
-   for(const cand of foldedReusePaths(gs,totalLen,Math.max(8,minRun))){
+   const foldedList=runMode
+     ?[...foldedReusePaths(gs,totalLen,Math.max(8,minRun),true),...foldedReusePaths(gs,totalLen,Math.max(8,minRun),false)]
+     :foldedReusePaths(gs,totalLen,Math.max(8,minRun),false);
+   for(const cand of foldedList){
      const p=arrangeOnRoute(base,cand.path,cfg,1,land?.tile)||arrangeOnRoute(base,cand.path,cfg,WINDOW,land?.tile);
      if(p)admit(cand.path,p,cand.name,{shared:true});
    }
  }
 
  if(strategy==='wide'||customLimits?.maxWidth||customLimits?.maxHeight){
-   for(const path of evenSweeps(base.goal,totalLen,Math.max(4,minRun),customLimits?.maxWidth,customLimits?.maxHeight)){
+   for(const path of evenSweeps(base.goal,totalLen,Math.max(4,minRun),customLimits?.maxWidth,customLimits?.maxHeight,runMode)){
      const p=arrangeOnRoute(base,path,cfg,WINDOW);if(p)admit(path,p,'长直道等距盘绕');
    }
  }
@@ -283,16 +301,16 @@ export function autoPlanRoute(score,cfg,options={}){
    }
  }
 
- // 6. Cross-bar dense shared tile field (when strategy is 'shared' or 'reuse')
+ // 6. Cross-bar dense shared tile field (when strategy is 'shared' or 'reuse', still strictly subject to cornerDuals===0 in 'reuse')
  if(strategy==='shared'||strategy==='reuse'){
    for(const sh of sharedFieldCandidates(score,base,cfg,basePath[1].x,{deep:strategy==='shared'})){
-     admit(sh.path,sh.plan,sh.name,{shared:true});
+     admit(sh.path,sh.plan,sh.name,{shared:true,matrix:true});
    }
  }
 
  if(preciseSuffixes.length){
    const paths=new Map();
-   for(const c of [...candidates.filter(c=>c.stats.turns>0).sort((a,b)=>a.stats.siteArea-b.stats.siteArea),...serpentinePaths(gs,totalLen,Math.max(4,minRun),strategy,customLimits)])
+   for(const c of [...candidates.filter(c=>c.stats.turns>0).sort((a,b)=>a.stats.siteArea-b.stats.siteArea),...serpentinePaths(gs,totalLen,Math.max(4,minRun),strategy,customLimits,runMode)])
      if(!paths.has(JSON.stringify(c.path)))paths.set(JSON.stringify(c.path),c.path);
    for(const pre of [...paths.values()].slice(0,6))for(const suffix of preciseSuffixes)for(const p of splicePrecisionSuffix(pre,suffix,minRun)){
      if(land&&!land.legalPath(p))continue;
@@ -313,20 +331,23 @@ export function autoPlanRoute(score,cfg,options={}){
    const shortPenalty=c.minSeg<minRun?(minRun-c.minSeg)*0.35:0;
    const straightPenalty=(totalLen>24&&s.turns===0)?0.65:0;
 
+   const cornerSinglePen=runMode?((c.handStats?.cornerBursts||0)*0.02+(c.handStats?.cornerSingles||0)*0.01):0;
    if(strategy==='shared'){
-     return tileRatio*6.0 + spanRatio*0.55 + aspectPenalty*0.5 + s.turns*0.0004 + c.meanMs*0.0015;
+     const dualPen=runMode?((c.handStats?.cornerDuals||0)*0.08+(c.handStats?.cornerBursts||0)*0.02):0;
+     return tileRatio*6.0 + spanRatio*0.55 + aspectPenalty*0.5 + s.turns*0.0004 + c.meanMs*0.0015 + dualPen;
    }
    if(strategy==='reuse'){
-     return tileRatio*5.2 + spanRatio*0.65 + aspectPenalty*0.55 + (s.siteArea/Math.max(1,baseline.siteArea))*0.25 + shortPenalty + straightPenalty*0.5 + s.turns*0.002;
+     return tileRatio*5.6 + spanRatio*0.65 + aspectPenalty*0.55 + (s.siteArea/Math.max(1,baseline.siteArea))*0.16 + shortPenalty + straightPenalty*0.5 + s.turns*0.002 + cornerSinglePen*0.35;
    }
    if(strategy==='wide'){
      const minWide=walkMode?8:12;
      const tooTight=c.minSeg<minWide?(minWide-c.minSeg)*0.9:0;
-     return tooTight + tileRatio*1.1 + spanRatio*0.85 + s.turns*0.018 + straightPenalty;
+     return tooTight + tileRatio*1.1 + spanRatio*0.85 + s.turns*0.024 + straightPenalty + cornerSinglePen;
    }
-   // 'balanced': compact 2D shape + reasonable turns + tile reuse bonus
+   // 'balanced': compact 2D shape + comfortable straightaways + tile reuse bonus
    const balAspect=options.preference==='route'?0:aspectPenalty*.45;
-   return .42*tileRatio+.36*s.siteArea/Math.max(1,baseline.siteArea)+.1*spanRatio+balAspect+.22*s.turns/90+shortPenalty+straightPenalty*.5+c.meanMs*.0005;
+   const turnW=runMode?.34:.22;
+   return .42*tileRatio+.36*s.siteArea/Math.max(1,baseline.siteArea)+.1*spanRatio+balAspect+turnW*s.turns/90+shortPenalty+straightPenalty*.5+c.meanMs*.0005+cornerSinglePen;
  };
 
  const explicitKey={turns:'turns',tiles:'tiles',space:'siteArea'}[customLimits?.priority];
@@ -351,6 +372,7 @@ export function autoPlanRoute(score,cfg,options={}){
    const p=fitIntegerRoute(base.goal,c.plan.segs,cfg,{allowTile:land?.tile,tolerance:Math.min(1,customLimits?customLimits.maxMs*cfg.speed/1000:WINDOW),budget:200});
    if(!p)continue;
    const a=handAudit(score,cfg,p);if(customLimits&&violations(a,customLimits).length)continue;
+   if(runMode&&!land&&p.segs.length>1&&strategy!=='shared'&&a.cornerDuals>0)continue;
    pool.push({...c,plan:p,stats:usage(p),handStats:a,meanMs:a.meanMs,maxMs:a.maxMs,shared:a.reused>0,phrases:a.phrases});
  }
  // Keep the existing editable preview on failure; never report it as a feasible answer.
@@ -365,7 +387,9 @@ export function autoPlanRoute(score,cfg,options={}){
  let best=pool[0];
  const walk=improveWalk(best,cfg,{minRun:customLimits?.minRun||0});
  const improved=refineCorridors(walk,cfg,{objective:strategy,passes:4,accept:p=>{
-   const a=handAudit(score,cfg,p);return (!customLimits||!violations(a,customLimits).length)&&a.repeatBars>=best.handStats.repeatBars;
+   const a=handAudit(score,cfg,p);
+   const cornerOk=!runMode||(a.cornerDuals<=(best.handStats?.cornerDuals||0)&&a.cornerBursts<=(best.handStats?.cornerBursts||0));
+   return cornerOk&&(!customLimits||!violations(a,customLimits).length)&&a.repeatBars>=best.handStats.repeatBars;
  }});
  if(improved!==best&&legal(improved.path,improved.plan.tiles)){
    const audit=handAudit(score,cfg,improved.plan);
@@ -375,7 +399,8 @@ export function autoPlanRoute(score,cfg,options={}){
  const refined=refinePlacement(best.plan,cfg,land?.tile,explicitKey==='tiles'||['reuse','shared'].includes(strategy));
  if(refined){
    const a=handAudit(score,cfg,refined);
-   if(a.repeatBars>=best.handStats.repeatBars&&(!customLimits||!violations(a,customLimits).length)){
+   const cornerOk=!runMode||(a.cornerDuals<=(best.handStats?.cornerDuals||0)&&a.cornerBursts<=(best.handStats?.cornerBursts||0));
+   if(cornerOk&&a.repeatBars>=best.handStats.repeatBars&&(!customLimits||!violations(a,customLimits).length)){
      const st=usage(refined),candidate={...best,plan:refined,stats:st,handStats:a,meanMs:a.meanMs,maxMs:a.maxMs,phrases:a.phrases,shared:best.shared||st.reused>0};
      if(rank(candidate,best)<=EPS)best=candidate;
    }

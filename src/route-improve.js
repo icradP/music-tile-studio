@@ -3,6 +3,7 @@ import {siteBounds as bounds} from './runner.js';
 // Local moves on a time-labelled walk. Only replace an interval if its length
 // and its ordered physical entries (including chord members) are unchanged.
 import {EPS,P,SIZE,snapTile,isAlignedTile,segments,routeLength,contacts,simulate,compare,groupOnsets} from './model-core.js';
+import {runningCornerAudit} from './timing.js';
 
 export function cleanPath(path){
  const p=[];for(const b of path){
@@ -87,6 +88,10 @@ export function improveWalk(candidate,cfg,{budget=4200,minRun=0}={}){
  const next=cleanPath(blocks.reverse().flat());if(next.length>=path.length)return candidate;
  const plan=checkedPlan(goal,next,tiles,cfg);
  if(!plan||plan.events.some((e,i)=>e.tile!==candidate.plan.events[i].tile||Math.abs(e.d-candidate.plan.events[i].d)>EPS))return candidate;
+ if(cfg.speed>8.5){
+   const oldC=runningCornerAudit(candidate.plan,cfg),newC=runningCornerAudit(plan,cfg);
+   if(newC.cornerDuals>oldC.cornerDuals||newC.cornerBursts>oldC.cornerBursts)return candidate;
+ }
  return {...candidate,path:next,plan};
 }
 

@@ -22,9 +22,10 @@ export function emptyAreaPlan(score,cfg){
 function rank(a,baseline,options,limits){
  const priority=limits?.priority??({reuse:'tiles',shared:'tiles',wide:'turns'}[options.strategy]||'balanced');
  const balance=a.tiles/Math.max(1,baseline.tiles)+a.siteArea/Math.max(1,baseline.siteArea)+.33*a.turns+.15*(a.minRun!==null&&a.minRun<4?4-a.minRun:0)+a.meanMs/90;
+ const cornerHazard=a.running?[a.cornerDuals||0,a.cornerBursts||0]:[0,0];
  const timing=[a.maxMs,a.maxPartMeanMs,a.meanMs,a.maxGapErrorMs].map(ms=>Math.round(ms*1e5));
  const spatial=[({space:a.siteArea,tiles:a.tiles,turns:a.turns}[priority]??0),balance];
- return options.preference==='route'?[...spatial,...timing]:[...timing,...spatial];
+ return options.preference==='route'?[...cornerHazard,...spatial,...timing]:[...cornerHazard,...timing,...spatial];
 }
 const better=(a,b)=>a.some((v,i)=>v<b[i]-EPS&&a.slice(0,i).every((n,j)=>Math.abs(n-b[j])<=EPS));
 

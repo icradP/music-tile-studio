@@ -172,31 +172,44 @@ export function* chainedLoopPaths(goal,cfg,total){
 
 // Fix the row count first. Quantise the cumulative turn distance, rather than
 // letting a slightly short row create a large last-row overshoot.
-export function* evenSweeps(goal,total,minRun,widthLimit=0,heightLimit=0){
- const gs=groupOnsets(goal),ds=gs.map(g=>g[0].d);
+export function* evenSweeps(goal,total,minRun,widthLimit=0,heightLimit=0,running=false){
+ const gs=groupOnsets(goal),ds=gs.map(g=>g[0].d),sizes=gs.map(g=>g.length);
  const clearance=d=>{
    let a=0,b=ds.length;while(a<b){const m=(a+b)>>1;if(ds[m]<d)a=m+1;else b=m}
-   let v=8;for(let i=Math.max(0,a-2);i<Math.min(ds.length,a+2);i++)v=Math.min(v,Math.abs(ds[i]-d)-(gs[i].length>1?2:0));return v;
+   let v=10,nearBurst=0;
+   for(let i=Math.max(0,a-3);i<Math.min(ds.length,a+3);i++){
+     const dist=Math.abs(ds[i]-d);
+     if(running&&sizes[i]>1&&dist<4-EPS)return -100+dist;
+     if(running&&dist<2.5-EPS)nearBurst+=sizes[i];
+     v=Math.min(v,dist-(sizes[i]>1?2.5:0));
+   }
+   if(running&&nearBurst>=2)return -50;
+   return Math.max(0,v);
  };
- const h=snapTile(Math.max(12,minRun));
+ const h=snapTile(Math.max(running?16:12,minRun));
  const counts=new Set([2,3,4,5,6,8,10,12,16]);
  if(widthLimit>8)counts.add(Math.ceil((total+h)/(widthLimit-8+h)));
  for(const rows of counts){
    if(rows<2||rows>150||heightLimit&&(rows-1)*h+4>heightLimit)continue;
    const w=(total-(rows-1)*h)/rows;if(w<minRun+4||widthLimit&&w>widthLimit)continue;
-   for(const slack of [0,4]){
+   const wideSlack=Math.max(16,Math.min(48,Math.round(w*0.28)));
+   for(const slack of (running?[wideSlack,4]:[0,4,wideSlack])){
      const path=[P(0,2)];let x=0,y=2,dir=1,at=0,ok=true;
      for(let r=1;r<rows;r++){
        const aim=Math.round(w*r+h*(r-1));let best=-Infinity,end=null;
        for(let s=aim-slack;s<=aim+slack;s++){
-         const q=x+dir*(s-at);if(s-at<minRun||q< -6||q>w+6)continue;
-         const val=Math.min(clearance(s),clearance(s+h))-.08*Math.abs(s-aim)-.1*Math.abs(q-(dir>0?w:0));
+         const q=x+dir*(s-at);
+         const maxOver=slack>4?Math.min(32,slack):6;
+         if(s-at<minRun||q< -maxOver||q>w+maxOver)continue;
+         const c1=clearance(s),c2=clearance(s+h);
+         if(running&&(c1<0||c2<0))continue;
+         const val=Math.min(c1,c2)-.05*Math.abs(s-aim)-.06*Math.abs(q-(dir>0?w:0));
          if(val>best){best=val;end=s}
        }
        if(end===null){ok=false;break}
        x+=dir*(end-at);path.push(P(x,y),P(x,y+=h));at=end+h;dir=-dir;
      }
-     if(ok&&total>at){path.push(P(x+dir*(total-at),y));yield path}
+     if(ok&&total-at>=minRun){path.push(P(x+dir*(total-at),y));yield path}
    }
  }
 }

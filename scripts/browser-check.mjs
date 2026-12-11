@@ -210,6 +210,7 @@ try{
  assert.equal(await js('document.querySelector("#gait-run").classList.contains("active")'),true);
  assert.match(await txt('#speed-bricks'),/跑步 · 4\.85 砖\/秒/);
  assert.match(await txt('#status'),/116 \/ 116/);
+ assert.match(await txt('#compact-overview'),/拐弯零双音/);
  await click('#gait-walk');await compactReady();
  assert.match(await txt('#status'),/116 \/ 116 · 58 砖/);
  await shot('page2-dango-walk');

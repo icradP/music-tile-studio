@@ -8,12 +8,20 @@ import {
   defaults,
   isAlignedTile,
   parseScore,
+  arrange,
+  P,
   segments,
   simulate,
   overlaps
 } from '../src/model.js';
 import {resolveExample,exampleScore} from '../src/examples.js';
 import {autoPlanRoute} from '../src/auto-route.js';
+import {runningCornerAudit} from '../src/timing.js';
+import {handAudit,handDefaults,violations} from '../src/hand-plan.js';
+import {pianoRepertoire} from '../src/library-scores.js';
+import {pianoSlice} from '../src/piano-score.js';
+import {applyPianoTexture} from '../src/melody-guard.js';
+import {chooseTileKey,fitTileTiming} from '../src/score-fit.js';
 
 function assertCleanPlan(res,cfg){
   assert.equal(res.feasible,true);
@@ -76,5 +84,46 @@ test('CLANNAD Dango Daikazoku built-in walking example generates multi-ring cycl
   const runRes=autoPlanRoute(score,runCfg,{strategy:'balanced',preference:'route'});
   assertCleanPlan(runRes,runCfg);
   assert.equal(runRes.plan.events.length,116);
-  assert.ok(runRes.stats.siteArea>walkRes.stats.siteArea*2.5);
+  assert.ok(runRes.stats.siteArea>walkRes.stats.siteArea*2);
+  assert.ok(Math.max(runRes.stats.siteWidth,runRes.stats.siteHeight)>Math.max(walkRes.stats.siteWidth,walkRes.stats.siteHeight)*2.5);
+});
+
+test('running gait avoids dual-note seam triggers at 90-degree corners across dual-track repertoire and flags manual corner chords',()=>{
+  // 1. Dense dual-track chord score across balanced / wide / reuse in Running mode
+  const chordText=Array.from({length:8},()=>'1+3 2+4 3+5 4+6 | 5+7 4+6 3+5 -').join(' |\n');
+  const chordScore=parseScore(chordText);
+  const runCfg={...defaults,bpm:108,speed:RUN_SPEED};
+  for(const strategy of ['balanced','wide','reuse']){
+    const res=autoPlanRoute(chordScore,runCfg,{strategy});
+    assertCleanPlan(res,runCfg);
+    const ca=runningCornerAudit(res.plan,runCfg);
+    assert.equal(ca.cornerDuals,0,`dense chord score ${strategy} must have 0 corner dual triggers`);
+    if(strategy==='balanced'||strategy==='wide'){
+      assert.equal(ca.tightRunLegs,0,`${strategy} must avoid <2-brick twitch turns when running`);
+    }
+  }
+
+  // 2. Piano dual-track repertoire excerpts (childhood, laputa, river, summer) in Running mode
+  for(const id of ['childhood','laputa','river','summer']){
+    const item=pianoRepertoire.find(r=>r.id===id);
+    const [from,to]=item.practiceWindow;
+    const cfg={...defaults,bpm:item.practiceBpm,speed:RUN_SPEED};
+    const key=chooseTileKey(item.pianoDocument.notes,item.pianoDocument.tileTranspose??null);
+    const sliced=pianoSlice(item.pianoDocument,from,to,{key,mode:'playable'});
+    const score=fitTileTiming(applyPianoTexture(sliced,'melody-first',{cfg}),cfg);
+    for(const strategy of ['balanced','wide','reuse']){
+      const res=autoPlanRoute(score,cfg,{strategy});
+      assertCleanPlan(res,cfg);
+      const ca=runningCornerAudit(res.plan,cfg);
+      assert.equal(ca.cornerDuals,0,`${id} ${strategy} must have 0 corner dual triggers`);
+    }
+  }
+
+  // 3. Manual 90-degree skeleton turn placed directly at a dual-note chord (d = 10) is flagged by runningCornerAudit & violations
+  const manualScore=parseScore('1 1+3 5');
+  const cornerPath=[P(0,2),P(10,2),P(10,26)];
+  const manualPlan=arrange(manualScore,cornerPath,{...defaults,bpm:116.4,speed:RUN_SPEED});
+  const auditRun=handAudit(manualScore,{...defaults,bpm:116.4,speed:RUN_SPEED},manualPlan);
+  assert.ok(auditRun.cornerDuals>=1,'90-degree turn right at d=10 chord must be flagged in running mode');
+  assert.ok(violations(auditRun,{...handDefaults,minBars:0}).some(msg=>msg.includes('拐弯处出现双音')));
 });

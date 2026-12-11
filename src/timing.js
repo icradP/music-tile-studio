@@ -47,6 +47,43 @@ export function nearestEntries(plan,cfg){
    return Math.abs(n.d-e.d)<=Math.abs(n.d-nearD)+EPS;
  });
 }
+export const CORNER_CHORD_BUFFER=3, CORNER_BURST_BUFFER=2;
+
+// Physical corner ergonomics audit for running gait (speed > 8.5 small cells/s).
+// At a 90-degree turn, pressing WASD slightly early/late shifts the runner off a
+// two-brick seam, so simultaneous dual-note chords within 1 full brick (4 cells)
+// and rapid multi-note double-steps within +-2.5 cells of a 90-degree turn are flagged.
+export function runningCornerAudit(plan,cfg){
+ const segs=plan?.segs||[];
+ if(segs.length<=1){
+   return {running:cfg.speed>8.5,cornerDuals:0,cornerBursts:0,cornerSingles:0,tightRunLegs:0};
+ }
+ const evGroups=[];
+ for(const e of (plan.events||[])){
+   if(!evGroups.length||Math.abs(evGroups.at(-1)[0].d-e.d)>1e-6)evGroups.push([]);
+   evGroups.at(-1).push(e);
+ }
+ let cornerDuals=0,cornerBursts=0,cornerSingles=0;
+ for(let k=1;k<segs.length;k++){
+   const prev=segs[k-1],cur=segs[k],td=cur.at;
+   const isNinety=(prev.dx*cur.dx+prev.dy*cur.dy)===0;
+   const chordBuf=isNinety?CORNER_CHORD_BUFFER:3;
+   let hasDual=false,nearBurstNotes=0,nearSingle=false;
+   for(const g of evGroups){
+     const dist=Math.abs(g[0].d-td);
+     if(g.length>=2&&dist<chordBuf-EPS)hasDual=true;
+     if(isNinety&&dist<CORNER_BURST_BUFFER-EPS)nearBurstNotes+=g.length;
+     if(isNinety&&dist<4-EPS)nearSingle=true;
+   }
+   if(hasDual)cornerDuals++;
+   if(isNinety&&nearBurstNotes>=2)cornerBursts++;
+   else if(isNinety&&nearSingle)cornerSingles++;
+ }
+ const inner=segs.slice(1,-1);
+ const tightRunLegs=cfg.speed>8.5?inner.filter(s=>s.len<8-EPS).length:0;
+ return {running:cfg.speed>8.5,cornerDuals,cornerBursts,cornerSingles,tightRunLegs};
+}
+
 export function tempoOrder(a,b,originalBpm){
  const defects=r=>r.missing+r.extra+(r.split||0);
  return Number(!!a.unavailable)-Number(!!b.unavailable)||defects(a)-defects(b)

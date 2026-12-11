@@ -1,4 +1,4 @@
-import {timingAudit,compareTiming} from './timing.js';
+import {timingAudit,compareTiming,runningCornerAudit} from './timing.js';
 import {EPS,WINDOW,snapTile,straightPath,arrange,groupOnsets,segments,simulate,compare,routeLength,metrics} from './model.js';
 import {compactPlan,usage} from './compact.js';
 import {phraseIndex} from './phrase-index.js';
@@ -21,14 +21,16 @@ export function handAudit(score,cfg,plan){
  const m=usage(plan),inner=plan.segs.slice(1,-1);
  const minRun=inner.length?Math.min(...inner.map(s=>s.len)):null;
  const phrases=plan.report.missing.length||plan.report.extra.length||plan.report.split.length?[]:phraseIndex(score,groupOnsets(plan.goal),plan.report.matched).runs;
- const timing=timingAudit(plan,cfg);
+ const timing=timingAudit(plan,cfg),corners=runningCornerAudit(plan,cfg);
  return {...m,minRun,maxMs:timing.maxMs,meanMs:timing.meanMs,maxPartMeanMs:timing.maxPartMeanMs,maxGapErrorMs:timing.maxGapErrorMs,repeatBars:phrases[0]?.bars||0,phrases,
+  cornerDuals:corners.cornerDuals,cornerBursts:corners.cornerBursts,cornerSingles:corners.cornerSingles,tightRunLegs:corners.tightRunLegs,running:corners.running,
   reversals:plan.segs.filter((s,i)=>i&&(s.dx*plan.segs[i-1].dx+s.dy*plan.segs[i-1].dy===-1)).length,
   missed:plan.report.missing.length,extra:plan.report.extra.length,split:plan.report.split.length};
 }
 export function violations(a,c){
  const checks=[
  [a.missed+a.extra+a.split>0,'漏音、误触或和音错开'],
+ [a.running&&a.cornerDuals>0,'跑步拐弯处出现双音（'+a.cornerDuals+' 处）'],
  [a.minRun!==null&&a.minRun<c.minRun,'最短直跑 '+a.minRun+' 格，要求至少 '+c.minRun],
  [a.turns>c.maxTurns,'需转向 '+a.turns+' 次，上限 '+c.maxTurns],
  [a.tiles>c.maxTiles,'需 '+a.tiles+' 块砖，上限 '+c.maxTiles],
