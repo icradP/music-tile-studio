@@ -479,10 +479,12 @@ export function cropClipRange(clip,keepStart,keepEnd){
 
 // Lossless dual-staff / polyphonic pianoDocument editor for timeline ripple-cut, crop, silence, pitch-shift & single-note repair
 export function rebuildPianoDocFromNotes(templateDoc,rawNotes,totalBeats,barLen=4){
- const beats=Math.max(0.25,+totalBeats.toFixed(6));
+ const original=templateDoc.format==='studio-score';
+ const beats=original?totalBeats:Math.max(0.25,+totalBeats.toFixed(6));
  const step=Math.max(0.5,barLen||4);
- const measures=[];
- let at=0;
+ // Correcting one pitch must not replace a pickup or a meter change with 4/4.
+ const measures=original&&beats===templateDoc.beats?templateDoc.measures.slice():[];
+ let at=measures.at(-1)?.end??0;
  while(at<beats-1e-7){
    const end=Math.min(beats,+(at+step).toFixed(6));
    measures.push({bar:measures.length+1,label:String(measures.length+1),beat:at,end});
@@ -490,8 +492,9 @@ export function rebuildPianoDocFromNotes(templateDoc,rawNotes,totalBeats,barLen=
  }
  if(!measures.length)measures.push({bar:1,label:'1',beat:0,end:beats});
  const sorted=rawNotes
-   .filter(n=>n.length>1e-5&&n.beat<beats-1e-6)
-   .map(n=>({...n,beat:Math.max(0,+n.beat.toFixed(6)),length:Math.max(0.04,+Math.min(n.length,beats-n.beat).toFixed(6))}))
+   .filter(n=>original?n.length>0&&n.beat<beats:n.length>1e-5&&n.beat<beats-1e-6)
+   .map(n=>original?{...n,beat:Math.max(0,n.beat),length:n.beat+n.length<=beats?n.length:beats-n.beat}:
+     {...n,beat:Math.max(0,+n.beat.toFixed(6)),length:Math.max(0.04,+Math.min(n.length,beats-n.beat).toFixed(6))})
    .sort((a,b)=>a.beat-b.beat||(a.hand??0)-(b.hand??0)||a.midi-b.midi);
  let bi=0;
  const notes=sorted.map(n=>{
@@ -499,7 +502,7 @@ export function rebuildPianoDocFromNotes(templateDoc,rawNotes,totalBeats,barLen=
    return {
      hand:n.hand??0,
      voice:n.voice||String((n.hand??0)+1),
-     midi:Math.max(21,Math.min(108,Math.round(n.midi))),
+     midi:Math.max(original?0:21,Math.min(original?127:108,Math.round(n.midi))),
      beat:n.beat,
      length:n.length,
      bar:bi,
@@ -519,6 +522,7 @@ export function rebuildPianoDocFromNotes(templateDoc,rawNotes,totalBeats,barLen=
 
 export function editPianoDocByTime(doc,firstBar,lastBar,bpm,op,aSec=0,bSec=0,extra=null){
  if(!doc?.measures?.length)return doc;
+ const original=doc.format==='studio-score';
  const f=Math.max(1,Math.min(doc.measures.length,firstBar||1));
  const l=Math.max(f,Math.min(doc.measures.length,lastBar||doc.measures.length));
  const fromBeat=doc.measures[f-1].beat,toBeat=doc.measures[l-1].end,sliceBeats=Math.max(0.25,toBeat-fromBeat);
@@ -575,7 +579,7 @@ export function editPianoDocByTime(doc,firstBar,lastBar,bpm,op,aSec=0,bSec=0,ext
    if(bBeat-aBeat<0.02||!semi)return doc;
    const next=local.map(n=>{
      const mid=n.beat+Math.min(n.length,0.25)*0.5;
-     return (mid>=aBeat-1e-4&&mid<=bBeat+1e-4)?{...n,midi:Math.max(21,Math.min(108,n.midi+semi))}:n;
+     return (mid>=aBeat-1e-4&&mid<=bBeat+1e-4)?{...n,midi:Math.max(original?0:21,Math.min(original?127:108,n.midi+semi))}:n;
    });
    return rebuildPianoDocFromNotes(doc,next,sliceBeats,barLen);
  }
@@ -585,7 +589,7 @@ export function editPianoDocByTime(doc,firstBar,lastBar,bpm,op,aSec=0,bSec=0,ext
      voice:String((cn.hand??0)+1),
      midi:cn.midi,
      beat:Math.max(0,cn.startSec*beatRate),
-     length:Math.max(0.05,cn.durSec*beatRate)
+     length:original?cn.durSec*beatRate:Math.max(0.05,cn.durSec*beatRate)
    }));
    const maxEnd=next.reduce((m,n)=>Math.max(m,n.beat+n.length),sliceBeats);
    return rebuildPianoDocFromNotes(doc,next,maxEnd,barLen);

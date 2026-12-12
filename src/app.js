@@ -3,7 +3,7 @@ import {TEXTURE_MODES,applyPianoTexture,applyJianpuTexture} from './melody-guard
 import {createMusicBoxStrip} from './music-box-strip.js';
 import {leadForConversion,numberedLine,readNumberedFile,writeNumberedFile} from './track-conversion.js';
 import {tileMidi} from './model-core.js';
-import {readTilePackage,fetchSheet,tileSelection,transposeSelection} from './sheetsage.js';
+import {readStudioScore,writeStudioScore,readTilePackage,fetchSheet,tileSelection,transposeSelection} from './sheetsage.js';
 import {performedDocument} from './performed-score.js';
 import {readSavedScores,saveScoreFile} from './full-library.js';
 import {timingAudit,tempoOrder,runningCornerAudit} from './timing.js';
@@ -27,7 +27,9 @@ import {createReview} from './review.js';
 import {prepareFull} from './full-score.js';
 import {SIZE,TILE_STEP,RUN_SPEED,WALK_SPEED,isAlignedTile,pitches,defaults,targets,straightLength,straightPath,segments,routeLength,locate,simulate,compare,arrange,overlaps,metrics,groupOnsets} from './model.js';
 import {buildDualTrack,autoChordsForScore} from './chord-track.js';
-import {transcribeAudioSamples,parseMidiBuffer,clipFromScore,cutMiddleRange,silenceMiddleRange,cropClipRange,shiftRangePitch,editPianoDocByTime,convertClipToJianpu} from './song-import.js';
+import {parseMidiBuffer,clipFromScore,cutMiddleRange,silenceMiddleRange,cropClipRange,shiftRangePitch,editPianoDocByTime,convertClipToJianpu} from './song-import.js';
+import {browserMelody} from './audio-pitch-worker.js';
+import {isLocalStudio} from './studio-access.js';
 import {createTimeline} from './timeline.js';
 import {examples,exampleScore,resolveExample,titleKey} from './examples.js';
 import {icon} from './icons.js';
@@ -50,6 +52,7 @@ const note=p=>'<i class="swatch" style="background:'+pitches[p][2]+'"></i>'+pitc
 let wholeManifest={},wholeLibraryNotice='',savedSongs=[],editionRequest=0,conversion='source',converted=null,convertedLower=[];
 const wholeDocs=new Map();
 let currentPage=1,pianoDoc=null,pianoPart=null,pianoFrom=1,pianoTo=2,suggestedChords=false;
+const isStudioOriginal=()=>pianoDoc?.format==='studio-score';
 const pianoLabels={'hear-upper':'听上谱表','hear-lower':'听下谱表','hear-both':'听原谱合奏','hear-tiles':'听双轨跑砖'};
 let cfg={...defaults},ex,mode='compact',customPath=[],path=[],baseScore,score,plan,lockedTiles=null;
 let restricted=false,painted=new Map(),brush='paint',areaShape='rect',stroke=null;
@@ -98,7 +101,19 @@ let map,review,sideDrawers=null,fullData,fullFrom=1,fullTo=136,loadVersion=0;
 function goPage(p,refit=true){
   closeMenus();
   const nextPage=Math.max(1,Math.min(3,Number(p)||1));
-  if(nextPage>1&&pendingConvert&&activeClip&&!pianoDoc)convertActiveClip();
+  if(nextPage>1&&isStudioOriginal()){
+    const open=$('transpose-open');
+    if(open.hidden){
+      $('transpose-status').textContent='当前是原调原谱。请先移调并另存八音谱，再打开八音版规划路线。';
+      $('transpose-selection').focus();
+    }else open.focus();
+    $('transpose-panel').scrollIntoView({block:'center'});
+    return;
+  }
+  if(nextPage>1&&pendingConvert&&activeClip&&!pianoDoc){
+    convertActiveClip();
+    if(pendingConvert)return;
+  }
   currentPage=nextPage;
   if(playing==='clip'||playing==='p1'||playing==='converted'||playing==='duet-solo'||playing==='held'||$('stand').getAttribute('aria-pressed')==='true'||pianoLabels[playing])stop();
   document.body.dataset.page=String(currentPage);
@@ -331,14 +346,19 @@ function undoTimelineEdit(){
   if(snap)restoreTimelineSnapshot(snap);
 }
 
-function applyEditedPianoDoc(nextDoc,actionLabel){
-  if(!nextDoc||nextDoc===pianoDoc)return;
-  const keyMode=fitMode==='phrase'?'phrase':'playable',effManual=fitMode==='phrase'?null:manualKey;
-  const prevKey=keyMemo?.key||chooseTileKey(pianoDoc.notes,pianoDoc.tileTranspose||0,effManual,{measures:pianoDoc.measures,mode:keyMode});
+function updatePianoDocument(nextDoc){
+  if(!isStudioOriginal()){
+    const keyMode=fitMode==='phrase'?'phrase':'playable',effManual=fitMode==='phrase'?null:manualKey;
+    const prevKey=keyMemo?.key||chooseTileKey(pianoDoc.notes,pianoDoc.tileTranspose||0,effManual,{measures:pianoDoc.measures,mode:keyMode});
+    keyMemo={doc:nextDoc,manual:effManual,mode:keyMode,key:prevKey};
+  }
   pianoDoc=nextDoc;
-  keyMemo={doc:pianoDoc,manual:effManual,mode:keyMode,key:prevKey};
   if(ex)ex={...ex,pianoDocument:pianoDoc,completeFile:false,window:[1,pianoDoc.measures.length],practiceWindow:null};
   setPianoRange(1,pianoDoc.measures.length);
+}
+function applyEditedPianoDoc(nextDoc,actionLabel){
+  if(!nextDoc||nextDoc===pianoDoc)return;
+  updatePianoDocument(nextDoc);
   clipModified=true;
   compactCache=null;lockedTiles=null;history=[];
   rebuild(true);
@@ -400,12 +420,7 @@ timeline=createTimeline($('timeline'),syncTimelineControls,{
     clipModified=true;
     if(pianoDoc&&activeClip){
       const nextDoc=editPianoDocByTime(pianoDoc,pianoFrom,pianoTo,cfg.bpm,'syncNotes',0,0,activeClip.notes);
-      const keyMode=fitMode==='phrase'?'phrase':'playable',effManual=fitMode==='phrase'?null:manualKey;
-      const prevKey=keyMemo?.key||chooseTileKey(pianoDoc.notes,pianoDoc.tileTranspose||0,effManual,{measures:pianoDoc.measures,mode:keyMode});
-      pianoDoc=nextDoc;
-      keyMemo={doc:pianoDoc,manual:effManual,mode:keyMode,key:prevKey};
-      if(ex)ex={...ex,pianoDocument:pianoDoc,completeFile:false,window:[1,pianoDoc.measures.length],practiceWindow:null};
-      setPianoRange(1,pianoDoc.measures.length);
+      updatePianoDocument(nextDoc);
       compactCache=null;lockedTiles=null;history=[];
       rebuild(true);
       $('clip-meta').textContent=(sourceName||'当前乐谱')+' · '+activeClip.notes.length+' 音（已修音重排）';
@@ -486,6 +501,15 @@ $('trim-end').onchange=()=>{
   timeline.setTrim(st.trimStart,Number($('trim-end').value)||activeClip.duration);
 };
 
+const transposeModes=isLocalStudio?[
+  ['interval','音程优先 · 整句移八度 + YuE2 局部改编'],
+  ['protect','程序 · 保主旋律'],
+  ['yue2_down','YuE2 整段降调 · 锁定走向'],
+  ['yue2','程序 + YuE2 局部复核'],
+  ['classic','原程序 · 轮廓优先']
+]:[];
+transposeModes.push(['browser','浏览器 · 自动选调']);
+$('transpose-mode').replaceChildren(...transposeModes.map(([id,title])=>new Option(title,id)));
 let transposing=false,transposeSource,transposeUrl,useWrittenMelody=false;
 function currentSelection(bpm){
   const cut=timeline.getState();
@@ -512,6 +536,7 @@ function currentSelection(bpm){
 }
 
 function transposeHint(){
+  if($('transpose-mode').value==='browser')return '浏览器内适配 C4–C5，保留选段起音和时值。音频留在这台设备上。';
   if($('transpose-mode').value==='interval')return '先等距移调，再整句移八度。只让 YuE2 改编放不下的乐句，原谱保留。';
   if($('transpose-mode').value==='yue2_down')return 'YuE2 对比整段降调。保轮廓 MIDI 可用黑键，八音砖版只用白键。';
   return '按当前选段自动选调，主旋律优先，重新编配伴奏。';
@@ -519,17 +544,29 @@ function transposeHint(){
 
 function syncTransposition(){
   const isTile=pianoDoc?.format==='star-tile';
-  const source=pianoDoc||activeClip;
+  const source=isStudioOriginal()?pianoPart:pianoDoc||activeClip;
+  $('download-studio-score').hidden=!isStudioOriginal();
   $('transpose-selection').hidden=isTile;
-  $('transpose-mode').closest('label').hidden=isTile;
+  $('transpose-mode').closest('label').hidden=isTile||!isLocalStudio;
   if(source===transposeSource)return;
   transposeSource=source;
   hideTransposeLinks();
   if(transposeUrl)URL.revokeObjectURL(transposeUrl);
+  const origin=pianoDoc?.provenance;
+  const summary=isLocalStudio||origin?.transposeMode==='browser'?origin?.transposeSummary:null;
   $('transpose-status').textContent=isTile
-    ? (pianoDoc.provenance?.transposeSummary||'已是八音谱')+' · 跳过自动移调'
+    ? (summary||'已是八音谱')+' · 跳过自动移调'
     : transposeHint();
 }
+
+$('download-studio-score').onclick=()=>{
+  if(!isStudioOriginal())return;
+  const data=writeStudioScore(pianoDoc);
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  const a=document.createElement('a');
+  a.download=data.title+'.score.json';a.href=url;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 
 function hideTransposeLinks(){
   for(const item of ['open','download','strict','uniform'])$('transpose-'+item).hidden=true;
@@ -580,11 +617,12 @@ $('transpose-selection').onclick=async()=>{
     savedSongs=[saved,...savedSongs.filter(e=>e.id!==saved.id)];
     sideDrawers?.refreshExamples();
     if(source!==(pianoDoc||activeClip))return;
-    open.href='/?example='+encodeURIComponent(saved.id)+'&page=1&key=0';
+    open.href=new URL('./?example='+encodeURIComponent(saved.id)+'&page=1&key=0',document.baseURI).href;
     open.hidden=false;
+    if(isStudioOriginal())syncPiano();
     status.textContent=doc.provenance.transposeSummary+' · 已另存，原谱不变';
   }catch(e){
-    if(source===(pianoDoc||activeClip))status.textContent=e instanceof TypeError?'无法连接本机抄谱屋，请确认 4176 服务已启动。':e.message;
+    if(source===(pianoDoc||activeClip))status.textContent=e instanceof TypeError&&mode.value!=='browser'?'无法连接抄谱屋。也可切换到「浏览器 · 自动选调」。':e.message;
   }finally{
     clearInterval(timer);
     transposing=btn.disabled=mode.disabled=false;
@@ -627,7 +665,7 @@ function convertActiveClip(opts={}){
   lockedTiles=null;selected=null;history=[];
   setPendingConvert(false);
   const trText=res.keySections?.length>1?'（分段换挡 '+res.keySections.length+' 段）':res.shift?'（移调 '+(res.shift>0?'+':'')+res.shift+' 半音）':'';
-  $('clip-meta').textContent='已转换 '+res.noteCount+' 音'+trText+(res.truncated?' · 已按上限截断':'');
+  $('clip-meta').textContent='已转换 '+res.noteCount+' 音'+trText+(res.truncated?' · 简谱已截断，要保留整段请点「移调并另存八音谱」':'');
   rebuild(true);
 }
 
@@ -716,6 +754,12 @@ $('play-clip').onclick=async()=>{
       await audio.playAudioSlices(importedAudio,activeClip.slices||[[0,activeClip.duration]],trimStart,trimEnd,
         syncHeads,
         ()=>{if(version===playVersion)stop()});
+    }else if(isStudioOriginal()){
+      const seq=referenceEvents(pianoPart,cfg.bpm).filter(n=>n.time+n.duration>trimStart&&n.time<trimEnd).map(n=>{
+        const start=Math.max(n.time,trimStart);
+        return {...n,time:start-trimStart,duration:Math.min(n.time+n.duration,trimEnd)-start};
+      });
+      await audio.play(seq,len,syncHeads,()=>{if(version===playVersion)stop()},true);
     }else if(!pendingConvert&&!invalid&&(rawRunScore||score)?.notes?.length){
       const playScore=rawRunScore||score;
       const seq=audio.tileWindow(targets(playScore,cfg),trimStart,trimEnd);
@@ -802,10 +846,12 @@ for(const id of ['score-fit','score-key'])$(id).onchange=()=>{
 };
 function setPianoRange(first,last){
   const keyMode=fitMode==='phrase'?'phrase':'playable',effManual=fitMode==='phrase'?null:manualKey;
-  if(!keyMemo||keyMemo.doc!==pianoDoc||keyMemo.manual!==effManual||keyMemo.mode!==keyMode){
+  if(isStudioOriginal()){
+    keyMemo=null;
+  }else if(!keyMemo||keyMemo.doc!==pianoDoc||keyMemo.manual!==effManual||keyMemo.mode!==keyMode){
     keyMemo={doc:pianoDoc,manual:effManual,mode:keyMode,key:chooseTileKey(pianoDoc.notes,pianoDoc.tileTranspose||0,effManual,{measures:pianoDoc.measures,mode:keyMode})};
   }
-  activeFit=fitMode==='strict'?null:{key:keyMemo.key,mode:fitMode};setFitControls();
+  activeFit=isStudioOriginal()||fitMode==='strict'?null:{key:keyMemo.key,mode:fitMode};setFitControls();
   pianoPart=pianoSlice(pianoDoc,first,last,activeFit);pianoFrom=first;pianoTo=last;
   $('piano-from').min=$('piano-to').min=printedBar(1);$('piano-from').max=$('piano-to').max=printedBar(pianoDoc.measures.length);
   $('piano-from').value=printedBar(first);$('piano-to').value=printedBar(last);
@@ -818,7 +864,10 @@ function applyPianoRange(first,last){
 }
 $('piano-range').onclick=()=>applyPianoRange(barIndexFor($('piano-from').valueAsNumber),barIndexFor($('piano-to').valueAsNumber));
 $('piano-whole').onclick=()=>{if(ex?.completeFile)applyPianoRange(1,pianoDoc.measures.length);else if(wholeManifest[ex?.id]||ex?.completeBuiltin)choose(ex.id)};
-$('score-versions').onchange=()=>choose($('score-versions').value);
+$('score-versions').onchange=()=>{
+  sideDrawers?.clearActiveProject();
+  return choose($('score-versions').value);
+};
 $('piano-edition').onclick=()=>choose(ex.id,ex.completeFile?'excerpt':'whole');
 $('piano-long').onclick=()=>{if(ex?.window)applyPianoRange(...ex.window)};
 $('piano-practice').onclick=()=>{if(ex?.practiceWindow)applyPianoRange(...ex.practiceWindow)};
@@ -828,6 +877,10 @@ $('piano-tempo').onclick=()=>{
 };
 function syncPiano(){
   syncTransposition();
+  const original=isStudioOriginal();
+  for(const id of ['voice-conversion','duet-tools','hear-tiles','p1-stepper'])$(id).hidden=original;
+  $('piano-texture').closest('.piano-fit-controls').hidden=original;
+  $('to-page-2').querySelector('span').textContent=original?'选择八音版本':'下一步：路线策略';
   document.body.toggleAttribute('data-piano',!!pianoDoc);$('piano-source').hidden=!pianoDoc;
   $('score').readOnly=!!pianoDoc;$('accompaniment').readOnly=!!pianoDoc;
   const [upperName,lowerName]=pianoDoc?.labels||['上谱表','下谱表'];
@@ -837,9 +890,9 @@ function syncPiano(){
   for(const id of ['hear-upper','hear-lower'])$(id).textContent=pianoLabels[id];
   $('chord-origin').textContent=pianoDoc?'按谱读取。括号内为时值，单位为四分音符拍。':suggestedChords?'当前伴奏由旋律试配，未读取钢琴谱。':'和弦代号指定和声。要保留原谱的起音和先后，请导入双谱表 MusicXML。';
   if(!pianoDoc)return;
-  $('piano-heading').textContent=pianoDoc.attackOnly?'按原文件的两条琴轨试听':'按钢琴谱分轨试听';
+  $('piano-heading').textContent=original?'原调原谱 · 分轨试听':pianoDoc.attackOnly?'按原文件的两条琴轨试听':'按钢琴谱分轨试听';
   pianoLabels['hear-both']=pianoDoc.attackOnly?'听双琴编配':'听原谱合奏';$('hear-both').textContent=pianoLabels['hear-both'];
-  const work=ex.workId||ex.id,hasWhole=Boolean(wholeManifest[work]||ex?.completeBuiltin),versions=[...(hasWhole?[{id:work,name:'已核对的曲库版本'}]:[]),...savedSongs.filter(e=>e.workId===work)];
+  const work=ex.workId||ex.id,hasWhole=Boolean(wholeManifest[work]||ex?.completeBuiltin),versions=[...(hasWhole?[{id:work,name:'已核对的曲库版本'}]:[]),...savedSongs.filter(e=>e.id===work||e.workId===work)];
   $('score-versions-wrap').hidden=versions.length<2;
   if(versions.length>1){$('score-versions').replaceChildren(...versions.map(e=>new Option(e.name+(e.fileName?' · '+e.pianoDocument.measures.length+' 小节':''),e.id)));$('score-versions').value=ex.id}
   $('piano-whole').hidden=!ex?.completeFile;
@@ -850,7 +903,7 @@ function syncPiano(){
   if(ex?.pianoExample||ex?.source){
     const a=document.createElement('a');a.href=ex.source||'https://pianosoloist.app/songs/mozart-sonata-k545-1st';a.target='_blank';a.rel='noopener';a.textContent=ex.source?'查看谱源 · '+ex.credit+' · '+ex.edition:'查看原谱 · Piano: Soloist / musetrainer';$('piano-credit').append(a);
   }else $('piano-credit').textContent=ex?.fileName||sourceName;
-  $('piano-tempo').hidden=!pianoDoc.bpm||pianoDoc.bpm<20||pianoDoc.bpm>400;
+  $('piano-tempo').hidden=original||!pianoDoc.bpm||pianoDoc.bpm<20||pianoDoc.bpm>400;
   $('piano-tempo').textContent=ex?.practiceBpm&&ex.practiceBpm!==pianoDoc.bpm&&Math.abs(cfg.bpm-pianoDoc.bpm)<.06?'练习速度 '+ex.practiceBpm+' BPM':'按谱速 '+(pianoDoc.bpm||'')+' BPM';
   const upper=pianoPart.source.filter(n=>!n.hand).length,lower=pianoPart.source.length-upper;
   if(ex.completeFile&&wholeManifest[ex.id]?.referenceUrl){
@@ -867,7 +920,7 @@ function syncPiano(){
   }
   const shift=pianoPart.tileTranspose,keySecs=pianoPart.adaptation?.keySections;
   const shiftNote=keySecs?.length>1?'跑砖分 '+keySecs.length+' 段移调，原谱试听保持原调。':(shift?'跑砖两轨一同移 '+(shift>0?'+':'')+shift+' 半音，原谱试听保持原调。':'');
-  $('piano-detail').textContent=passage+'选段时长 '+fmt(pianoPart.beats*60/cfg.bpm,1)+' 秒。'+upperName+' '+upper+' 音，'+(lowerName||'第二轨')+' '+lower+' 音。'+(pianoDoc.attackOnly?'两条琴轨按文件起音播放，音长为试听设置。':'原谱试听保留音区和时值，使用合成钢琴。')+(pianoDoc.bpm?'谱中速度 '+pianoDoc.bpm+' BPM，':'')+'当前原谱试听为 '+cfg.bpm+' BPM。'+shiftNote+'地砖限 C4–C5，'+pianoPart.folded+' 音移了八度，'+pianoPart.merged+' 个同拍同砖音合并。'+(pianoPart.errors.length?pianoPart.errors.join(' '):'')+pianoDoc.warnings.join('。');
+  $('piano-detail').textContent=passage+'选段时长 '+fmt(pianoPart.beats*60/cfg.bpm,1)+' 秒。'+upperName+' '+upper+' 音，'+(lowerName||'第二轨')+' '+lower+' 音。'+(pianoDoc.attackOnly?'两条琴轨按文件起音播放，音长为试听设置。':'原谱试听保留音区和时值，使用合成钢琴。')+(original?'原速 '+cfg.bpm+' BPM。':(pianoDoc.bpm?'谱中速度 '+pianoDoc.bpm+' BPM，':'')+'当前原谱试听为 '+cfg.bpm+' BPM。'+shiftNote+'地砖限 C4–C5，'+pianoPart.folded+' 音移了八度，'+pianoPart.merged+' 个同拍同砖音合并。')+(pianoPart.errors.length?pianoPart.errors.join(' '):'')+pianoDoc.warnings.join('。');
   if(duetMode!=='source')$('piano-detail').append(' 分谱与合奏按钮仍播放原谱，跑砖按钮使用当前试编。');
   $('hear-upper').disabled=!upper;$('hear-lower').disabled=!lower;$('hear-both').disabled=!pianoPart.source.length;
 }
@@ -915,13 +968,14 @@ async function importWhole(file,doc){
   let saved,notice='';++editionRequest;
   const k=titleKey(file.name.replace(/\.(mxl|xml|musicxml|midi?)$/i,'')),title=titleKey(doc.title||'');
   const known=examples.filter(e=>[e.name,e.id,...(e.aliases||[])].some(a=>titleKey(a)===k||title&&titleKey(a)===title));
-  const workId=known.length===1?known[0].id:null;
+  const workId=doc.format!=='studio-score'&&known.length===1?known[0].id:null;
   try{
     const rawHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');
     const builtin=Object.entries(wholeManifest).find(([,a])=>a.sha256===rawHash);
     if(builtin){await choose(builtin[0]);$('clip-meta').textContent='曲库已有同一文件，已打开整首。';return}
     saved=await saveScoreFile(file,doc,workId,rawHash);savedSongs=[saved,...savedSongs.filter(e=>e.id!==saved.id)]}
   catch{notice='本次可以试听，浏览器未能保存曲谱。';saved={id:'imported-piano',name:file.name,pianoDocument:doc,imported:true,completeFile:true,bpm:Math.round(Math.max(20,Math.min(400,doc.bpm||97))*10)/10,text:''}}
+  if(doc.format==='studio-score')sideDrawers?.clearActiveProject();
   await load(saved);
   $('clip-meta').textContent=notice||('已保存到本机 · '+file.name+' · '+doc.measures.length+' 小节');
   sideDrawers?.refreshExamples();
@@ -957,6 +1011,12 @@ async function load(exNew,opts){
   if(!keyMemo||keyMemo.doc!==ex.pianoDocument)keyMemo=null;
   if(ex.pianoExample||ex.pianoDocument){
     pianoDoc=ex.completeFile?performedDocument(ex.pianoDocument):ex.pianoDocument||parsePianoXml(mozartXML);
+    if(isStudioOriginal()){
+      cfg.bpm=originalBpm=pianoDoc.bpm;
+      syncCfg();
+      $('transpose-mode').value='browser';
+      goPage(1);
+    }
     setPianoRange(...(ex.completeFile?[1,pianoDoc.measures.length]:ex.window||[1,Math.min(2,pianoDoc.measures.length)]));
   }
   restricted=false;painted=new Map();stroke=null;
@@ -965,13 +1025,14 @@ async function load(exNew,opts){
   importedAudio=null;
   setPendingConvert(false);
   if($('dialog').open)$('dialog').close();
-  hint('点击或拖动星砖可微调摆放位置');
+  hint(isStudioOriginal()?'原调原谱已载入，可先试听，按需另存八音谱。':'点击或拖动星砖可微调摆放位置');
   sideDrawers?.syncSourceTitle(sourceName);
   rebuild(true);
   setClipFromCurrentScore(false);
   const url=new URL(location.href);
   if(url.searchParams.has('sheet'))for(const k of ['sheet','style','start_bar','end_bar','melody_source','transpose','gait','tile_mode'])url.searchParams.delete(k);
   for(const k of ['duet','delay','step','library','convert','bpm','speed'])url.searchParams.delete(k);url.searchParams.set('example',ex.id);
+  if(isStudioOriginal())url.searchParams.set('page','1');
   if((wholeManifest[ex.id]||ex.completeBuiltin)&&!ex.completeFile)url.searchParams.set('edition','excerpt');else url.searchParams.delete('edition');
   if(jumpToBar&&ex.id===jumpExample)url.searchParams.set('bar',String(jumpToBar));else url.searchParams.delete('bar');
   fitParams(url);historyReplace(url);
@@ -1189,8 +1250,8 @@ function stop(){
   for(const [id,label] of Object.entries(pianoLabels))$(id).textContent=label;
   playVersion++;
   $('hear-bar').textContent='试听小节';
-  $('play-clip').innerHTML=icon('sound')+'<span>试听选段</span>';
-  $('p1-listen').innerHTML=icon('sound')+'<span>'+(duetMode!=='source'?'试听试编谱':pianoDoc?'按谱听八度内改编':'试听简谱')+'</span>';
+  $('play-clip').innerHTML=icon('sound')+'<span>'+(isStudioOriginal()?'试听原谱选段':'试听选段')+'</span>';
+  $('p1-listen').innerHTML=icon('sound')+'<span>'+(isStudioOriginal()?'试听原谱':duetMode!=='source'?'试听试编谱':pianoDoc?'按谱听八度内改编':'试听简谱')+'</span>';
   timeline?.setPlayhead(null);
   musicBoxStrip?.setPlayhead(null);
   review?.pause();audio.stop();setAuditionKey(-1);
@@ -1428,6 +1489,24 @@ function animateRun(d){
 function turnSummary(a){
   return ' · 空弯 '+a.emptyTurns+' 处 · 正对单砖 '+a.alignedTurns+' 处'+(a.blockedTurns?' · 擦边或多砖 '+a.blockedTurns+' 处':'');
 }
+function showStudioOriginal(){
+  // Keep the piano roll and project snapshot available without starting a
+  // planner, changing tempo, or leaving a stale game route from another song.
+  cancelSearch();
+  compactCache=lockInfo=rawRunScore=stopResult=converted=duet=null;
+  score=baseScore;
+  invalid=false;
+  path=[];viewSegs=viewPath=null;inspectedBars=[];
+  plan=emptyAreaPlan(score,cfg);
+  $('full-panel').hidden=$('music-box-panel').hidden=$('fit-details').hidden=true;
+  $('hear-tiles').disabled=$('sim').disabled=$('export-json').disabled=true;
+  $('p1-listen').disabled=!pianoPart.source.length;
+  $('score-name').textContent=sourceName;
+  $('score-count').textContent=pianoPart.source.length+' 音 · '+fmt(score.beats,3)+' 拍';
+  $('errors').textContent='';
+  $('fit-summary').textContent='原谱保留原调和节奏。需要铺砖时，请移调并另存八音谱。';
+  syncPiano();
+}
 function rebuild(refit=false){
   if(ex&&!ex.times){
     const url=new URL(location.href),atDefault=Math.abs(cfg.bpm-originalBpm)<1e-7,atDefSpeed=Math.abs(cfg.speed-defaultSpeed)<1e-7;
@@ -1437,6 +1516,7 @@ function rebuild(refit=false){
   }
   stop();cancelTempo();recRows=null;
   baseScore=pianoDoc?pianoPart:ex?.full?prepareFull(fullData,fullFrom,fullTo,$('map-sharp').checked):exampleScore(ex,$('score').value,cfg.bpm);
+  if(isStudioOriginal())return showStudioOriginal();
   applyGridLockTempo();
   $('full-panel').hidden=!ex?.full;
   if(ex?.full){
@@ -2026,7 +2106,7 @@ async function listen(which){
 }
 $('compare-sim').onclick=()=>listen('sim');$('compare-score').onclick=()=>listen('original');
 $('sim').onclick=()=>listen('sim');$('original').onclick=()=>listen('original');
-$('p1-listen').onclick=()=>listen('p1');
+$('p1-listen').onclick=()=>isStudioOriginal()?$('play-clip').click():listen('p1');
 
 function changePart(){compactCache=null;lockedTiles=null;selected=null;history=[];rebuild(mode!=='custom');if(!pendingConvert&&!pianoDoc&&activeClip?.kind==='score')setClipFromCurrentScore(false,false)}
 $('accompaniment').oninput=()=>{suggestedChords=false;changePart()};$('thirds').onchange=changePart;
@@ -2067,24 +2147,61 @@ document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{
 
 // Multi-format Song Import
 
-async function readTileFile(file){
-  if(file.size>8*1024*1024)throw Error('星砖包超过 8 MB。');
-  return readTilePackage(JSON.parse(await file.text()));
+async function readScoreJson(file){
+  if(file.size>8*1024*1024)throw Error('乐谱文件超过 8 MB。');
+  const data=JSON.parse(await file.text());
+  if(data?.schema==='studio-score/v1')return readStudioScore(data);
+  if(data?.schema==='star-tile-bridge/v1')return readTilePackage(data);
+  throw Error('请选择原谱 .score.json 或星砖包 .tile.json。');
 }
 $('import-whole').onclick=()=>$('whole-file').click();
 $('whole-file').onchange=async()=>{
   const f=$('whole-file').files[0];if(!f)return;
-  try{const doc=/\.json$/i.test(f.name)?await readTileFile(f):/\.txt$/i.test(f.name)?readNumberedFile(await f.text(),f.name):/\.midi?$/i.test(f.name)?parseMidiBuffer(await f.arrayBuffer(),{whole:true}).pianoDocument:await readPianoFile(f);await importWhole(f,doc)}
+  try{const doc=/\.json$/i.test(f.name)?await readScoreJson(f):/\.txt$/i.test(f.name)?readNumberedFile(await f.text(),f.name):/\.midi?$/i.test(f.name)?parseMidiBuffer(await f.arrayBuffer(),{whole:true}).pianoDocument:await readPianoFile(f);await importWhole(f,doc)}
   catch(e){$('clip-meta').textContent='整谱导入失败：'+e.message}finally{$('whole-file').value=''}
 };
+async function importBrowserAudio(file,version){
+  if(!file?.size)throw Error('请选择非空的音频文件。');
+  const request=++editionRequest;
+  $('clip-meta').textContent='浏览器正在解码音频…';
+  let decoded;
+  try{decoded=await audio.decodeAudio(await file.arrayBuffer())}
+  catch{throw Error('浏览器无法解码这份录音。请尝试 MP3、WAV 或更短的片段。')}
+  if(version!==loadVersion||request!==editionRequest)return;
+  $('clip-meta').textContent='浏览器正在识别 '+fmt(decoded.duration,1)+' 秒音频的主旋律…';
+  const clip=await browserMelody(decoded);
+  if(version!==loadVersion||request!==editionRequest)return;
+  leavePiano();
+  ex=null;sourceName=file.name;importedAudio=decoded;
+  bpmBeforeLock=null;
+  $('full-panel').hidden=true;
+  $('score-name').textContent=sourceName;
+  $('score').value=$('accompaniment').value='';
+  $('thirds').checked=false;
+  clipEditStack=[];originalSongSnapshot=null;
+  rawClip=structuredClone(clip);activeClip=clip;clipModified=false;
+  $('conv-bpm').value=clip.bpm;
+  $('conv-grid').value='source';
+  $('conv-transpose').value='auto';
+  $('transpose-mode').value='browser';
+  setPendingConvert(true);
+  syncPiano();
+  goPage(1);
+  timeline.setClip(activeClip,false);
+  sideDrawers?.clearActiveProject();
+  sideDrawers?.syncSourceTitle(sourceName);
+  $('clip-meta').textContent=file.name+' · '+fmt(clip.duration,1)+'s · 识别 '+clip.notes.length+' 音 · 可试听修音后转为简谱';
+}
+
 $('import').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f)return;
+  const version=++loadVersion;
   stop();
   const lower=f.name.toLowerCase();
   try{
     if(lower.endsWith('.json')){
-      await importWhole(f,await readTileFile(f));
+      await importWhole(f,await readScoreJson(f));
     }else if(/\.(?:mxl|musicxml|xml)$/.test(lower)){
       const doc=await readPianoFile(f);
       await importWhole(f,doc);
@@ -2112,37 +2229,20 @@ $('file').onchange=async()=>{
       $('clip-meta').textContent=f.name+' · '+fmt(clip.duration,1)+'s · '+clip.notes.length+' 音 · 裁剪或修音后点「转为简谱」';
       setPendingConvert(true);
       timeline.setClip(activeClip,false);
-    }else{
-      $('clip-meta').textContent='正在识别音频旋律…';
-      const buf=await f.arrayBuffer();
-      const decoded=await audio.decodeAudio(buf);
-      const len=decoded.length,ch=decoded.numberOfChannels,mono=new Float32Array(len);
-      for(let c=0;c<ch;c++){
-        const d=decoded.getChannelData(c);
-        for(let i=0;i<len;i++)mono[i]+=d[i]/ch;
-      }
-      const clip=transcribeAudioSamples(mono,decoded.sampleRate);
-      if(pianoDoc)$('accompaniment').value='';leavePiano();ex=null;sourceName=f.name;importedAudio=decoded;
-      $('score-name').textContent=f.name;
-      clipEditStack=[];originalSongSnapshot=null;
-      rawClip=structuredClone(clip);activeClip=clip;clipModified=false;
-      $('conv-bpm').value=clip.bpm;
-      $('clip-meta').textContent=f.name+' · '+fmt(clip.duration,1)+'s · 识别 '+clip.notes.length+' 音 · 裁剪或修音后点「转为简谱」';
-      setPendingConvert(true);
-      timeline.setClip(activeClip,false);
-    }
+    }else await importBrowserAudio(f,version);
   }catch(err){
-    $('clip-meta').textContent='导入失败：'+(err?.message||'格式不支持');
+    if(version===loadVersion)$('clip-meta').textContent='导入失败：'+(err?.message||'格式不支持');
   }finally{$('file').value=''}
 };
 
 function captureProjectSnapshot(){
-  const u=plan?usage(plan):null;
+  const u=plan&&!isStudioOriginal()?usage(plan):null;
   return {
     sourceName:sourceName||'自定义简谱',
     payload:{
       kind:pianoDoc?'piano':ex?.full?'full':'jianpu',
       exId:ex?.id||null,
+      workId:ex?.workId||null,
       completeFile:!!ex?.completeFile,
       sourceName:sourceName||'自定义简谱',
       scoreText:$('score').value,
@@ -2178,7 +2278,7 @@ function captureProjectSnapshot(){
     },
     summary:{
       measures:pianoDoc?pianoDoc.measures.length:score?.measures?.length||0,
-      noteCount:score?.notes?.length||0,
+      noteCount:isStudioOriginal()?pianoPart.source.length:score?.notes?.length||0,
       tileCount:plan?.tiles?.length||0,
       gait:cfg.speed<=8.5?'走路':'跑步',
       sizeBricks:u?Math.ceil(u.siteWidth/SIZE)+'×'+Math.ceil(Math.max(SIZE,u.siteHeight)/SIZE)+' 砖':'—'
@@ -2215,7 +2315,12 @@ async function restoreProjectRecord(rec){
   if(p.kind==='piano'&&p.pianoDocument){
     leavePiano();
     pianoDoc=structuredClone(p.pianoDocument);
-    ex={id:p.exId||('proj-'+rec.id),name:sourceName,pianoDocument:pianoDoc,completeFile:p.completeFile!==false,bpm:cfg.bpm,text:'',compact:true};
+    if(isStudioOriginal()){
+      cfg.bpm=originalBpm=pianoDoc.bpm;
+      syncCfg();
+      $('transpose-mode').value='browser';
+    }
+    ex={id:p.exId||('proj-'+rec.id),workId:p.workId,name:sourceName,pianoDocument:pianoDoc,completeFile:p.completeFile!==false,bpm:cfg.bpm,text:'',compact:true};
     keyMemo=null;
     setPianoRange(p.pianoFrom||1,p.pianoTo||pianoDoc.measures.length);
   }else if(p.kind==='full'){
@@ -2246,7 +2351,8 @@ async function restoreProjectRecord(rec){
   setPendingConvert(false);
   rebuild(true);
   setClipFromCurrentScore(false);
-  if(p.currentPage)goPage(p.currentPage);
+  if(isStudioOriginal())goPage(1);
+  else if(p.currentPage)goPage(p.currentPage);
 }
 
 sideDrawers=initSideDrawers({
@@ -2262,7 +2368,7 @@ sideDrawers=initSideDrawers({
     sourceName=title;
     if($('project-name-input'))$('project-name-input').value=title;
     $('score-name').textContent=title;
-    if(autoGoto2)goPage(2);
+    goPage(autoGoto2&&!isStudioOriginal()?2:1);
   },
   hint
 });
@@ -2280,29 +2386,29 @@ const requested=entryQuery.get('example'),initPage=entryQuery.get('page');
 // Shareable rectangular starting areas use the same editable cells as a brush stroke.
 const rectParam=/^([1-9]\d{0,3})x([1-9]\d{0,3})$/.exec(entryQuery.get('area')||'');
 [wholeManifest,savedSongs]=await Promise.all([
-  fetch(new URL('../scores/whole/manifest.json',import.meta.url)).then(r=>{if(r.ok)return r.json();wholeLibraryNotice='未找到整谱目录，仍可导入整份文件或使用右侧网络搜歌。';return {}}).catch(()=>{wholeLibraryNotice='整谱目录未载入。';return {}}),
+  fetch(new URL('../scores/whole/manifest.json',import.meta.url)).then(r=>{if(r.ok)return r.json();wholeLibraryNotice='未找到整谱目录，仍可导入本地乐谱。';return {}}).catch(()=>{wholeLibraryNotice='整谱目录未载入。';return {}}),
   readSavedScores().catch(()=>[])
 ]);
 sideDrawers?.refreshExamples();
 const initOpts=entryQuery.has('texture')&&Object.hasOwn(TEXTURE_MODES,entryQuery.get('texture'))?{texture:entryQuery.get('texture')}:undefined;
-if(entryQuery.has('sheet')){
+if(isLocalStudio&&entryQuery.has('sheet')){
   $('clip-meta').textContent='正在读取抄谱屋双轨八音谱…';
   try{
     const {file,doc}=await fetchSheet(entryQuery);
     await importWhole(file,doc);
   }catch(err){
     await load(examples[0]);
-    modal('抄谱屋导入失败','<p>'+esc(err.message)+'</p><p>请确认本机 4176 服务已启动，或通过「导入整份乐谱」打开 .tile.json。当前显示的是示例。</p>');
+    modal('抄谱屋导入失败','<p>'+esc(err.message)+'</p><p>也可通过「导入整份乐谱」打开 .tile.json。当前显示的是示例。</p>');
   }
 }else if(requested)await choose(requested,entryQuery.get('edition')==='excerpt'?'excerpt':'whole',initOpts);else await load(examples[0],initOpts);
-if(rectParam){
+if(rectParam&&!isStudioOriginal()){
   const [w,h]=rectParam.slice(1).map(Number);
   if(w*h<=15625){
     const cells=new Map();for(let y=0;y<h;y++)for(let x=0;x<w;x++)cells.set(cellKey(x,y),{x,y});
     restricted=true;painted=cells;mode='compact';lockedTiles=null;edit=false;rebuild(true);
   }
 }
-if(pianoDoc&&(entryQuery.has('fit')||entryQuery.has('key'))){
+if(pianoDoc&&!isStudioOriginal()&&(entryQuery.has('fit')||entryQuery.has('key'))){
  const value=entryQuery.get('fit'),k=entryQuery.get('key');
  fitMode=['strict','transpose','playable','phrase'].includes(value)?value:'playable';
  if(!isPlayableFit(fitMode)&&ex?.completeFile&&pianoDoc?.notes.length>800&&!restricted)mode='straight';
@@ -2311,23 +2417,24 @@ if(pianoDoc&&(entryQuery.has('fit')||entryQuery.has('key'))){
 }
 const initialDuet=entryQuery.get('duet'),initialConversion=entryQuery.get('convert');
 const linkBpm=Number(entryQuery.get('bpm')),linkSpeed=Number(entryQuery.get('speed'));
-if(!ex?.times&&linkBpm>=20&&linkBpm<=400){
+if(!isStudioOriginal()&&!ex?.times&&linkBpm>=20&&linkBpm<=400){
   cfg.bpm=linkBpm;syncCfg();const url=new URL(location.href);url.searchParams.set('bpm',String(linkBpm));historyReplace(url);
 }
 if(!ex?.times&&linkSpeed>=1&&linkSpeed<=100){
   cfg.speed=linkSpeed;syncCfg();const url=new URL(location.href);url.searchParams.set('speed',String(linkSpeed));historyReplace(url);
 }
-if(['solo','dual'].includes(initialConversion))conversion=initialConversion;
-if(conversion!=='source'||Object.hasOwn(DUET_MODES,initialDuet)&&initialDuet!=='source'){
+if(!isStudioOriginal()&&['solo','dual'].includes(initialConversion))conversion=initialConversion;
+if(!isStudioOriginal()&&(conversion!=='source'||Object.hasOwn(DUET_MODES,initialDuet)&&initialDuet!=='source')){
   $('duet-mode').value=conversion==='solo'?'source':Object.hasOwn(DUET_MODES,initialDuet)?initialDuet:'arpeggio';
   for(const [id,key] of [['duet-delay','delay'],['duet-step','step']])if(Number.isFinite(beatValue(entryQuery.get(key))))$(id).value=entryQuery.get(key);
   applyDuetChoice(true,true);
 }else if(cfg.bpm===linkBpm||cfg.speed===linkSpeed)rebuild(true);
-if(initPage)goPage(Number(initPage));
+if(isStudioOriginal())goPage(1);
+else if(initPage)goPage(Number(initPage));
 else if(entryQuery.has('bar'))goPage(3);
 else goPage(1);
 
 if(entryQuery.get('library')==='1')sideDrawers?.openExamples();
 if(entryQuery.get('projects')==='1')sideDrawers?.openProjects();
-if(entryQuery.get('net')==='1')sideDrawers?.openNetSearch();
-if(entryQuery.get('net')==='audio')sideDrawers?.openAudio();
+if(isLocalStudio&&entryQuery.get('net')==='1')sideDrawers?.openNetSearch();
+if(isLocalStudio&&entryQuery.get('net')==='audio')sideDrawers?.openAudio();

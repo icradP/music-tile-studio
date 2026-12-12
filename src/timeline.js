@@ -61,8 +61,8 @@ export function createTimeline(canvas,onChange,callbacks={}){
   let minM=127,maxM=0;
   for(const n of clip.notes){if(n.midi<minM)minM=n.midi;if(n.midi>maxM)maxM=n.midi}
   const pad=tool==='note'?4:2;
-  const lo=clamp(minM-pad,21,96);
-  const hi=clamp(Math.max(lo+12,maxM+pad),lo+12,108);
+  const lo=clamp(minM-pad,0,115);
+  const hi=clamp(Math.max(lo+12,maxM+pad),lo+12,127);
   return {lo,hi};
  }
 
@@ -86,7 +86,7 @@ export function createTimeline(canvas,onChange,callbacks={}){
  function yToMidi(y,bounds,area){
   const {top,height}=area;
   const norm=clamp((top+height-8-y)/Math.max(1,height-16),0,1);
-  return clamp(Math.round(bounds.lo+norm*(bounds.hi-bounds.lo)),21,108);
+  return clamp(Math.round(bounds.lo+norm*(bounds.hi-bounds.lo)),0,127);
  }
 
  function notify(){

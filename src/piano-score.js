@@ -99,8 +99,18 @@ export function parsePianoXml(text,{melodyOnly=false}={}){
 export function pianoSlice(doc,first=1,last=doc.measures.length,fit=null){
  if(!Number.isInteger(first)||!Number.isInteger(last)||first<1||last<first||last>doc.measures.length)throw Error('请选择有效的小节范围');
  const from=doc.measures[first-1].beat,to=doc.measures[last-1].end,beats=to-from;
- const source=doc.notes.filter(n=>n.beat>=from-eps&&n.beat<to-eps).map(n=>({...n,beat:n.beat-from,length:Math.min(n.length,to-n.beat)}));
  const measures=doc.measures.slice(first-1,last).map(m=>({...m,beat:m.beat-from,end:m.end-from}));
+ // An original score has no tile targets. In a subrange, include held notes
+ // crossing the left barline, but never re-quantize full note lengths.
+ if(doc.format==='studio-score'){
+   const source=doc.notes.filter(n=>n.beat<to&&n.beat+n.length>from).map(n=>{
+     const start=Math.max(from,n.beat);
+     const length=start===n.beat&&n.beat+n.length<=to?n.length:Math.min(to,n.beat+n.length)-start;
+     return {...n,beat:start-from,length,bar:Math.max(n.bar,first-1)};
+   });
+   return {notes:[],source,beats,measures,errors:[],folded:0,unsupported:0,merged:0,tileTranspose:0};
+ }
+ const source=doc.notes.filter(n=>n.beat>=from-eps&&n.beat<to-eps).map(n=>({...n,beat:n.beat-from,length:Math.min(n.length,to-n.beat)}));
  const notes=[],errors=[],unsupported=[],folded=[],byKey=new Map();let merged=0;
  const key=fit?.key||{shift:doc.tileTranspose||0},replaced=[];
  const allowReplace=fit?.mode==='playable'||fit?.mode==='phrase';

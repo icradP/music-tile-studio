@@ -2,22 +2,58 @@ import http from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {searchNetSongs,fetchNetSong} from './scripts/net-song-service.mjs';
+import {join} from 'node:path';
+import {homedir} from 'node:os';
+const desktop=process.env.TILE_DESKTOP==='1';
+const catalog=desktop?await import('./scripts/net-song-service.mjs'):null;
+const manager=desktop?(await import('./desktop/manager.mjs')).createManager({
+  dataDir:process.env.TILE_DATA_DIR||join(homedir(),'.music-tile-studio'),
+  packageDir:process.env.TILE_PACKAGE_DIR
+}):null;
+async function desktopPage(html){
+ const fragment=name=>readFile(new URL('./desktop/'+name+'.html',root),'utf8');
+ return html.replace('<!-- desktop:edition -->','<meta name="tile-desktop" content="1">')
+   .replace('<!-- desktop:models -->','<button id="open-sheetsage" class="pill-btn" type="button">音频扒谱</button><button type="button" class="pill-btn" data-models>模型管理</button>')
+   .replace('<!-- desktop:search -->',await fragment('search-button'))
+   .replace('<!-- desktop:audio -->',await fragment('audio-button'))
+   .replace('<!-- desktop:panels -->',await fragment('search')+await fragment('models'));
+}
 const root=new URL('./',import.meta.url),port=Number(process.env.PORT||4173);
 const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',wasm:'application/wasm',css:'text/css; charset=utf-8',svg:'image/svg+xml',png:'image/png',webmanifest:'application/manifest+json',jpg:'image/jpeg',mp4:'video/mp4',wav:'audio/wav',json:'application/json; charset=utf-8'};
 const server=http.createServer(async(req,res)=>{
  try{
   const parsedUrl=new URL(req.url,'http://localhost');
   let p=parsedUrl.pathname;
+  if(desktop){
+   const host='127.0.0.1:'+server.address().port;
+   if(![host,'localhost:'+server.address().port].includes(req.headers.host)){
+    res.writeHead(403);return res.end();
+   }
+   if(p==='/api/desktop/shutdown'&&req.method==='POST'&&process.env.TILE_LAUNCH_TOKEN&&
+      req.headers['x-tile-token']===process.env.TILE_LAUNCH_TOKEN){
+    res.end('ok');server.close();await manager.close();process.exit(0);
+   }
+   if(p.startsWith('/api/')){
+    const same='http://'+req.headers.host;
+    if((req.headers.origin&&req.headers.origin!==same)||
+       (req.method==='POST'&&req.headers.origin!==same)||
+       (req.headers['sec-fetch-site']&&!['same-origin','none'].includes(req.headers['sec-fetch-site']))){
+     res.writeHead(403);return res.end();
+    }
+    if(p.startsWith('/api/desktop/')||p.startsWith('/api/studio/'))return await manager.handle(req,res,p);
+   }
+  }else if(p.startsWith('/api/')||['/src/audio-search.js','/src/desktop-search.js','/src/model-manager.js'].includes(p)){
+    res.writeHead(404);return res.end();
+  }
   if(p==='/healthz'){
-   const body='{"ok":true}\n';
+   const body=JSON.stringify(desktop?{ok:true,edition:'desktop',pid:process.pid,busy:await manager.busy()}:{ok:true,edition:'web'});
    res.writeHead(200,{'Content-Type':types.json,'Cache-Control':'no-store','Content-Length':Buffer.byteLength(body)});
    return res.end(req.method==='HEAD'?undefined:body);
   }
   if(p==='/api/net-songs/search'){
    const q=parsedUrl.searchParams.get('q')||'',cat=parsedUrl.searchParams.get('cat')||'all';
    const params=parsedUrl.searchParams;
-   const data=await searchNetSongs(q,cat,{
+   const data=await catalog.searchNetSongs(q,cat,{
      page:Number(params.get('page')||1),pageSize:Number(params.get('pageSize')||24),
      source:params.get('source')||'all'
    });
@@ -29,7 +65,7 @@ const server=http.createServer(async(req,res)=>{
    try{
     const source=parsedUrl.searchParams.get('source')||'',id=parsedUrl.searchParams.get('id')||'';
     const titleOverride=parsedUrl.searchParams.get('title')||'';
-    const item=await fetchNetSong(source,id);
+    const item=await catalog.fetchNetSong(source,id);
     const finalTitle=(titleOverride||item.title||'在线曲目').trim();
     res.writeHead(200,{
      'Content-Type':item.mime,
@@ -48,6 +84,10 @@ const server=http.createServer(async(req,res)=>{
   }
   // Named complete whole-song score assets (available both locally and behind reverse proxy).
   const full=/^\/scores\/whole\/(manifest\.json|[a-z0-9-]+\.(?:mxl|mid))$/.exec(p);
+  if(!desktop&&p==='/scores/whole/manifest.json'){
+    res.writeHead(200,{'Content-Type':types.json});return res.end('{}');
+  }
+  if(!desktop&&(full||p==='/scores/haruhikage.json')){res.writeHead(404);return res.end()}
   if(full){
     const buf=await readFile(fileURLToPath(new URL('./.local-scores/full/'+full[1],root)));
     res.writeHead(200,{'Content-Type':full[1]==='manifest.json'?types.json:'application/octet-stream','Cache-Control':'no-cache','Content-Length':buf.length});
@@ -55,9 +95,15 @@ const server=http.createServer(async(req,res)=>{
   }
   if(p==='/')p='/index.html';
   if(!/^\/(index\.html|editor\.webmanifest|src\/[\w-]+\.(js|svg|css)|vendor\/highs\.(mjs|wasm)|assets\/(editor-(?:64|192|512)\.png|original-review\.mp4|onsets\.jpg|C4-C5\.wav|tile-(?:[CDEFGAB]4|C5)\.wav)|scores\/haruhikage\.json)$/.test(p))throw Error();
+  if(desktop&&p==='/index.html'){
+    const html=await desktopPage(await readFile(new URL('./index.html',root),'utf8'));
+    res.writeHead(200,{'Content-Type':types.html,'Cache-Control':'no-store','X-Frame-Options':'DENY',
+      'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'self'"});
+    return res.end(req.method==='HEAD'?undefined:html);
+  }
   if(p==='/index.html'){
    const rawPrefix=String(req.headers['x-forwarded-prefix']||'').trim().replace(/\/+$/,'');
-   if(/^\/[\w/-]+$/.test(rawPrefix)){
+   if(/^\/[\w-]+(?:\/[\w-]+)*$/.test(rawPrefix)){
     const html=(await readFile(fileURLToPath(new URL('./index.html',root)),'utf8'))
      .replace('<meta charset="utf-8">','<meta charset="utf-8"><base href="'+rawPrefix+'/">');
     const buf=Buffer.from(html,'utf8');

@@ -9,9 +9,11 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
+    "build:web": "node scripts/build-web.mjs",
     "test": "node --test test/*.test.js",
     "test:score-fit": "node scripts/browser-check.mjs --score-fit",
     "test:browser": "node scripts/browser-check.mjs",
+    "test:original": "node scripts/browser-check.mjs --original-score",
     "plan:region": "node scripts/plan-region.mjs",
     "plan:region:py": "sh scripts/run-region.sh",
     "bench:routes": "node scripts/bench-planner.mjs"

@@ -2,20 +2,19 @@
 import assert from 'node:assert/strict';
 import {auditScoreFit} from './score-fit-audit.mjs';
 import {spawn,execFileSync} from 'node:child_process';
-import {mkdtemp,mkdir,access,rm,writeFile,readFile} from 'node:fs/promises';
-import {constants} from 'node:fs';
+import {mkdtemp,mkdir,rm,writeFile,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
 import {once} from 'node:events';
 import {renderPianoPreview} from './render-piano.mjs';
 import {renderAndMeasure} from './check-octave.mjs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const disk='/Volumes/ssd01',base=join(disk,'tmp/codex');
-if(!execFileSync('df',['-P',disk],{encoding:'utf8'}).trim().endsWith(' '+disk)) throw Error('请先挂载 /Volumes/ssd01');
-await access(disk,constants.W_OK);await mkdir(base,{recursive:true});
-const tmp=await mkdtemp(join(base,'music-tile-browser.'));
-const env={...process.env,TMPDIR:tmp,XDG_CACHE_HOME:tmp};
-const exe=process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const tmp=await mkdtemp(join(tmpdir(),'music-tile-browser.'));
+const env={...process.env,TMPDIR:tmp,XDG_CACHE_HOME:tmp,TILE_DATA_DIR:join(tmp,'editor-data')};
+const exe=process.env.CHROME_BIN || (process.platform==='win32'?
+ join(process.env.ProgramFiles,'Google/Chrome/Application/chrome.exe'):
+ process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'google-chrome');
 const nap=ms=>new Promise(r=>setTimeout(r,ms)),errors=[];
 let chrome,server,fail=false;
 
@@ -63,7 +62,82 @@ try{
  const js=async expression=>{const r=await rpc('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
  for(let i=0;i<100 && !(await js('/触发 \\d+ \\/ \\d+/.test(document.querySelector("#status")?.textContent||"")'));i++)await nap(50);
 
- if(process.argv.includes('--score-fit')){
+ if(process.argv.includes('--original-score')){
+   const original=process.env.TEST_ORIGINAL_SCORE?JSON.parse(await readFile(process.env.TEST_ORIGINAL_SCORE,'utf8')):{
+     schema:'studio-score/v1',title:'原谱试听测试',labels:['主旋律','伴奏'],bpm:107.25,
+     measures:[{bar:1,label:'1',beat:0,end:4},{bar:2,label:'2',beat:4,end:7}],
+     notes:[{midi:83,beat:0,length:0.5,hand:0},{midi:45,beat:0,length:1,hand:1},
+       {midi:73,beat:1.25,length:0.375,hand:0},{midi:66,beat:4.25,length:1.75,hand:0}]
+   };
+   const file=join(tmp,'input.score.json');
+   await writeFile(file,JSON.stringify(original));
+   const doc=await rpc('DOM.getDocument');
+   const {nodeId}=await rpc('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'#file'});
+   const field=(id,prop='textContent')=>js('document.getElementById('+JSON.stringify(id)+').'+prop);
+   const waitUntil=async check=>{
+     for(let i=0;i<150;i++){if(await check())return;await nap(30)}
+     assert.fail(JSON.stringify([await field('clip-meta'),await field('transpose-status'),errors]));
+   };
+   await rpc('DOM.setFileInputFiles',{files:[file],nodeId});
+   await waitUntil(async()=>!(await field('download-studio-score','hidden')));
+   assert.equal(await js('document.body.dataset.page'),'1');
+   assert.equal(await field('hear-tiles','hidden'),true);
+   assert.match(await field('fit-summary'),/原谱/);
+   assert.equal(await field('transpose-mode','value'),'browser');
+   assert.match(await field('play-clip'),/试听原谱/);
+   await field('play-clip','click()');
+   await waitUntil(()=>js('window.__osc.length>0'));
+   const heard=await js('window.__osc.map(e=>({time:e.t,midi:Math.round(69+12*Math.log2(e.hz/440))}))');
+   const byPitch=(a,b)=>a.time-b.time||a.midi-b.midi;
+   heard.sort(byPitch);
+   const expected=original.notes.map(n=>({time:n.beat*60/original.bpm,midi:n.midi})).sort(byPitch);
+   assert.deepEqual(heard.map(n=>n.midi),expected.map(n=>n.midi));
+   const offset=heard[0].time-expected[0].time;
+   assert.ok(heard.every((n,i)=>Math.abs(n.time-expected[i].time-offset)<1e-5),'原谱起拍发生变化');
+   await field('play-clip','click()');
+   assert.equal(await field('transpose-open','hidden'),true);
+   await field('transpose-selection','click()');
+   await waitUntil(async()=>!(await field('transpose-open','hidden')));
+   const tiles=await js('fetch(document.getElementById("transpose-download").href).then(r=>r.json())');
+   assert.equal(tiles.schema,'star-tile-bridge/v1');
+   assert.ok(tiles.notes.length&&tiles.notes.every(n=>[60,62,64,65,67,69,71,72].includes(n.midi)));
+   assert.equal(await field('score-versions-wrap','hidden'),false);
+   const rawId=await field('score-versions','value');
+   await js('(()=>{const s=document.getElementById("score-versions");s.value=[...s.options].find(o=>o.value!==s.value).value;s.dispatchEvent(new Event("change"))})()');
+   await waitUntil(()=>field('download-studio-score','hidden'));
+   await js('(()=>{const s=document.getElementById("score-versions");s.value='+JSON.stringify(rawId)+';s.dispatchEvent(new Event("change"))})()');
+   await waitUntil(async()=>!(await field('download-studio-score','hidden')));
+   await rpc('Page.reload');
+   await nap(300);
+   await waitUntil(()=>js('document.querySelector("#download-studio-score")?.hidden===false'));
+   assert.equal(await field('score-versions','value'),rawId);
+   if(env.TILE_DESKTOP==='1'){
+     if(env.TEST_STUDIO_JOB){
+       const last=JSON.stringify({id:env.TEST_STUDIO_JOB,title:original.title});
+       await js('localStorage.setItem("music-tile.audio-job.v1",'+JSON.stringify(last)+')');
+     }
+     await field('import-audio','click()');
+     assert.match(await field('audio-chain'),/SheetSage2 回扒$/);
+     assert.equal(await field('audio-gait-label','hidden'),true);
+     assert.match(await field('audio-prompt','value'),/music box/);
+     await js('(()=>{const s=document.getElementById("audio-preset");s.value="chip";s.dispatchEvent(new Event("change"))})()');
+     assert.match(await field('audio-prompt','value'),/8-bit chiptune/);
+     if(env.TEST_STUDIO_JOB){
+       await waitUntil(async()=>!(await field('task-import','hidden')));
+       assert.equal(await field('task-import'),'导入原谱试听');
+       assert.equal(await field('task-downloads','hidden'),false);
+       const job=await js('fetch(document.getElementById("task-score-link").href).then(r=>r.json())');
+       assert.deepEqual(job,original);
+       await field('task-import','click()');
+       await waitUntil(()=>js('document.querySelector("#right-search-drawer").dataset.open==="false"'));
+       assert.equal(await js('document.body.dataset.page'),'1');
+       assert.equal(await field('download-studio-score','hidden'),false);
+       assert.equal(await field('transpose-open','hidden'),true);
+     }
+   }else assert.equal(await js('document.querySelector("#audio-panel,#open-net-search,[data-models]")'),null);
+   assert.deepEqual(errors,[]);
+   console.log('✓ 原谱实际试听 '+heard.length+' 音，手动另存八音、切换版本、重载恢复通过');
+ }else if(process.argv.includes('--score-fit')){
    const verified=await auditScoreFit({rpc,js,url,nap});assert.deepEqual(errors,[]);
    if(process.env.SCORE_FIT_REPORT)await writeFile(process.env.SCORE_FIT_REPORT,JSON.stringify(verified,null,2)+'\n');
  }else{
@@ -560,6 +634,9 @@ try{
  assert.match(await txt('#recent-projects-list'),/58 砖/);
  await click('#left-drawer-close');
 
+ const desktop=env.TILE_DESKTOP==='1';
+ assert.equal(await js('!!document.querySelector(\'meta[name="tile-desktop"]\')'),desktop);
+ if(desktop){
  // Open Right Network Hot Song Search Drawer, filter for 星露谷, and click One-Click Import & Generate
  await click('#right-drawer-toggle');
  assert.equal(await js('document.querySelector("#right-search-drawer").dataset.open'),'true');
@@ -570,7 +647,11 @@ try{
  assert.match(await txt('#net-page'),/第 2 \//);
  await click('[data-search-mode="file"]');
  assert.equal(await js('document.querySelector("#audio-panel").hidden'),false);
- assert.match(await txt('#audio-chain'),/SheetSage2 扒谱.*YuE2.*SheetSage2 回扒.*程序化八音/);
+ assert.match(await txt('#audio-chain'),/SheetSage2 扒谱.*YuE2.*SheetSage2 回扒$/);
+ assert.equal(await js('document.querySelector("#audio-gait-label").hidden'),true);
+ assert.match(await js('document.querySelector("#audio-prompt").value'),/music box/);
+ await js('(()=>{const s=document.querySelector("#audio-preset");s.value="chip";s.dispatchEvent(new Event("change"))})()');
+ assert.match(await js('document.querySelector("#audio-prompt").value'),/8-bit chiptune/);
  await click('[data-search-mode="score"]');
  await fill('#net-search-input','星露谷');
  await js('document.querySelector("#net-search-form").requestSubmit()');
@@ -582,9 +663,14 @@ try{
  assert.equal(await js('document.querySelector("#right-search-drawer").dataset.open'),'false','一键导入后自动收起右侧搜索面板展示地形图');
  assert.match(await txt('#status'),/触发 \d+ \/ \d+/);
 
- // Reopen Left Project Drawer -> Recent Projects: both the network-imported song and saved Dango project appear!
+ }else{
+   assert.equal(await js('document.querySelector("#right-drawer-toggle,#open-net-search,#open-sheetsage,#import-audio,[data-models]")'),null);
+   assert.equal(await js('document.querySelector("#transpose-mode").value'),'browser');
+   await sample('twinkle');await page(2);await compactReady();
+ }
+ // Reopen the saved project from the left drawer on either edition.
  await click('#open-projects');
- assert.match(await txt('#recent-projects-list'),/星露谷春之牧场/);
+ if(desktop)assert.match(await txt('#recent-projects-list'),/星露谷春之牧场/);
  assert.match(await txt('#recent-projects-list'),/我的团子走路工程/);
  const dangoProjId=await js('[...document.querySelectorAll("[data-open-proj]")].find(b=>b.textContent.includes("我的团子走路工程"))?.dataset.openProj');
  assert.ok(dangoProjId);
@@ -592,7 +678,7 @@ try{
  await compactReady();
  assert.equal(await js('Number(document.querySelector("#speed").value)'),5.72);
  assert.match(await txt('#status'),/116 \/ 116 · 58 砖/);
- console.log('✓ 左侧可收起工程保存/近期工程/完整示例卡片 与 右侧网络曲库搜索一键导入生成全链路验证通过');
+ console.log('✓ 工程保存、近期工程与完整示例通过'+(desktop?'，桌面搜歌导入通过':'，网页版无网络搜歌和模型入口'));
 
  await rpc('Page.navigate',{url:localUrl});await waitText('#piano-detail',/850 个原谱音/);await click('#examples');
  assert.equal(await js('document.querySelectorAll('+JSON.stringify('[data-ex="'+new URL(localUrl).searchParams.get('example')+'"]')+').length'),1);await click('#left-drawer-close');

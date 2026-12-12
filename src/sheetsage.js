@@ -1,8 +1,49 @@
 import {tileMidi,RUN_SPEED,WALK_SPEED} from './model-core.js';
+import {chooseTileKey,projectNoteSequence} from './score-fit.js';
+import {isLocalStudio,studioURL} from './studio-access.js';
 import {readNumberedFile, writeNumberedFile} from './track-conversion.js';
 
 const invalid = msg => {throw Error('星砖包' + msg)};
 const positive = v => Number.isFinite(v) && v > 0;
+
+// Unprojected studio scores and game-ready tile packages are separate formats.
+// In particular, measure positions come from the score, not the first/last note.
+export function readStudioScore(data){
+  const fail=msg=>{throw Error('原谱'+msg)};
+  if(data?.schema!=='studio-score/v1')fail('格式不匹配，请选择 .score.json。');
+  const {bpm}=data;
+  if(!positive(bpm)||bpm<20||bpm>400)fail('速度应为 20–400 BPM。');
+  if(!Array.isArray(data.measures)||!data.measures.length||data.measures.length>2048||
+    !Array.isArray(data.notes)||!data.notes.length||data.notes.length>30000)fail('需要 1–2048 个小节和 1–30000 个音符。');
+  const caption=(v,fallback)=>typeof v==='string'&&v.trim()?v.trim().replace(/[\r\n]/g,' ').slice(0,150):fallback;
+  const title=caption(data.title,'原谱');
+  const labels=['主旋律','伴奏'].map((s,i)=>caption(data.labels?.[i],s));
+  let beats=0;
+  const measures=data.measures.map((m,i)=>{
+    if(m?.bar!==i+1||!Number.isFinite(m.beat)||Math.abs(m.beat-beats)>1e-7||
+       !positive(m.end)||m.end<=m.beat||m.end-m.beat>64)fail('第 '+(i+1)+' 小节时间或编号不连续。');
+    beats=m.end;
+    return {bar:m.bar,label:caption(m.label,String(m.bar)),beat:m.beat,end:m.end};
+  });
+  const notes=data.notes.map(n=>{
+    if(!Number.isInteger(n?.midi)||n.midi<0||n.midi>127||![0,1].includes(n.hand))fail('音高应为 MIDI 0–127，声部应为 0 或 1。');
+    const {midi,hand,beat,length}=n;
+    if(!Number.isFinite(beat)||beat<0||beat>=beats||!positive(length)||beat+length>beats+1e-7)fail('音符时间越界。');
+    return {midi,hand,beat,length};
+  }).sort((a,b)=>a.beat-b.beat||a.hand-b.hand);
+  let bar=0;
+  for(const n of notes){
+    while(bar+1<measures.length&&n.beat>=measures[bar+1].beat)bar++;
+    Object.assign(n,{bar,label:measures[bar].label,offset:n.beat-measures[bar].beat,voice:String(n.hand+1)});
+  }
+  return {format:'studio-score',title,bpm,beats,labels,measures,notes,warnings:[]};
+}
+
+export function writeStudioScore({title,bpm,labels,measures,notes}){
+  return {schema:'studio-score/v1',title,bpm,labels:[...labels],
+    measures:measures.map(({bar,label,beat,end})=>({bar,label,beat,end})),
+    notes:notes.map(({midi,beat,length,hand})=>({midi,beat,length,hand}))};
+}
 
 export function readTilePackage(data) {
   if(data?.schema !== 'star-tile-bridge/v1') invalid('格式不匹配，请选择抄谱屋导出的 .tile.json。');
@@ -57,7 +98,11 @@ export function readTilePackage(data) {
   const info=data.tile_info;
   if(Number.isInteger(info?.shift)){
     const review=info.protection;
-    if(review?.status==='interval'){
+    if(info.mode==='browser'){
+      provenance.transposeMode='browser';
+      provenance.transposeSummary='浏览器八音 · '+notes.length+' 音 · '+
+        (info.sections>1?'分段选调 '+info.sections+' 段':'整体 '+(info.shift>0?'+':'')+info.shift+' 半音');
+    }else if(review?.status==='interval'){
       provenance.transposeMode='interval';
       provenance.transposeSummary='整体 '+(info.shift>0?'+':'')+info.shift+' 半音 · 原音程 '+review.intervals+'/'+review.edges+
         (info.motifs?' · 重复动机一致 '+info.consistent+'/'+info.motifs:'')+
@@ -112,8 +157,38 @@ export function tileSelection({part,clip,trimStart,trimEnd,bpm,leadHand='auto'})
   return {bpm,notes,measures};
 }
 
+// Keep the original beat positions and both hands, including rests and ties. Going
+// through the short numbered-text editor here would truncate longer recordings.
+function browserTilePackage({notes,measures,title,bpm,gait}){
+  if(!notes?.length||!measures?.length)throw Error('请先选取包含旋律的片段。');
+  const ordered=notes.map(n=>({...n})).sort((a,b)=>a.beat-b.beat);
+  let bar=0;
+  for(const n of ordered){
+    while(bar+1<measures.length&&n.beat>=measures[bar].end-1e-7)bar++;
+    n.bar=bar;
+  }
+  const exact=ordered.every(n=>tileMidi.includes(n.midi));
+  const key=exact?{shift:0}:chooseTileKey(ordered,0,null,{measures,mode:'playable'});
+  if(!exact){
+    const {items}=projectNoteSequence(ordered,key,true);
+    for(const [i,n] of ordered.entries())n.midi=tileMidi[items[i].pitch];
+  }
+  return {
+    schema:'star-tile-bridge/v1',style:'star_tile',title,bpm,start_bar:1,end_bar:measures.length,
+    bars:measures.map(m=>({start_beat:m.beat,end_beat:m.end})),
+    notes:ordered.map(({beat,length,hand,midi})=>({beat,length,hand,midi})),
+    tile_info:{mode:'browser',shift:key.shift,sections:key.sections?.length||1,gait,auto_stops:true}
+  };
+}
+
 export async function transposeSelection(payload){
-  const res=await fetch('http://127.0.0.1:4176/api/tiles/transpose',{
+  if(payload.tile_mode==='browser'){
+    const data=browserTilePackage(payload),doc=readTilePackage(data);
+    const file=new File([JSON.stringify(data)],doc.title+' · 浏览器八音.tile.json',{type:'application/json'});
+    return {doc,file};
+  }
+  if(!isLocalStudio)throw Error('请使用浏览器自动选调。');
+  const res=await fetch(studioURL('/api/tiles/transpose'),{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),
     signal:AbortSignal.timeout(330000)
   });
@@ -125,9 +200,10 @@ export async function transposeSelection(payload){
 }
 
 export async function fetchSheet(query) {
+  if(!isLocalStudio)throw Error('请直接导入本地 .tile.json 文件。');
   const job=query.get('sheet');
   if(!/^[0-9a-f]{12}$/.test(job)) throw Error('抄谱任务编号无效。');
-  const url=new URL('http://127.0.0.1:4176/api/jobs/'+job+'/tile-payload');
+  const url=new URL(studioURL('/api/jobs/'+job+'/tile-payload'));
   for(const key of ['style','start_bar','end_bar','melody_source','transpose','bpm','gait','tile_mode']){
     if(query.has(key))url.searchParams.set(key,query.get(key));
   }

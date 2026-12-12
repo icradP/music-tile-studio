@@ -1,0 +1,36 @@
+<dialog id="model-manager" aria-labelledby="models-head">
+  <div class="dialog-head"><h2 id="models-head">模型管理</h2>
+    <button type="button" id="models-close" aria-label="关闭模型管理">×</button>
+  </div>
+  <div class="models-body">
+    <div class="models-badge"><span id="models-health" role="status">正在检查环境…</span>
+      <button id="models-refresh" class="chip-action" type="button">重新检测</button></div>
+    <fieldset id="models-config">
+      <div class="search-switch" role="group" aria-label="本地服务">
+        <button type="button" data-engine="managed" aria-pressed="true">内置安装</button>
+        <button type="button" data-engine="external" aria-pressed="false">连接已有抄谱屋</button>
+      </div>
+      <div id="managed-setup">
+        <div class="models-target"><span id="models-target"></span><button class="chip-action" type="button" id="path-root">更改目录</button></div>
+        <h3>运行环境</h3>
+        <div id="models-engines"></div>
+        <p>按需安装。基础服务包含 Python 和 FFmpeg。AI 推理环境需兼容 CUDA 12.8 的 NVIDIA 显卡，完整安装建议预留 40 GB。</p>
+        <h3>选择模型权重</h3>
+        <p>默认不下载。勾选需要的权重，或选择已有的官方模型目录。不会自动补下载配套权重。</p>
+        <div id="model-list"></div>
+        <div id="model-gaps"></div>
+      </div>
+      <div id="external-setup" hidden>
+        <h3>使用这台电脑上的已有环境</h3>
+        <p>连接 127.0.0.1 的 4176 端口。使用已有的素材库和模型选择，不安装新组件，也不自动下载权重。</p>
+      </div>
+    </fieldset>
+    <pre id="models-log" hidden></pre>
+    <div id="models-error" role="alert"></div>
+  </div>
+  <div class="models-footer">
+    <span id="models-total"></span>
+    <button type="button" class="primary" id="models-apply" disabled>应用选择</button>
+  </div>
+</dialog>
+<script type="module" src="./src/model-manager.js"></script>

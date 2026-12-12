@@ -1,0 +1,133 @@
+<!-- ==================== 右侧可收起展开页面卡片：网络热门曲库搜索与一键导入生成 ==================== -->
+<button id="right-drawer-toggle" class="side-dock-tab is-right" type="button" aria-controls="right-search-drawer" title="展开搜歌与导入">
+  <i data-i="globe"></i>
+  <span>网络搜歌</span>
+</button>
+
+<aside id="right-search-drawer" class="side-drawer-card is-right" data-open="false" aria-hidden="true" aria-label="搜歌与导入">
+  <div class="side-drawer-head">
+    <div class="side-drawer-title">
+      <i data-i="globe"></i>
+      <h2>搜歌与导入</h2>
+    </div>
+    <button id="right-drawer-close" class="chip-action subtle" type="button" aria-label="收起网络搜歌面板">
+      <span>收起</span><i data-i="next"></i>
+    </button>
+  </div>
+
+  <div class="search-switch" role="group" aria-label="选择导入方式">
+    <button type="button" data-search-mode="score" aria-pressed="true">在线曲谱</button>
+    <button type="button" data-search-mode="song" aria-pressed="false">搜原曲</button>
+    <button type="button" data-search-mode="file" aria-pressed="false">本地音频</button>
+  </div>
+
+  <div id="score-panel" class="search-panel">
+  <form id="net-search-form" class="net-search-bar">
+    <label class="library-search drawer-search" for="net-search-input">
+      <i data-i="search"></i>
+      <input id="net-search-input" type="search" aria-label="搜索曲谱" placeholder="歌名、歌手、游戏或作品名" maxlength="128">
+    </label>
+    <button id="net-search-submit" class="primary" type="submit">搜索</button>
+  </form>
+  <div id="net-hot-tags" class="drawer-chip-row" aria-label="热门搜索词"></div>
+  <div class="search-filters">
+    <select id="net-cat-bar" aria-label="曲谱分类">
+      <option value="all">全部分类</option><option value="pop">华语流行钢琴</option>
+      <option value="cn">华语与动漫</option><option value="game">游戏音乐</option>
+      <option value="global">全球 MIDI</option><option value="piano">双谱钢琴</option>
+      <option value="folk">民谣旋律</option><option value="classical">古典音乐</option>
+    </select>
+    <select id="net-source" aria-label="曲谱来源"><option value="all">全部来源</option></select>
+  </div>
+  <details id="net-warnings" hidden><summary>部分曲源暂不可用</summary><small></small></details>
+  <div class="net-meta-bar">
+    <span id="net-search-status" class="muted-note" role="status">热门精选曲库</span>
+    <label class="check-pill drawer-check"><input id="net-auto-goto2" type="checkbox" checked><span>导入后直达路线图</span></label>
+  </div>
+
+  <div id="net-search-results" class="drawer-scroll-list"></div>
+  <div id="net-pages" hidden>
+    <button type="button" class="chip-action" id="net-prev">上一页</button>
+    <span id="net-page" class="muted-note"></span>
+    <button type="button" class="chip-action" id="net-next">下一页</button>
+  </div>
+  <details class="cozy-drawer inline-drawer net-url-drawer">
+    <summary><span>通过曲谱直链导入 (.mid / .mxl)</span><i data-i="down"></i></summary>
+    <div class="net-url-row">
+      <input id="net-url-input" type="url" placeholder="https://example.com/song.mid" aria-label="HTTPS 曲谱直链">
+      <button id="net-url-import" class="chip-action active" type="button">导入生成</button>
+    </div>
+  </details>
+  </div>
+  <div id="audio-panel" class="search-panel" hidden>
+    <div class="audio-scroll">
+      <div class="audio-connect"><span id="audio-status" role="status">连接本机抄谱屋…</span>
+        <button type="button" class="chip-action" data-models>模型管理</button>
+        <button type="button" id="audio-refresh" class="chip-action">刷新</button></div>
+      <div id="song-picker">
+        <form id="song-search" class="net-search-bar">
+          <select id="song-source" aria-label="原曲平台"></select>
+          <label class="library-search drawer-search"><input type="search" required maxlength="80" id="song-query" aria-label="原曲关键词" placeholder="歌名或歌手"></label>
+          <button id="song-submit" type="submit" class="primary">搜索</button>
+        </form>
+        <small id="song-message" role="status"></small>
+        <div id="song-results"></div>
+      </div>
+      <div id="audio-picker" hidden>
+        <label class="audio-label">从电脑选择音频（最大 64 MB）
+          <input id="audio-file" aria-label="选择本地音频" type="file" accept=".wav,.mp3,.flac,.ogg,.m4a,.aac,.opus,.webm,.mp4">
+        </label>
+      </div>
+      <label class="audio-label">已下载的素材
+        <select id="audio-library" aria-label="已下载的素材"><option value="">选择已有音频</option></select>
+      </label>
+      <div id="audio-preview" hidden>
+        <strong id="audio-title"></strong>
+        <audio id="audio-player" controls preload="none"></audio>
+      </div>
+      <div class="audio-settings">
+        <label class="audio-label">编配方式
+          <select id="audio-mode" aria-label="编配方式"><option value="instrumental">YuE2 器乐编曲</option><option value="direct">原曲直接扒谱</option></select>
+        </label>
+        <label class="audio-label" id="audio-gait-label" hidden>跑砖速度
+          <select id="audio-gait" aria-label="跑砖速度"><option value="run">跑步</option><option value="walk">走路</option></select>
+        </label>
+      </div>
+      <div id="audio-style">
+        <label class="audio-label">器乐风格
+          <select id="audio-preset" aria-label="器乐风格">
+            <option value="musicbox">八音盒 · 清脆独奏</option>
+            <option value="eight">八音音阶 · C4–C5 提示</option>
+            <option value="bells">八音手铃 · 风铃音色</option>
+            <option value="chip">电子 8-bit · 方波主奏</option>
+            <option value="piano">抒情钢琴</option><option value="strings">电影弦乐</option>
+            <option value="electro">电子舞曲</option><option value="folk">国风器乐</option>
+            <option value="custom">自定义</option>
+          </select>
+        </label>
+        <textarea rows="4" id="audio-prompt" aria-label="器乐提示词" maxlength="500"></textarea>
+        <small>提示词可修改。8-bit 指电子音色，选「八音音阶」可建议音域，模型仍可能超出范围。</small>
+      </div>
+      <div id="audio-chain"></div>
+      <small id="audio-help"></small>
+      <small id="audio-update" hidden>当前服务不支持保留原谱，请更新并重启本机抄谱屋。</small>
+      <button type="button" class="primary" id="audio-start" disabled>开始编配</button>
+      <div id="audio-task" hidden>
+        <strong id="task-title"></strong>
+        <progress id="task-progress" max="100" value="0"></progress>
+        <span id="task-message" role="status"></span>
+        <small id="task-audio-label" hidden></small>
+        <audio id="task-audio" aria-labelledby="task-audio-label" controls preload="none" hidden></audio>
+        <div class="audio-links" id="task-downloads" hidden>
+          <a id="task-score-link" download>下载原谱 JSON</a>
+          <a id="task-audio-link" download>下载器乐 FLAC</a>
+        </div>
+        <button class="primary" id="task-import" type="button" hidden>导入八音谱并规划路线</button>
+        <button class="chip-action" id="task-retry" type="button" hidden>重新查看任务</button>
+      </div>
+      <div class="audio-links"><a id="studio-link" hidden target="_blank" rel="noopener noreferrer">打开本机抄谱屋 ↗</a>
+        <button id="audio-basic" type="button" class="chip-action">用浏览器导入与裁剪</button>
+      </div>
+    </div>
+  </div>
+</aside>
