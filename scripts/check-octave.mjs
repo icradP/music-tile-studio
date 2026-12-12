@@ -1,8 +1,8 @@
 // Run in the regression browser. Render the same Web Audio voices used on the page.
 export async function renderAndMeasure(){
- const {scheduleTiles,octaveSequence}=await import('/src/sound.js');
- const fs=48000,ctx=new OfflineAudioContext(1,Math.ceil(fs*(octaveSequence.at(-1).time+1)),fs);
- const samples=await Promise.all(['C4','D4','E4','F4'].map(async n=>ctx.decodeAudioData(await (await fetch('/assets/tile-'+n+'.wav')).arrayBuffer())));
+ const {scheduleTiles,octaveSequence,loadTileSamples}=await import('/src/sound.js');
+ const fs=48000,ctx=new OfflineAudioContext(1,Math.ceil(fs*(octaveSequence.at(-1).time+1.25)),fs);
+ const samples=await loadTileSamples(ctx);
  const gain=ctx.createGain();gain.gain.value=.94;gain.connect(ctx.destination);
  scheduleTiles(ctx,gain,samples,octaveSequence,0);
  const data=(await ctx.startRendering()).getChannelData(0);

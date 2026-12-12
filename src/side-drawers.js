@@ -7,10 +7,12 @@ import {icon} from './icons.js';
 import {listProjects,getProject,saveProject,deleteProject,formatProjectTime} from './project-store.js';
 import {parseMidiBuffer} from './song-import.js';
 import {readPianoFile} from './piano-score.js';
+import {initAudioSearch} from './audio-search.js';
+import {readTilePackage} from './sheetsage.js';
 import {quantizeDocument} from './rhythm-grid.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const HOT_TAGS=['','周杰伦','小幸运','起风了','青花瓷','大鱼','千与千寻','原神','waltz','Clair de Lune'];
+const HOT_TAGS=['','周杰伦','花海','原神','塞尔达','肖邦'];
 
 export function initSideDrawers(ctx){
   const $=id=>document.getElementById(id);
@@ -18,6 +20,7 @@ export function initSideDrawers(ctx){
   let leftTab='recent'; // 'recent' | 'examples'
   let exCat='all';
   let netCat='all',netQuery='',netResults=[],netLoading=false,importingKey=null;
+  let searchMode='score',netPage=1,netSource='all',netData={},searchRequest=null;
   let activeProjectId=null,projectsCache=[];
 
   function setLeftOpen(open,tab=null){
@@ -49,13 +52,16 @@ export function initSideDrawers(ctx){
       drawer.setAttribute('aria-hidden',String(!rightOpen));
     }
     if(toggle)toggle.hidden=rightOpen;
+    $('open-sheetsage').classList.toggle('active',rightOpen&&searchMode!=='score');
     if(topBtn){
-      topBtn.classList.toggle('active',rightOpen);
+      topBtn.classList.toggle('active',rightOpen&&searchMode==='score');
       topBtn.setAttribute('aria-expanded',String(rightOpen));
     }
     if(rightOpen){
       if(window.innerWidth<1100&&leftOpen)setLeftOpen(false);
-      if(!netResults.length&&!netLoading)runNetSearch(netQuery,netCat);
+      if(searchMode==='score'&&!netResults.length&&!netLoading)runNetSearch(netQuery,netCat);
+    }else{
+      audio.pause();
     }
   }
 
@@ -241,31 +247,41 @@ export function initSideDrawers(ctx){
     const bar=$('net-hot-tags');
     if(!bar)return;
     bar.innerHTML=HOT_TAGS.map(tag=>{
-      const label=tag||'热门精选';
-      const on=netQuery===tag;
+      const label=tag||'浏览全部';
+      const on=netQuery===tag&&netCat==='all'&&netSource==='all';
       return '<button type="button" class="chip-action'+(on?' active':'')+'" data-hot-tag="'+esc(tag)+'">'+esc(label)+'</button>';
     }).join('');
     bar.querySelectorAll('[data-hot-tag]').forEach(btn=>{
       btn.onclick=()=>{
         const q=btn.dataset.hotTag||'';
         if($('net-search-input'))$('net-search-input').value=q;
-        runNetSearch(q,netCat);
+        netSource='all';
+        $('net-cat-bar').value='all';
+        runNetSearch(q,'all');
       };
     });
   }
 
   function renderNetResults(errorMsg=''){
     const box=$('net-search-results'),statusEl=$('net-search-status');
-    document.querySelectorAll('[data-net-cat]').forEach(b=>{
-      const on=b.dataset.netCat===netCat;
-      b.classList.toggle('active',on);
-      b.setAttribute('aria-pressed',String(on));
-    });
     renderHotTags();
     if(!box)return;
+    $('net-pages').hidden=netLoading||!!errorMsg||(!netData.hasMore&&netPage===1);
+    $('net-warnings').hidden=netLoading||!netData.warnings?.length;
+    $('net-warnings').querySelector('small').textContent=(netData.warnings||[]).join(' · ');
+    $('net-prev').disabled=netPage<=1;
+    $('net-next').disabled=!netData.hasMore;
+    $('net-page').textContent='第 '+netPage+' / '+Math.max(1,Math.ceil(netData.total/(netData.pageSize||24)))+' 页';
+    if(!netLoading&&!errorMsg){
+      const platforms=netData.sources||[];
+      const options=[new Option('全部来源','all'),...platforms.filter(s=>s.id!=='all').map(s=>new Option(s.label+' · '+s.count,s.id))];
+      if(!options.some(o=>o.value===netSource))options.push(new Option($('net-source').selectedOptions[0].textContent,netSource));
+      $('net-source').replaceChildren(...options);
+      $('net-source').value=netSource;
+    }
     if(netLoading){
       if(statusEl)statusEl.textContent='正在检索在线曲库…';
-      box.innerHTML='<div class="drawer-loading"><b>正在搜索完整曲谱…</b><small>POP909 华语流行钢琴、光遇华语动漫曲库、双谱钢琴、民谣与 BitMidi</small></div>';
+      box.innerHTML='<div class="drawer-loading"><b>正在搜索完整曲谱…</b><small>正在合并各曲源的匹配结果</small></div>';
       return;
     }
     if(errorMsg){
@@ -274,20 +290,19 @@ export function initSideDrawers(ctx){
       return;
     }
     if(!netResults.length){
-      if(statusEl)statusEl.textContent='0 首匹配';
-      box.innerHTML='<div class="drawer-empty"><p>未找到「'+esc(netQuery)+'」对应的在线曲谱</p><small>可尝试英文/日文原名、歌手名，或切换上方来源分类。</small></div>';
+      statusEl.textContent='未找到匹配的曲谱';
+      box.innerHTML='<div class="drawer-empty"><p>试试其他来源、原文歌名或歌手名</p><button id="net-to-song" class="chip-action active" type="button">用这个歌名搜原曲</button></div>';
+      $('net-to-song').onclick=()=>selectMode('song');
       return;
     }
-    if(statusEl){
-      statusEl.textContent=(netQuery?'找到 ':'热门精选 · ')+netResults.length+' 首完整曲谱';
-    }
+    statusEl.textContent='共 '+(netData.total??netResults.length).toLocaleString('zh-CN')+' 份曲谱';
     box.innerHTML=netResults.map((item,idx)=>{
       const key=item.source+':'+item.id;
       const busy=importingKey===key;
       return '<div class="net-song-card'+(busy?' is-busy':'')+'">'+
         '<div class="net-song-info">'+
           '<b>'+esc(item.title)+'</b>'+
-          '<em>'+esc(item.badge||'在线完整曲谱')+'</em>'+
+          '<em>'+esc([...new Set([item.sourceLabel,item.badge].filter(Boolean))].join(' · '))+'</em>'+
         '</div>'+
         '<button type="button" class="primary mini-import" data-net-idx="'+idx+'" '+(importingKey?'disabled':'')+'>'+
           (busy?'导入生成中…':'一键导入生成')+
@@ -300,24 +315,31 @@ export function initSideDrawers(ctx){
     });
   }
 
-  async function runNetSearch(query='',cat=netCat){
+  async function runNetSearch(query='',cat=netCat,page=1){
+    searchRequest?.abort();
+    const request=searchRequest=new AbortController();
     netQuery=String(query||'').trim();
     netCat=cat;
     netLoading=true;
     renderNetResults();
     try{
       const url=new URL('../api/net-songs/search',import.meta.url);
-      if(netQuery)url.searchParams.set('q',netQuery);
-      if(netCat&&netCat!=='all')url.searchParams.set('cat',netCat);
-      const res=await fetch(url);
-      if(!res.ok)throw Error('搜索服务响应异常（'+res.status+'）');
+      url.search=new URLSearchParams({q:netQuery,cat:netCat,page,pageSize:24,source:netSource});
+      const res=await fetch(url,{signal:request.signal});
+      if(!res.ok)throw Error('搜索服务响应异常（'+res.status+'），请确认已运行本地 Node 服务。');
       const data=await res.json();
+      if(searchRequest!==request)return;
+      netData=data;
+      netPage=Number(data.page)||page;
       netResults=Array.isArray(data.results)?data.results:[];
       netLoading=false;
       renderNetResults();
+      $('net-search-results').scrollTop=0;
     }catch(err){
+      if(searchRequest!==request)return;
       netLoading=false;
       netResults=[];
+      netData={};
       renderNetResults(err?.message||'搜索请求未完成');
     }
   }
@@ -347,7 +369,7 @@ export function initSideDrawers(ctx){
 
       let doc=null;
       if(ext==='mxl'||ext==='musicxml'||ext==='xml'){
-        doc=await readPianoFile(file);
+        doc=await readPianoFile(file,{melodyOnly:!!item.melodyOnly});
       }else{
         const parsed=parseMidiBuffer(bytes,{whole:true});
         doc=parsed.pianoDocument;
@@ -361,18 +383,20 @@ export function initSideDrawers(ctx){
       doc.title=title;
 
       const autoGoto2=$('net-auto-goto2')?$('net-auto-goto2').checked:true;
-      setRightOpen(false);
       await ctx.onImportNetworkSong({file,doc,title,autoGoto2});
+      setRightOpen(false);
       await handleSaveProject(true,true);
       if(statusEl)statusEl.textContent='已导入「'+title+'」（'+doc.measures.length+' 小节 / '+doc.notes.length+' 音 · '+qualityText+'）';
-      ctx.hint?.('已导入「'+title+'」并自动生成二维星砖路线');
+      ctx.hint?.('已导入「'+title+'」'+(autoGoto2?'并自动生成二维星砖路线':''));
     }catch(err){
       const msg=err?.message||'在线导入未完成';
       if(statusEl)statusEl.textContent='导入未成功：'+msg;
       ctx.hint?.('导入提示：'+msg);
     }finally{
       importingKey=null;
+      const message=statusEl.textContent;
       renderNetResults();
+      statusEl.textContent=message;
     }
   }
 
@@ -416,21 +440,56 @@ export function initSideDrawers(ctx){
     btn.onclick=()=>{exCat=btn.dataset.exCat||'all';renderExamplesList()};
   });
 
-  if($('right-drawer-toggle'))$('right-drawer-toggle').onclick=()=>setRightOpen(true);
+  $('right-drawer-toggle').onclick=()=>selectMode(searchMode);
   if($('right-drawer-close'))$('right-drawer-close').onclick=()=>setRightOpen(false);
-  if($('open-net-search'))$('open-net-search').onclick=()=>setRightOpen(!rightOpen);
-
-  if($('net-search-form'))$('net-search-form').onsubmit=e=>{
+  const audio=initAudioSearch(async data=>{
+    const doc=readTilePackage(data);
+    const file=new File([JSON.stringify(data)],doc.title+'.tile.json',{type:'application/json'});
+    await ctx.onImportNetworkSong({file,doc,title:doc.title,autoGoto2:true});
+    await handleSaveProject(true,true);
+    setRightOpen(false);
+  },()=>{setRightOpen(false);$('import').click()});
+  function selectMode(mode){
+    const wasScore=searchMode==='score';
+    searchMode=mode;
+    for(const button of document.querySelectorAll('[data-search-mode]')){
+      button.setAttribute('aria-pressed',String(button.dataset.searchMode===mode));
+    }
+    $('score-panel').hidden=mode!=='score';
+    $('audio-panel').hidden=mode==='score';
+    if(mode!=='score')audio.open(mode,wasScore?$('net-search-input').value.trim():'');
+    else audio.pause();
+    setRightOpen(true);
+  }
+  for(const button of document.querySelectorAll('[data-search-mode]')){
+    button.onclick=()=>selectMode(button.dataset.searchMode);
+  }
+  $('open-sheetsage').onclick=()=>selectMode('song');
+  $('import-audio').onclick=()=>selectMode('file');
+  $('open-net-search').onclick=()=>rightOpen&&searchMode==='score'?setRightOpen(false):selectMode('score');
+  $('net-search-form').onsubmit=e=>{
     e.preventDefault();
-    runNetSearch($('net-search-input')?.value||'',netCat);
+    runNetSearch($('net-search-input').value);
   };
-  document.querySelectorAll('[data-net-cat]').forEach(btn=>{
-    btn.onclick=()=>runNetSearch($('net-search-input')?.value||netQuery,btn.dataset.netCat||'all');
-  });
+  $('net-cat-bar').onchange=e=>{
+    netSource='all';
+    runNetSearch($('net-search-input').value,e.target.value);
+  };
+  $('net-source').onchange=e=>{
+    netSource=e.target.value;
+    runNetSearch($('net-search-input').value);
+  };
+  $('net-prev').onclick=()=>runNetSearch(netQuery,netCat,netPage-1);
+  $('net-next').onclick=()=>runNetSearch(netQuery,netCat,netPage+1);
   if($('net-url-import'))$('net-url-import').onclick=()=>{
     const u=($('net-url-input')?.value||'').trim();
     if(!u){if($('net-search-status'))$('net-search-status').textContent='请先粘贴 https:// 曲谱链接';return}
-    importNetItem({source:'url',id:u,title:decodeURIComponent(u.split('/').pop()||'直链曲目').replace(/\.\w+$/,'')});
+    try{
+      const url=new URL(u);
+      if(url.protocol!=='https:')throw Error();
+      const title=decodeURIComponent(url.pathname.split('/').pop()||'直链曲目').replace(/\.\w+$/,'');
+      importNetItem({source:'url',id:u,title});
+    }catch{$('net-search-status').textContent='请检查 HTTPS 曲谱链接是否完整'}
   };
 
   // Initial state populate
@@ -441,7 +500,8 @@ export function initSideDrawers(ctx){
   return {
     openExamples:()=>setLeftOpen(true,'examples'),
     openProjects:()=>setLeftOpen(true,'recent'),
-    openNetSearch:()=>setRightOpen(true),
+    openNetSearch:()=>selectMode('score'),
+    openAudio:()=>selectMode('file'),
     closeAll:()=>{setLeftOpen(false);setRightOpen(false)},
     syncSourceTitle(name){
       const el=$('project-name-input');

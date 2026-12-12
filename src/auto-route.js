@@ -1,10 +1,12 @@
-import {BODY_HALF} from './runner.js';
-import {compareTiming,nearestEntries} from './timing.js';
+import {runFolds,openingLoops} from './run-folds.js';
+import {reusableRuns} from './reusable-runs.js';
+import {BODY_HALF,siteBounds} from './runner.js';
+import {compareTiming,nearestEntries,turnClearance} from './timing.js';
 import {fitIntegerRoute,precisionTurns,splicePrecisionSuffix} from './precision-layout.js';
 import {refinePlacement} from './fixed-route.js';
 // Universal automatic 2D route & tile-reuse planner.
 // Enumerate, verify and rank routes. An incomplete or out-of-limits preview is always marked as such.
-import {P,SIZE,EPS,WINDOW,snapTile,straightPath,arrange,groupOnsets,segments,routeLength,simulate,compare,overlaps,metrics} from './model.js';
+import {P,SIZE,BODY_SIZE,entryVariants,EPS,WINDOW,snapTile,ceilTile,floorTile,straightPath,arrange,groupOnsets,segments,routeLength,simulate,compare,overlaps,metrics} from './model.js';
 import {compactPlan,usage} from './compact.js';
 import {planHand,handAudit,violations,handConstraints} from './hand-plan.js';
 import {findMotifs,findOnsetMotifs,arrangeOnRoute,lassoPath,appendPoint} from './hand-route.js';
@@ -51,7 +53,7 @@ function uTurnBridgeScore(ds,sizes,t1,gap,running,relaxRapid=false,chordBuf=4.5)
 // Build quiet-corner 2D serpentine (S-curve) paths with >= 1 full brick clear grass between rows.
 // In running mode, dynamically chooses per-row bridge height (12..24) so turns and transitions
 // land inside musical rests / long notes ("拐弯和衔接处什么都不踩").
-export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=null,running=false){
+export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=null,running=false,pauses=null){
  const out=[],seen=new Set();
  const add=(path,name)=>{
    if(!path||path.length<2)return;
@@ -76,8 +78,8 @@ export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=
      const baseW=Math.max(minRun+4,requested);
      if(baseW>=totalLen-minRun)continue;
 
-     const path=[P(0,2)];
-     let curX=0,curY=2,dir=1,s=0,ok=true;
+     const path=[P(0,SIZE/2)];
+     let curX=0,curY=SIZE/2,dir=1,s=0,ok=true;
      const wideOver=totalLen>2400?14:40;
      const windows=running?[[0.68,1.32,10,false,4.5],[0.45,1.72,wideOver,false,3.6],[0.55,1.45,14,true,3.6]]:[[0.72,1.28,8,false,3.6]];
      while(totalLen-s>baseW+laneGap+minRun){
@@ -91,7 +93,10 @@ export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=
            for(let cand=lo;cand<=hi;cand+=stepSize){
              const nextX=curX+dir*cand;
              if(dir>0&&nextX>baseW+over||dir<0&&nextX<-over)continue;
-             if(limits?.maxWidth&&(nextX<0||nextX>limits.maxWidth-4))continue;
+             if(limits?.maxWidth&&(nextX<0||nextX>limits.maxWidth-BODY_SIZE))continue;
+             // A pause can coincide with a turn. Otherwise leave room to
+             // press and release the direction key between the two actions.
+             if(pauses?.some(d=>[s+cand,s+cand+gTry].some(t=>Math.abs(t-d)>EPS&&Math.abs(t-d)<minRun)))continue;
              const bSc=uTurnBridgeScore(ds,sizes,s+cand,gTry,running,relaxRapid,cBuf);
              if(bSc<-1e8)continue;
              const widthPreference=-Math.abs(cand-baseW)*0.025-Math.abs(gTry-laneGap)*0.08;
@@ -114,7 +119,7 @@ export function serpentinePaths(gs,totalLen,minRun=8,strategy='balanced',limits=
      const tail=totalLen-s;
      if(tail>=(running?Math.min(minRun,8):1)){
        appendPoint(path,curX+dir*tail,curY);
-       add(path,'自动盘绕回路');
+       for(const trial of entryVariants(path))add(trial,'自动盘绕回路');
      }
    }
  }
@@ -135,7 +140,7 @@ function extendedReusePaths(gs,cfg,end,minRun=8){
  const top=(m,n)=>[...m].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,n).map(x=>x[0]);
  const out=[],seen=new Set();
  const walk=(first,legs)=>{
-   const p=[P(0,2)];let left=end,i=0;
+   const p=[P(0,SIZE/2)];let left=end,i=0;
    while(left>0&&p.length<140){
      const [dx,dy,len]=i===0?first:legs[(i-1)%legs.length];
      const n=Math.min(len,left),a=p.at(-1);
@@ -158,7 +163,7 @@ function extendedReusePaths(gs,cfg,end,minRun=8){
    const semi=perimeter/2;
    for(const height of new Set([Math.max(8,minRun,Math.floor(semi/3)),Math.max(12,minRun,Math.floor(semi/2))])){
      const width=semi-height;
-     if(width<minRun||height<8)continue;
+     if(width<minRun||height<minRun)continue;
      for(const lead of new Set([Math.max(minRun,width-4),Math.max(minRun,Math.ceil(width/2))])){
        add(walk([1,0,lead],[[0,1,height],[-1,0,width],[0,-1,height],[1,0,width]]),'环形复用');
      }
@@ -179,14 +184,14 @@ export function autoPlanRoute(score,cfg,options={}){
    const c=options.useLimits?handConstraints(options.limits):null;
    const b={...options.board};if(c){b.minRun=Math.max(b.minRun??1,c.minRun);b.maxTurns=Math.min(b.maxTurns??Infinity,c.maxTurns);b.tolerance=Math.min(b.tolerance??1,c.maxMs*cfg.speed/1000,WINDOW)}
    const result=searchBoard(score,cfg,b),s=usage(result.plan),a=handAudit(score,cfg,result.plan);
-   const issues=c?violations(a,c):[],ok=result.feasible&&!issues.length;
+   const issues=c?violations(a,c):a.blockedTurns?['固定砖区存在偏心或多砖转弯']:[],ok=result.feasible&&!issues.length;
    return {...result,region:b.region,name:ok?'固定砖区演奏路线':'固定砖区（未找到合规跑法）',strategy,
      feasible:ok,status:result.feasible&&!ok?'unknown':result.status,baseline:s,stats:s,handStats:a,hand:true,shared:s.reused>0,phrases:a.phrases,limits:c,issues};
  }
  const region=options.region?(options.region.rows?options.region:rasterizeRegion(options.region)):null;
  const land=region?compileLand(region):null;
  const legal=(path,tiles)=>!land||(land.legalPath(path)&&tiles.every(t=>land.tile(t)));
- const basePath=straightPath(score,cfg);
+ const basePath=straightPath(score,cfg),baseLength=basePath[1].x-basePath[0].x;
  const base=options.base||arrange(score,basePath,cfg);
  const baseline=usage(base);
  const gs=groupOnsets(base.goal);
@@ -204,8 +209,9 @@ export function autoPlanRoute(score,cfg,options={}){
    return {region,name:issues.length?'静音直线（参考预览，超出限制）':'静音直线',strategy,feasible:!issues.length,status:issues.length?'unknown':'feasible',issues,limits:customLimits,path:basePath,plan:base,baseline,stats:baseline,handStats:audit,phrases:[]};
  }
  const walkMode=cfg.speed<=8.5,runMode=!walkMode;
+ const fitsStops=p=>!runMode||!options.canStop||p.segs.length<=1||options.canStop(p);
  const minRun=customLimits?customLimits.minRun:(strategy==='wide'?(walkMode?8:12):walkMode?2:strategy==='reuse'?4:8);
- const totalLen=Math.max(basePath[1].x,Math.ceil(gs.at(-1)[0].d)+4);
+ const totalLen=Math.max(baseLength,Math.ceil(gs.at(-1)[0].d)+4);
  let partial=null;
  const cache=new Set();
 
@@ -215,8 +221,8 @@ export function autoPlanRoute(score,cfg,options={}){
  function admit(path,plan,name,meta={}){
    if(!path||!plan)return;
    path=cleanPath(path);
-   if(routeLength(plan.segs)<basePath[1].x-EPS&&complete(plan.report,plan.goal)){
-     path=quietTail(path,plan.tiles,cfg,basePath[1].x,Math.max(1,customLimits?.minRun??1));if(!path)return;
+   if(routeLength(plan.segs)<baseLength-EPS&&complete(plan.report,plan.goal)){
+     path=quietTail(path,plan.tiles,cfg,baseLength,Math.max(1,customLimits?.minRun??1));if(!path)return;
    }
    if(!legal(path,plan.tiles))return;
    const key=JSON.stringify([path,plan.tiles.map(t=>[t.x,t.y,t.pitch])]);
@@ -229,13 +235,20 @@ export function autoPlanRoute(score,cfg,options={}){
    if(cache.has(key))return;
    const checked=checkedPlan(base.goal,path,plan.tiles,cfg);
    if(!checked)return;
+   // On a painted site the translation must also preserve the tile grid.
+   // A runner reaching one cell past each end needs a full step per end.
+   if(options.paintedBounds){
+     const bounds=siteBounds(path,checked.tiles),{width,height}=options.paintedBounds;
+     if(ceilTile(bounds.X)-floorTile(bounds.x)>width||ceilTile(bounds.Y)-floorTile(bounds.y)>height)return;
+   }
    const st=usage(checked),audit=handAudit(score,cfg,checked);
-   // Running gait hard constraint: forbid simultaneous dual-note seam triggers at 90-degree corners,
-   // and reject sub-2-brick twitch turns in balanced / wide corridors.
+   if(audit.blockedTurns)return;
+   // In open terrain also leave room for approaching chords and rapid bridges.
    if(runMode&&!land&&checked.segs.length>1){
-     if(strategy!=='shared'&&audit.cornerDuals>0)return;
+     if(audit.cornerDuals>0)return;
      if((strategy==='balanced'||strategy==='wide')&&audit.minRun!==null&&audit.minRun<8-EPS)return;
    }
+   if(!fitsStops(checked))return;
    const candidate={name,path,plan:checked,stats:st,minSeg:audit.minRun??routeLength(checked.segs),
       meanMs:audit.meanMs,maxMs:audit.maxMs,phrases:audit.phrases,matrix:!!meta.matrix,
       shared:!!(meta.shared||audit.phrases.length||st.reused>0),handStats:audit};
@@ -244,6 +257,10 @@ export function autoPlanRoute(score,cfg,options={}){
 
  // 1. Always include straight baseline as last-resort safety net
  admit(basePath,base,'直线基准');
+ if(runMode)for(const c of runFolds(base,baseLength,cfg,minRun,options.pauses))admit(c.path,c.plan,c.name);
+ if(runMode&&strategy!=='wide'){
+   for(const c of reusableRuns(base,cfg,minRun,options.pauses))admit(c.path,c.plan,c.name,{shared:true});
+ }
 
  // Same precision pass for library songs, typed scores, MIDI and generated
  // duets. Only propose extra bends when the baseline sacrifices onset timing.
@@ -276,7 +293,9 @@ export function autoPlanRoute(score,cfg,options={}){
 
  // 4. Quiet-corner 2D serpentine folding (works on ANY song, with or without repeated bars)
  {
-   const maxSerp=strategy==='wide'?12:gs.length>140?4:6;
+   // Each fold has two entry alignments. Don't exhaust the short-score
+   // search budget on the first few widths and discard the quiet corners.
+   const maxSerp=gs.length<=48?24:strategy==='wide'?12:gs.length>140?4:6;
    for(const cand of serpentinePaths(gs,totalLen,Math.max(4,minRun),strategy,customLimits,runMode)){
      const p=gs.length>140?arrangeOnRoute(base,cand.path,cfg,WINDOW):arrange(score,cand.path,cfg,{probe:true});
      if(p)admit(cand.path,p,cand.name);
@@ -288,14 +307,28 @@ export function autoPlanRoute(score,cfg,options={}){
    }
  }
 
+ if(runMode&&cfg.retrigger&&gs.length>=8&&(gs.length<=80||strategy==='reuse'||strategy==='shared')){
+   let attempts=0;
+   for(const loop of openingLoops(gs,baseLength,minRun)){
+     for(const path of entryVariants(loop)){
+       const segs=segments(path);
+       if(options.pauses?.some(d=>segs.slice(1).some(s=>Math.abs(s.at-d)>EPS&&Math.abs(s.at-d)<cfg.speed*.25-SIZE/2)))continue;
+       const allowTile=t=>(!land||land.tile(t))&&!turnClearance({segs,tiles:[t]},cfg).blockedTurns;
+       const p=arrangeOnRoute(base,path,cfg,1,allowTile)||
+         (gs.length<=80?fitIntegerRoute(base.goal,segs,cfg,{allowTile,tolerance:1.5,budget:180}):
+           attempts++<10?arrange(score,path,cfg,{probe:true}):null);
+       if(p)admit(path,p,'首句回环复用',{shared:true});
+     }
+   }
+ }
  // 4b. Planar stacked multi-motif 2D square-folded reuse circuits
  if(cfg.retrigger&&gs.length>=16&&(strategy==='reuse'||strategy==='shared')){
-   const foldedList=runMode
-     ?[...foldedReusePaths(gs,totalLen,Math.max(8,minRun),true),...foldedReusePaths(gs,totalLen,Math.max(8,minRun),false)]
-     :foldedReusePaths(gs,totalLen,Math.max(8,minRun),false);
-   for(const cand of foldedList){
-     const p=arrangeOnRoute(base,cand.path,cfg,1,land?.tile)||arrangeOnRoute(base,cand.path,cfg,WINDOW,land?.tile);
-     if(p)admit(cand.path,p,cand.name,{shared:true});
+   const foldMin=Math.max(8,minRun);
+   const foldedList=runMode?[1,0].flatMap(phase=>foldedReusePaths(gs,totalLen,foldMin,true,phase)
+     .map(c=>({...c,path:phase?entryVariants(c.path).next().value:c.path}))):foldedReusePaths(gs,totalLen,foldMin,false);
+   for(const cand of foldedList)for(const path of runMode?[cand.path]:entryVariants(cand.path)){
+     const p=arrangeOnRoute(base,path,cfg,1,land?.tile)||arrangeOnRoute(base,path,cfg,WINDOW,land?.tile);
+     if(p)admit(path,p,cand.name,{shared:true});
    }
  }
 
@@ -307,10 +340,10 @@ export function autoPlanRoute(score,cfg,options={}){
 
  // 5. Extended motif & periodic reuse search for short/medium scores
  if(cfg.retrigger&&gs.length>2&&gs.length<=140){
-   const end=Math.min(basePath[1].x,Math.ceil(gs.at(-1)[0].d)+3);
-   for(const cand of extendedReusePaths(gs,cfg,end,Math.max(4,minRun))){
-     const p=arrangeOnRoute(base,cand.path,cfg,WINDOW)||(gs.length<=64?arrange(score,cand.path,cfg,{repair:false}):null);
-     if(p)admit(cand.path,p,cand.name);
+   const end=Math.min(baseLength,Math.ceil(gs.at(-1)[0].d)+3);
+   for(const cand of extendedReusePaths(gs,cfg,end,Math.max(4,minRun)))for(const path of entryVariants(cand.path)){
+     const p=arrangeOnRoute(base,path,cfg,WINDOW)||(gs.length<=64?arrange(score,path,cfg,{repair:false}):null);
+     if(p)admit(path,p,cand.name);
    }
  }
 
@@ -319,16 +352,18 @@ export function autoPlanRoute(score,cfg,options={}){
    let tried=0;
    for(const cand of hubLoopPaths(score,base.goal,cfg,totalLen)){
      if(++tried>12)break;
-     const p=arrangeOnRoute(base,cand.path,cfg,1,land?.tile)||arrangeOnRoute(base,cand.path,cfg,WINDOW,land?.tile);
-     if(p)admit(cand.path,p,cand.name,{shared:true});
+     for(const path of entryVariants(cand.path)){
+       const p=arrangeOnRoute(base,path,cfg,1,land?.tile)||arrangeOnRoute(base,path,cfg,WINDOW,land?.tile);
+       if(p)admit(path,p,cand.name,{shared:true});
+     }
    }
  }
 
  if(gs.length<=180){
-   for(const path of chainedLoopPaths(base.goal,cfg,totalLen)){
+   for(const loop of chainedLoopPaths(base.goal,cfg,totalLen))for(const path of entryVariants(loop)){
      const p=arrangeOnRoute(base,path,cfg,WINDOW,land?.tile);if(p)admit(path,p,'多环循环绕圈',{shared:true});
    }
-   for(const path of loopExitPaths(base.goal,cfg,totalLen)){
+   for(const loop of loopExitPaths(base.goal,cfg,totalLen))for(const path of entryVariants(loop)){
      const p=arrangeOnRoute(base,path,cfg,WINDOW,land?.tile);if(p)admit(path,p,'循环绕圈复用',{shared:true});
    }
  }
@@ -336,7 +371,7 @@ export function autoPlanRoute(score,cfg,options={}){
  // 6. Cross-bar dense shared tile field: only for '共用砖阵'. '省砖复用' stays on closed loops
  // (日字/8字, rings, folded loops) so the run never zigzags through a cramped matrix.
  if(strategy==='shared'){
-   for(const sh of sharedFieldCandidates(score,base,cfg,basePath[1].x,{deep:strategy==='shared'})){
+   for(const sh of sharedFieldCandidates(score,base,cfg,baseLength,{deep:strategy==='shared'})){
      admit(sh.path,sh.plan,sh.name,{shared:true,matrix:true});
    }
  }
@@ -366,15 +401,15 @@ export function autoPlanRoute(score,cfg,options={}){
 
    const touchPen=runMode?((c.handStats?.cornerRapid||0)*0.18+(c.handStats?.cornerTouches||0)*0.085+(c.handStats?.cornerSingles||0)*0.025):0;
    if(strategy==='shared'){
-     const dualPen=runMode?Math.min(0.45,(c.handStats?.cornerDuals||0)*0.025+(c.handStats?.cornerRapid||0)*0.006):0;
+     const dualPen=runMode?Math.min(0.45,c.handStats.alignedTurns*.075+c.handStats.cornerRapid*.006):0;
      return tileRatio*6.0 + spanRatio*0.55 + aspectPenalty*0.5 + straightPenalty*0.4 + s.turns*0.0004 + c.meanMs*0.0015 + dualPen;
    }
    if(strategy==='reuse'){
-     const reuseTouch=c.matrix?0:Math.min(0.12,touchPen*0.025);
-     const squareBias=Math.max(0,aspect-1.2)*0.9;
+     const reuseTouch=Math.min(0.12,touchPen*0.025)+Math.min(.30,c.handStats.alignedTurns*.075);
+     const squareBias=runMode?Math.log2(Math.max(1,aspect/1.2))*.25:Math.max(0,aspect-1.2)*.9;
      // Easy to run: long straights between turns are worth a few extra tiles.
      const zigzag=Math.max(0,12-avgSeg(c))*0.06+s.turns/Math.max(1,baseline.tiles)*0.8;
-     return tileRatio*5.6 + spanRatio*0.65 + aspectPenalty*0.55 + squareBias + (s.siteArea/Math.max(1,baseline.siteArea))*0.16 + shortPenalty + straightPenalty*0.5 + s.turns*0.002 + reuseTouch + zigzag;
+     return tileRatio*(runMode?7:5.6) + spanRatio*0.65 + aspectPenalty*0.55 + squareBias + Math.min(runMode?5:Infinity,s.siteArea/Math.max(1,baseline.siteArea))*0.16 + shortPenalty + straightPenalty*0.5 + s.turns*0.002 + reuseTouch + zigzag;
    }
    if(strategy==='wide'){
      const minWide=walkMode?8:12;
@@ -398,7 +433,10 @@ export function autoPlanRoute(score,cfg,options={}){
  const operableRank=(a,b)=>strategy==='reuse'&&!customLimits?Number(!operable(a))-Number(!operable(b)):0;
  const explicitKey={turns:'turns',tiles:'tiles',space:'siteArea'}[customLimits?.priority];
  const runSafetyRank=(a,b)=>{
-   if(!runMode||strategy==='shared')return 0;
+   if(!runMode)return 0;
+   const aligned=a.handStats.alignedTurns-b.handStats.alignedTurns;
+   if(aligned&&a.stats.turns&&b.stats.turns&&strategy!=='reuse'&&strategy!=='shared')return aligned;
+   if(strategy==='shared')return 0;
    const dualDiff=(a.handStats?.cornerDuals||0)-(b.handStats?.cornerDuals||0);
    if(dualDiff)return dualDiff;
    if(strategy==='reuse')return 0;
@@ -410,11 +448,17 @@ export function autoPlanRoute(score,cfg,options={}){
  const strategyRank=(a,b)=>runSafetyRank(a,b)||operableRank(a,b)||(explicitKey?a.stats[explicitKey]-b.stats[explicitKey]:0)||scoreCandidate(a)-scoreCandidate(b);
  // Tolerance tier in ms. One cell is 52 ms running but 175 ms walking, so walking
  // caps the tier at 60 ms: an exact layout beats a smaller-but-off-beat one.
- const reuseBoundMs=Math.min((gs.length>80?WINDOW:1)*1000/cfg.speed,walkMode?60:Infinity)+1e-3;
+ const cellMs=1000/cfg.speed;
+ const reuseBoundMs=Math.min((gs.length>80?WINDOW:1)*cellMs,walkMode?60:Infinity)+1e-3;
+ // Short repeated passages can straddle the two-cell grid. Allow up to
+ // 10 ms extra peak error (60 ms ceiling) for a substantial saving.
+ const inTier=c=>c.maxMs<=reuseBoundMs||
+   (strategy==='reuse'&&runMode&&gs.length<=80&&c.stats.revisits>=baseline.tiles*.1&&
+    c.maxMs<=Math.min(60,cellMs+10)&&c.meanMs<=cellMs*.55);
  const rank=(a,b)=>{
    if(options.preference==='route')return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
    if(strategy==='wide'||((strategy==='reuse'||strategy==='shared')&&(a.stats.reused>0||b.stats.reused>0))){
-     const tierA=a.maxMs<=reuseBoundMs?0:1,tierB=b.maxMs<=reuseBoundMs?0:1;
+     const tierA=inTier(a)?0:1,tierB=inTier(b)?0:1;
      if(tierA!==tierB)return tierA-tierB;
      if(tierA===0)return strategyRank(a,b)||compareTiming(a.handStats,b.handStats);
    }
@@ -440,8 +484,9 @@ export function autoPlanRoute(score,cfg,options={}){
    tested.add(key);remaining--;
    const p=fitIntegerRoute(base.goal,c.plan.segs,cfg,{allowTile:land?.tile,tolerance:Math.min(1,customLimits?customLimits.maxMs*cfg.speed/1000:WINDOW),budget:200});
    if(!p)continue;
-   const a=handAudit(score,cfg,p);if(customLimits&&violations(a,customLimits).length)continue;
-   if(runMode&&!land&&p.segs.length>1&&strategy!=='shared'&&a.cornerDuals>0)continue;
+   const a=handAudit(score,cfg,p);if(a.blockedTurns||!fitsStops(p))continue;
+   if(customLimits&&violations(a,customLimits).length)continue;
+   if(runMode&&!land&&p.segs.length>1&&a.cornerDuals>0)continue;
    pool.push({...c,plan:p,stats:usage(p),handStats:a,meanMs:a.meanMs,maxMs:a.maxMs,shared:a.reused>0,phrases:a.phrases});
  }
  // Keep the existing editable preview on failure; never report it as a feasible answer.
@@ -457,18 +502,18 @@ export function autoPlanRoute(score,cfg,options={}){
  const walk=improveWalk(best,cfg,{minRun:customLimits?.minRun||0});
  const improved=refineCorridors(walk,cfg,{objective:strategy,passes:4,accept:p=>{
    const a=handAudit(score,cfg,p);
-   const cornerOk=!runMode||(a.cornerDuals<=(best.handStats?.cornerDuals||0)&&a.cornerRapid<=(best.handStats?.cornerRapid||0)&&a.cornerTouches<=(best.handStats?.cornerTouches||0));
+   const cornerOk=!runMode||(!a.blockedTurns&&a.alignedTurns<=best.handStats.alignedTurns&&a.cornerDuals<=(best.handStats?.cornerDuals||0)&&a.cornerRapid<=(best.handStats?.cornerRapid||0)&&a.cornerTouches<=(best.handStats?.cornerTouches||0));
    return cornerOk&&(!customLimits||!violations(a,customLimits).length)&&a.repeatBars>=best.handStats.repeatBars;
  }});
- if(improved!==best&&legal(improved.path,improved.plan.tiles)){
+ if(improved!==best&&legal(improved.path,improved.plan.tiles)&&fitsStops(improved.plan)){
    const audit=handAudit(score,cfg,improved.plan);
    const candidate={...improved,stats:usage(improved.plan),meanMs:audit.meanMs,maxMs:audit.maxMs,handStats:audit,phrases:audit.phrases};
-   if((!customLimits||!violations(audit,customLimits).length)&&rank(candidate,best)<=EPS)best=candidate;
+   if(!audit.blockedTurns&&(!customLimits||!violations(audit,customLimits).length)&&rank(candidate,best)<=EPS)best=candidate;
  }
  const refined=refinePlacement(best.plan,cfg,land?.tile,explicitKey==='tiles'||['reuse','shared'].includes(strategy));
- if(refined){
+ if(refined&&fitsStops(refined)){
    const a=handAudit(score,cfg,refined);
-   const cornerOk=!runMode||(a.cornerDuals<=(best.handStats?.cornerDuals||0)&&a.cornerRapid<=(best.handStats?.cornerRapid||0)&&a.cornerTouches<=(best.handStats?.cornerTouches||0));
+   const cornerOk=!runMode||(!a.blockedTurns&&a.alignedTurns<=best.handStats.alignedTurns&&a.cornerDuals<=(best.handStats?.cornerDuals||0)&&a.cornerRapid<=(best.handStats?.cornerRapid||0)&&a.cornerTouches<=(best.handStats?.cornerTouches||0));
    if(cornerOk&&a.repeatBars>=best.handStats.repeatBars&&(!customLimits||!violations(a,customLimits).length)){
      const st=usage(refined),candidate={...best,plan:refined,stats:st,handStats:a,meanMs:a.meanMs,maxMs:a.maxMs,phrases:a.phrases,shared:best.shared||st.reused>0};
      if(rank(candidate,best)<=EPS)best=candidate;

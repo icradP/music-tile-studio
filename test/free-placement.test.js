@@ -9,10 +9,10 @@ import {resolveExample} from '../src/examples.js';
 test('offset T: solver chooses a centered tile and two opposite half-brick staggered tiles on four headings',()=>{
  const e=resolveExample('offset-t'),s=parseScore(e.text),cfg={...defaults,bpm:e.bpm};
  for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){
-   const a=P(-6,8),p=arrange(s,[a,P(a.x+dx*14,a.y+dy*14)],cfg);
+   const a=P(-6+dx,8+dy),p=arrange(s,[a,P(a.x+dx*14,a.y+dy*14)],cfg);
    assert.deepEqual(p.events.map(e=>e.d),[0,4,6]);assert.equal(p.segs.length,1);
    assert.ok(Math.abs((p.events[2].time-p.events[1].time)*1000-2000/19.4)<1e-9);
-   assert.deepEqual(pressedAt(p.events,6.001),[1,2,3]);
+   assert.deepEqual(pressedAt(p.events,6.001),[2,3]);
    const cross=dx?'y':'x',fwd=dx?'x':'y',t=p.tiles;
    assert.ok(t.every(isAlignedTile),'all placed bricks must align to half-brick step (TILE_STEP=2)');
    assert.equal(t[0][cross]+2,a[cross]);

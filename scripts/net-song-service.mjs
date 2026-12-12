@@ -1,17 +1,18 @@
 // Online hot song catalog search & SSRF-safe score fetch/conversion service.
-// Aggregates full-length Chinese/Anime/Game sheets (Sky1984), global MIDI (BitMidi),
-// and dual-staff MusicXML classics (MuseTrainer), converting Sky sheets on the fly to 2-track MIDI.
+// Local title snapshots keep browsing independent of external GitHub API quotas.
+// Scores stay upstream until selected. See scripts/score-catalogs.mjs for refresh and provenance.
 
 import {readFileSync} from 'node:fs';
+import {catalogs} from './score-catalogs.mjs';
 import {parseMidiBuffer} from '../src/song-import.js';
 
 // Offline title indexes (scripts/build-net-indexes.mjs): POP909 (MIT, 909 Chinese pop piano
 // arrangements with melody track + beat annotations) and the Nottingham folk set (melody + chords).
 const loadIndex=name=>{try{return JSON.parse(readFileSync(new URL('./data/'+name,import.meta.url),'utf8'))}catch{return []}};
 const POP909=loadIndex('pop909-index.json').map(x=>({source:'pop909',id:x.id,title:x.title+(x.artist?' · '+x.artist:''),category:'pop',
-  badge:'华语流行钢琴编配 · 主旋律+伴奏 · 节拍校准',meter:x.meter,key:''}));
+  badge:'华语流行钢琴编配 · 主旋律+伴奏 · 节拍校准',meter:x.meter}));
 const FOLK=loadIndex('nottingham-index.json').map(x=>({source:'folk',id:x.id,title:x.title,category:'folk',
-  badge:'英伦民谣 · 旋律+和弦'+(x.meter?' · '+x.meter:''),key:''}));
+  badge:'英伦民谣 · 旋律+和弦'+(x.meter?' · '+x.meter:'')}));
 const UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) StarTileStudio/1.0';
 const MAX_FETCH_BYTES=2*1024*1024;
 const MAJOR_OFFSETS=[0,2,4,5,7,9,11];
@@ -38,174 +39,192 @@ const CURATED_HOT=[
   {source:'bitmidi',id:'68140',title:'塞尔达传说主题曲 · Zelda Overworld',category:'global',badge:'游戏 MIDI · 5.2万播放 · 自动量化',plays:52025,hot:88.5}
 ];
 
-let skyCache={at:0,items:null,pending:null};
-let museCache={at:0,items:null,pending:null};
-const searchMemo=new Map();
-
-const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s_\-·.()（）【】[\]~{}#]+/g,'');
-
-function cleanSkyTitle(filePath){
-  const parts=filePath.split('/');
-  const raw=parts.at(-1).replace(/\.(txt|json)$/i,'');
-  const verMatch=/_~\{\[#v(\d+)\]}~_/i.exec(raw);
-  const title=raw.replace(/_~\{\[#v\d+\]}~_/gi,'').replace(/\s+/g,' ').trim();
-  const folder=parts[1]||'';
-  const folderLabel=folder==='Chinese'?'华语热曲':folder==='Japanese'?'日系动漫':folder==='Anime'?'动漫原声':folder==='Game'?'游戏原声':folder==='English'?'欧美流行':'精选乐谱';
-  return {title:title||raw,badge:folderLabel+(verMatch?' · v'+verMatch[1]+' 完整谱':' · 完整谱')};
+const LABELS={
+  pop909:'POP909',...Object.fromEntries(Object.entries(catalogs).map(([k,v])=>[k,v.label])),
+  folk:'Nottingham',bitmidi:'BitMidi',builtin:'内置精选'
+};
+const snapshot=loadIndex('score-catalogs.json');
+const unavailable=Object.keys(catalogs).filter(k=>!snapshot[k]?.files?.length);
+if(!POP909.length)unavailable.push('pop909');
+if(!FOLK.length)unavailable.push('folk');
+const norm=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const ALIASES=[
+  ['周杰伦','周杰倫','Jay Chou'],['林俊杰','林俊傑','JJ Lin'],['陈奕迅','陳奕迅','Eason Chan'],
+  ['肖邦','Chopin'],['巴赫','Bach'],['贝多芬','Beethoven'],['莫扎特','Mozart'],
+  ['德彪西','Debussy'],['舒伯特','Schubert'],['舒曼','Schumann'],['勃拉姆斯','Brahms'],
+  ['门德尔松','Mendelssohn'],['李斯特','Liszt'],['海顿','Haydn'],['柴可夫斯基','Tchaikovsky'],
+  ['夜曲','Nocturne'],['月光奏鸣曲','Moonlight Sonata'],['小星星','Twinkle Twinkle'],
+  ['龙猫','Totoro'],['千与千寻','Spirited Away'],['久石让','Joe Hisaishi'],['花海','Floral Sea'],
+  ['原神','Genshin'],['塞尔达','Zelda'],['星露谷','Stardew'],['马里奥','Mario'],
+  ['宝可梦','神奇宝贝','Pokemon'],['我的世界','Minecraft'],['传说之下','Undertale'],
+  ['最终幻想','Final Fantasy'],['空洞骑士','Hollow Knight'],['崩坏','Honkai']
+];
+const keywords=ALIASES.map(group=>group.map(norm));
+const gameNames=/原神|光遇|游戏原声|星露谷|塞尔达|马里奥|宝可梦|崩坏|星穹铁道|传说之下|我的世界|最终幻想|空洞骑士|明日方舟|英雄联盟|王者荣耀|绝区零|东方project|genshin|honkai|zelda|mario|pokemon|stardew|minecraft|undertale|finalfantasy|hollowknight|touhou|deltarune|kirby|animalcrossing|kingdomhearts|omori|arknights|leagueoflegends|skycotl/;
+const byId=new Map();
+const indexed=[];
+function add(item){
+  const identity=item.source+':'+item.id;
+  const existing=byId.get(identity);
+  if(existing)Object.assign(existing,item);
+  else byId.set(identity,{...item,sourceLabel:LABELS[item.source]});
 }
 
-async function fetchWithTimeout(url,ms=4800,headers={}){
-  const ctrl=new AbortController();
-  const timer=setTimeout(()=>ctrl.abort(),ms);
-  try{
-    return await fetch(url,{signal:ctrl.signal,headers:{'User-Agent':UA,...headers}});
-  }finally{clearTimeout(timer)}
+function cleanSkyTitle(path){
+  const raw=path.split('/').at(-1).replace(/\.(txt|json)$/i,'');
+  const pattern=/_~\{\[#v(\d+)\]}~_/i;
+  const version=raw.match(pattern)?.[1],duration=path.match(/^Songs\/!(\d+-\d+)s\//)?.[1];
+  const title=raw.replace(pattern,'').replace(/\s+/g,' ').trim()||raw;
+  const badge=[duration?duration+' 秒短谱':'SkyStudio 转 MIDI',version?'v'+version:''].filter(Boolean).join(' · ');
+  return {title,badge};
 }
 
-async function getSkyIndex(){
-  const now=Date.now();
-  if(skyCache.items&&now-skyCache.at<30*60_000)return skyCache.items;
-  if(skyCache.pending)return skyCache.pending;
-  skyCache.pending=(async()=>{
+function catalogEntry(source,[id,size]){
+  const base={source,id,size};
+  if(catalogs[source].sky){
+    const {title,badge}=cleanSkyTitle(id);
+    const category=id.includes('/Chinese/')||/\p{Script=Han}/u.test(title)?'cn':'global';
+    return {...base,title,badge,category};
+  }
+  const parts=id.replace(/\.(mxl|xml|musicxml)$/i,'').replaceAll('_',' ').split('/');
+  if(source==='musetrainer')return {...base,title:parts[0],badge:'钢琴谱 · MXL',category:'piano'};
+  // OpenScore path: composer/collection/song/catalogue number. music21: composer/work[/movement].
+  const title=source==='openscore'?[parts.at(-2),parts[0],...parts.slice(1,-2)].filter(s=>s.trim()).join(' · '):parts.join(' · ');
+  return {...base,title,badge:source==='openscore'?'艺术歌曲 · 第一声部':'古典乐 · 第一声部',category:'classical',melodyOnly:true};
+}
+
+for(const row of [...POP909,...FOLK])add(row);
+for(const source of Object.keys(catalogs)){
+  for(const entry of snapshot[source]?.files||[])add(catalogEntry(source,entry));
+}
+for(const row of CURATED_HOT)add(row);
+for(const item of byId.values()){
+  // Only index the filename, never generic path segments such as Songs/Chinese/.
+  const title=norm(item.title),key=norm(item.id.split('/').at(-1).replace(/\.(txt|json|mxl|musicxml|xml)$/i,''));
+  const aliases=keywords.filter(group=>group.some(name=>title.includes(name))).flat();
+  indexed.push({item,title,key,aliases,game:gameNames.test(title),shortTitle:norm(item.title.split(' · ')[0])});
+}
+
+function fetchWithTimeout(url,ms=4800,headers={}){
+  // Keep the deadline active while reading the body, not just up to response headers.
+  return fetch(url,{signal:AbortSignal.timeout(ms),redirect:'error',headers:{'User-Agent':UA,...headers}});
+}
+
+const bitCache=new Map();
+const BIT_SIZE=15;
+function bitQuery(q){
+  // BitMidi treats whitespace as OR. Quoting a phrase switches to an exact phrase
+  // search, e.g. "Floral Sea" must not bring in every song containing "Sea".
+  const alias=ALIASES.find(group=>group.some(s=>norm(s)===norm(q)))?.at(-1);
+  const words=(/\p{Script=Han}/u.test(q)?alias||'':q).replaceAll('"','').trim().split(/\s+/);
+  return words.length>1?'"'+words.join(' ')+'"':words[0];
+}
+async function bitPage(query,page){
+  const key=JSON.stringify([query.toLowerCase(),page]);
+  const cached=bitCache.get(key);
+  if(cached&&cached.expires>Date.now())return cached.promise;
+  const promise=(async()=>{
+    const url='https://bitmidi.com/api/midi/search?q='+encodeURIComponent(query)+'&page='+page;
+    const response=await fetchWithTimeout(url,3200,{Accept:'application/json'});
+    if(!response.ok)throw Error('BitMidi '+response.status);
+    const {result}=JSON.parse(new TextDecoder().decode(await readBoundedBytes(response)));
+    if(!Array.isArray(result?.results))throw Error('BitMidi 数据格式异常');
+    const raw=result.results.filter(x=>/^\d{1,10}$/.test(x?.id)).map(x=>({
+      source:'bitmidi',sourceLabel:LABELS.bitmidi,id:String(x.id),category:'global',
+      title:String(x.name||x.slug||'MIDI').replace(/\.mid$/i,'').replaceAll('_',' ').trim(),
+      badge:'多轨 MIDI · 自动提取主旋律',plays:Number(x.plays)||0
+    }));
+    // The public search API exposes only pageTotal pages, even if total is larger.
+    const total=Math.min(Number(result.total)||raw.length,(Number(result.pageTotal)||1)*BIT_SIZE,150);
+    const words=query.replaceAll('"','').split(/\s+/).map(norm);
+    const unique=new Map(raw.filter(item=>words.every(t=>norm(item.title).includes(t))).map(item=>[item.id,item]));
+    const items=[...unique.values()];
+    return {items,total,filtered:items.length!==result.results.length};
+  })();
+  if(bitCache.size>=100)bitCache.delete(bitCache.keys().next().value);
+  bitCache.set(key,{promise,expires:Date.now()+300_000});
+  try{return await promise}catch(err){bitCache.delete(key);throw err}
+}
+
+function matchesCategory({item,game},cat){
+  if(cat==='all'||cat===item.category)return true;
+  if(cat==='cn')return item.category==='pop';
+  if(cat==='game')return game;
+  return false;
+}
+function searchRank({item,title,key,aliases,shortTitle},tokens,needle){
+  if(!tokens.every(t=>title.includes(t)||key.includes(t)||aliases.some(a=>a.includes(t))))return -1;
+  let score=item.hot||0;
+  if(item.badge.includes('秒短谱'))score-=150;
+  if(needle){
+    if(title===needle||shortTitle===needle)score+=1000;
+    else if(title.startsWith(needle))score+=700;
+    else if(title.includes(needle))score+=450;
+    else if(tokens.every(t=>title.includes(t)))score+=300;
+    score+=Math.min(60,Math.round((item.size||0)/2500))-Math.min(60,title.length);
+    if(item.source==='pop909')score+=70;
+  }
+  return 500+score;
+}
+
+export async function searchNetSongs(query='',category='all',options={}){
+  const q=String(query||'').trim().slice(0,150);
+  const cat=['all','cn','pop','global','piano','folk','classical','game'].includes(category)?category:'all';
+  const source=Object.hasOwn(LABELS,options.source)?options.source:'all';
+  const page=Math.min(100000,Math.max(1,Math.trunc(Number(options.page))||1));
+  const pageSize=Math.min(60,Math.max(1,Math.trunc(Number(options.pageSize))||24));
+  const offset=(page-1)*pageSize;
+  const needle=norm(q),tokens=q.split(/\s+/).map(norm).filter(Boolean);
+  const warnings=unavailable.map(k=>LABELS[k]+' 题名索引不可用');
+  const counts=Object.fromEntries(Object.keys(LABELS).map(k=>[k,0]));
+  // English aliases make game and classical repertoire searchable by Chinese name.
+  // Do not send arbitrary Chinese phrases to BitMidi, which has no Chinese index.
+  const remoteQuery=bitQuery(q);
+  const live=needle&&remoteQuery&&['all','global','game'].includes(cat)&&
+    (cat!=='game'||gameNames.test(needle))&&(source==='all'||source==='bitmidi');
+  const ranked=[];
+  for(const row of indexed){
+    if(!matchesCategory(row,cat))continue;
+    const score=searchRank(row,tokens,needle);
+    if(score<0)continue;
+    counts[row.item.source]++;
+    if(source==='all'||source===row.item.source)ranked.push({item:row.item,score});
+  }
+  ranked.sort((a,b)=>b.score-a.score);
+  const matches=ranked.map(x=>x.item);
+  let total=matches.length,results=matches.slice(offset,offset+pageSize);
+  if(live){
     try{
-      const r=await fetchWithTimeout('https://api.github.com/repos/Ai-Vonie/Sky1984-Sheets-Collection/git/trees/master?recursive=1',5500,{'Accept':'application/vnd.github+json'});
-      if(!r.ok)throw Error('github tree '+r.status);
-      const data=await r.json();
-      const items=[];
-      for(const node of (data.tree||[])){
-        if(node.type!=='blob'||!node.path.startsWith('Songs/')||node.path.includes('/!'))continue;
-        if((node.size||0)<1500||!/\.(txt|json)$/i.test(node.path))continue;
-        const {title,badge}=cleanSkyTitle(node.path);
-        items.push({source:'sky',id:node.path,title,key:norm(title+' '+node.path),category:'cn',badge,size:node.size||0});
+      const first=await bitPage(remoteQuery,0);
+      if(first.total){
+        // Keep local results in a stable order. Only fetch remote pages visible on this page.
+        const local=matches.filter(x=>x.source!=='bitmidi');
+        const start=Math.max(0,offset-local.length),end=Math.min(first.total,offset+pageSize-local.length);
+        const requests=[];
+        for(let i=Math.floor(start/BIT_SIZE);i*BIT_SIZE<end;i++)requests.push(bitPage(remoteQuery,i));
+        const pages=await Promise.all(requests);
+        const remote=pages.flatMap(p=>p.items).slice(start%BIT_SIZE,start%BIT_SIZE+Math.max(0,end-start));
+        if(first.filtered||pages.some(p=>p.filtered)||new Set(remote.map(x=>x.id)).size<remote.length){
+          // A provider can return fuzzy matches/duplicates. Inspect the remaining
+          // accessible pages only in this case to keep filtered counts accurate.
+          const all=await Promise.all(Array.from({length:Math.ceil(first.total/BIT_SIZE)},(_,i)=>bitPage(remoteQuery,i)));
+          first.filtered=true;
+          const valid=[...new Map(all.flatMap(p=>p.items).map(item=>[item.id,item])).values()];
+          counts.bitmidi=valid.length;
+          total=local.length+valid.length;
+          results=local.concat(valid).slice(offset,offset+pageSize);
+        }else{
+          counts.bitmidi=first.total;
+          total=local.length+first.total;
+          results=[...local.slice(offset,offset+pageSize),...remote];
+        }
       }
-      if(items.length){skyCache={at:Date.now(),items,pending:null};return items}
-    }catch{}
-    skyCache.pending=null;
-    return skyCache.items||CURATED_HOT.filter(x=>x.source==='sky').map(x=>({...x,key:norm(x.title+' '+x.id)}));
-  })();
-  return skyCache.pending;
-}
-
-async function getMuseIndex(){
-  const now=Date.now();
-  if(museCache.items&&now-museCache.at<60*60_000)return museCache.items;
-  if(museCache.pending)return museCache.pending;
-  museCache.pending=(async()=>{
-    try{
-      const r=await fetchWithTimeout('https://api.github.com/repos/musetrainer/library/contents/scores',4500,{'Accept':'application/vnd.github+json'});
-      if(!r.ok)throw Error('muse '+r.status);
-      const arr=await r.json();
-      const items=(Array.isArray(arr)?arr:[])
-        .filter(x=>x.name&&/\.mxl$/i.test(x.name))
-        .map(x=>{
-          const title=x.name.replace(/\.mxl$/i,'').replace(/_/g,' ');
-          return {source:'musetrainer',id:x.name,title,key:norm(title),category:'piano',badge:'双谱表钢琴 · 完整 MXL',size:x.size||0};
-        });
-      if(items.length){museCache={at:Date.now(),items,pending:null};return items}
-    }catch{}
-    museCache.pending=null;
-    return museCache.items||CURATED_HOT.filter(x=>x.source==='musetrainer').map(x=>({...x,key:norm(x.title+' '+x.id)}));
-  })();
-  return museCache.pending;
-}
-
-async function searchBitMidi(query){
-  if(!query)return [];
-  try{
-    const r=await fetchWithTimeout('https://bitmidi.com/api/midi/search?q='+encodeURIComponent(query)+'&page=0',4200,{'Accept':'application/json'});
-    if(!r.ok)return [];
-    const data=await r.json();
-    const list=data?.result?.results||[];
-    return list.slice(0,14).map(item=>{
-      const rawName=String(item.name||item.slug||'MIDI').replace(/\.mid$/i,'').replace(/_/g,' ').trim();
-      const plays=Number(item.plays||0),views=Number(item.views||0);
-      const pop=plays>=1000?(plays/1000).toFixed(1)+'k 播放':views?views+' 浏览':'完整 MIDI';
-      return {
-        source:'bitmidi',
-        id:String(item.id),
-        title:rawName,
-        category:'global',
-        badge:'多轨编曲 MIDI · 自动提取主旋律 · '+pop,
-        plays
-      };
-    });
-  }catch{return []}
-}
-
-export async function searchNetSongs(query='',category='all'){
-  const q=String(query||'').trim();
-  const cat=['all','cn','pop','global','piano','folk'].includes(category)?category:'all';
-  if(!q){
-    const base=cat==='all'?CURATED_HOT:CURATED_HOT.filter(x=>x.category===cat);
-    return {query:'',category:cat,results:base,curated:true};
+    }catch{
+      warnings.push('BitMidi 暂不可用，已保留本地索引结果');
+    }
   }
-  const memoKey=cat+'::'+q.toLowerCase();
-  const cached=searchMemo.get(memoKey);
-  if(cached&&Date.now()-cached.at<5*60_000)return cached.data;
-
-  const qNorm=norm(q);
-  const tokens=q.toLowerCase().split(/\s+/).map(norm).filter(Boolean);
-  const matchScore=(item)=>{
-    const k=item.key||norm(item.title);
-    if(!tokens.every(t=>k.includes(t)))return -1;
-    let sc=0;
-    if(k===qNorm)sc+=200;
-    else if(k.startsWith(qNorm))sc+=120;
-    else if(k.includes(qNorm))sc+=70;
-    sc+=Math.min(45,Math.round((item.size||0)/2500));
-    sc-=Math.min(30,Math.max(0,item.title.length-q.length));
-    return sc;
-  };
-
-  const localMatch=(list,limit)=>list.map(item=>{item.key||=norm(item.title+' '+item.id);return {item,sc:matchScore(item)}})
-    .filter(x=>x.sc>=0).sort((a,b)=>b.sc-a.sc).slice(0,limit)
-    .map(({item})=>({source:item.source,id:item.id,title:item.title,category:item.category,badge:item.badge}));
-  const popMatches=(cat==='all'||cat==='cn'||cat==='pop')?localMatch(POP909,12):[];
-  const folkMatches=(cat==='all'||cat==='folk')?localMatch(FOLK,10):[];
-  const tasks=[
-    (cat==='all'||cat==='cn')?getSkyIndex():Promise.resolve([]),
-    (cat==='all'||cat==='global')?searchBitMidi(q):Promise.resolve([]),
-    (cat==='all'||cat==='piano')?getMuseIndex():Promise.resolve([])
-  ];
-  const [skyList,bitList,museList]=await Promise.all(tasks);
-
-  const skyMatches=skyList
-    .map(item=>({item,sc:matchScore(item)}))
-    .filter(x=>x.sc>=0)
-    .sort((a,b)=>b.sc-a.sc||(b.item.size||0)-(a.item.size||0))
-    .slice(0,18)
-    .map(({item})=>({source:item.source,id:item.id,title:item.title,category:item.category,badge:item.badge,size:item.size}));
-
-  const museMatches=museList
-    .map(item=>({item,sc:matchScore(item)}))
-    .filter(x=>x.sc>=0)
-    .sort((a,b)=>b.sc-a.sc)
-    .slice(0,10)
-    .map(({item})=>({source:item.source,id:item.id,title:item.title,category:item.category,badge:item.badge}));
-
-  // Also check curated hot items so Chinese aliases like "龙猫" / "月光" / "塞尔达" match even on English sources
-  const curatedMatches=CURATED_HOT
-    .filter(x=>(cat==='all'||x.category===cat)&&tokens.every(t=>norm(x.title+' '+x.id).includes(t)));
-
-  // Clean notated sources first (Sky sheets are gridded, MuseTrainer is engraved piano);
-  // BitMidi files are multi-instrument band arrangements and go last.
-  const merged=[],seen=new Set();
-  const push=x=>{const k=x.source+':'+x.id;if(!seen.has(k)){seen.add(k);merged.push(x)}};
-  for(const x of curatedMatches)push(x);
-  // POP909 first: notated melody track + piano accompaniment, beat-calibrated.
-  for(const x of popMatches)push(x);
-  const maxLen=Math.max(skyMatches.length,museMatches.length);
-  for(let i=0;i<maxLen&&merged.length<28;i++){
-    if(i<skyMatches.length)push(skyMatches[i]);
-    if(i<museMatches.length)push(museMatches[i]);
-  }
-  for(const x of folkMatches){if(merged.length>=36)break;push(x)}
-  for(const x of bitList){if(merged.length>=40)break;push(x)}
-
-  const data={query:q,category:cat,results:merged,curated:false};
-  if(searchMemo.size>120)searchMemo.clear();
-  searchMemo.set(memoKey,{at:Date.now(),data});
-  return data;
+  const sources=Object.entries(LABELS).map(([id,label])=>({id,label,count:counts[id]}));
+  return {query:q,category:cat,source,page,pageSize,total,hasMore:offset+pageSize<total,sources,warnings,results,curated:!q};
 }
 
 function writeVarLen(v){
@@ -482,17 +501,29 @@ export async function fetchNetSong(source,id){
     const {midi,title,bpm,noteCount}=skySheetToMidi(raw);
     return {bytes:midi,ext:'mid',mime:'audio/midi',fileName:title+'.mid',title,meta:{bpm,noteCount,source:'builtin'}};
   }
-  if(source==='sky'){
-    const path=String(id||'');
-    if(!/^Songs\/[^\\]+?\.(?:txt|json)$/i.test(path)||path.includes('..'))throw Error('无效的曲库路径');
-    const url='https://raw.githubusercontent.com/Ai-Vonie/Sky1984-Sheets-Collection/master/'+path.split('/').map(encodeURIComponent).join('/');
-    const res=await fetchWithTimeout(url,8000);
-    if(!res.ok)throw Error('远程曲库读取失败（'+res.status+'）');
-    const raw=await readBoundedBytes(res);
-    const {midi,title,bpm,noteCount}=skySheetToMidi(raw);
-    const fallbackTitle=cleanSkyTitle(path).title;
-    const cleanName=(title&&title!=='Unnamed'?title:fallbackTitle).replace(/[^\p{L}\p{N}\s·\-_()（）]/gu,'').trim()||'在线曲目';
-    return {bytes:midi,ext:'mid',mime:'audio/midi',fileName:cleanName+'.mid',title:cleanName,meta:{bpm,noteCount,source:'sky'}};
+  if(Object.hasOwn(catalogs,source)){
+    const entry=byId.get(source+':'+id);
+    const {prefix,repo,sky}=catalogs[source];
+    if(!entry||entry.source!==source)throw Error('未收录的曲谱编号');
+    const revision=snapshot[source]?.sha||'HEAD';
+    const path=(prefix+entry.id).split('/').map(encodeURIComponent).join('/');
+    const url='https://raw.githubusercontent.com/'+repo+'/'+revision+'/'+path;
+    const res=await fetchWithTimeout(url,10000);
+    if(!res.ok)throw Error(LABELS[source]+' 曲谱读取失败（'+res.status+'）');
+    const bytes=await readBoundedBytes(res);
+    const title=entry.title;
+    if(sky){
+      const {midi,bpm,noteCount}=skySheetToMidi(bytes);
+      return {bytes:midi,ext:'mid',mime:'audio/midi',fileName:title+'.mid',title,meta:{bpm,noteCount,source}};
+    }
+    const zipped=/\.mxl$/i.test(entry.id);
+    if(zipped){
+      if(bytes.length<16||bytes[0]!==0x50||bytes[1]!==0x4b)throw Error('远程文件不是有效 MXL 压缩谱');
+    }else if(!new TextDecoder().decode(bytes.subarray(0,2048)).includes('<score-partwise')){
+      throw Error('远程文件不是有效 MusicXML 曲谱');
+    }
+    const ext=zipped?'mxl':'musicxml',mime=zipped?'application/vnd.recordare.musicxml':'application/xml';
+    return {bytes,ext,mime,fileName:title+'.'+ext,title,meta:{source,melodyOnly:!!entry.melodyOnly}};
   }
   if(source==='bitmidi'){
     const numId=String(id||'').trim();
@@ -503,21 +534,11 @@ export async function fetchNetSong(source,id){
     if(bytes.length<18||String.fromCharCode(bytes[0],bytes[1],bytes[2],bytes[3])!=='MThd')throw Error('远程文件不是有效 MIDI');
     return {bytes,ext:'mid',mime:'audio/midi',fileName:'bitmidi-'+numId+'.mid',title:'MIDI #'+numId,meta:{source:'bitmidi'}};
   }
-  if(source==='musetrainer'){
-    const file=String(id||'').trim();
-    if(!/^[\w.\-()]+\.mxl$/i.test(file)||file.includes('..'))throw Error('无效的钢琴谱文件名');
-    const res=await fetchWithTimeout('https://musetrainer.github.io/library/scores/'+encodeURIComponent(file),8000);
-    if(!res.ok)throw Error('钢琴谱下载失败（'+res.status+'）');
-    const bytes=await readBoundedBytes(res);
-    if(bytes.length<16||bytes[0]!==0x50||bytes[1]!==0x4b)throw Error('远程文件不是有效 MXL 压缩谱');
-    const title=file.replace(/\.mxl$/i,'').replace(/_/g,' ');
-    return {bytes,ext:'mxl',mime:'application/vnd.recordare.musicxml',fileName:file,title,meta:{source:'musetrainer'}};
-  }
   if(source==='url'){
     let parsed;
     try{parsed=new URL(String(id||'').trim())}catch{throw Error('请输入完整的 https:// 曲谱链接')}
     if(parsed.protocol!=='https:'||isBlockedHost(parsed.hostname))throw Error('仅支持公开 HTTPS 曲谱直链');
-    const res=await fetchWithTimeout(parsed.href,8000,{redirect:'error'});
+    const res=await fetchWithTimeout(parsed.href,8000);
     if(!res.ok)throw Error('直链下载失败（'+res.status+'）');
     const bytes=await readBoundedBytes(res);
     const head4=String.fromCharCode(bytes[0]||0,bytes[1]||0,bytes[2]||0,bytes[3]||0);

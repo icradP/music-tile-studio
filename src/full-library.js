@@ -15,7 +15,8 @@ export async function readSavedScores(){
 export async function saveScoreFile(file,document,workId=null,rawHash=null){
  const hash=rawHash??Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');
  const content=JSON.stringify([document.provenance?.conversion?'derived':'source',document.provenance?.derivedFrom,document.provenance?.conversion,document.provenance?.backingMode,document.tileTranspose||0,document.labels||null,document.bpm,document.beats,document.measures.map(m=>[m.beat,m.end,m.label]),document.playOrder,document.notes.map(n=>[n.hand,n.voice,n.midi,n.beat,n.length])]);
- const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(content))),v=>v.toString(16).padStart(2,'0')).join('');
+ const identity=(document.tileSpeed?content+'@'+document.tileSpeed:content)+(document.provenance?.transposeMode==='interval'?'@interval':'');
+ const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(identity))),v=>v.toString(16).padStart(2,'0')).join('');
  const name=file.name.replace(/\.(musicxml|mxl|xml|midi?|json|txt)$/i,'')||document.title;
  const item={id:'local-'+fingerprint,fileHash:hash,name,workId,fileName:file.name,pianoDocument:document,imported:true,completeFile:true,tag:'本机整份 · '+document.measures.length+' 小节',
   description:file.name+' · '+document.notes.length+' 个原谱音',bpm:Math.round(Math.max(20,Math.min(400,document.bpm||97))*10)/10,text:'',compact:true};

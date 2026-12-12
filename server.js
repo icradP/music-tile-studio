@@ -4,7 +4,7 @@ import {createReadStream} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {searchNetSongs,fetchNetSong} from './scripts/net-song-service.mjs';
 const root=new URL('./',import.meta.url),port=Number(process.env.PORT||4173);
-const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',wasm:'application/wasm',css:'text/css; charset=utf-8',svg:'image/svg+xml',jpg:'image/jpeg',mp4:'video/mp4',wav:'audio/wav',json:'application/json; charset=utf-8'};
+const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',wasm:'application/wasm',css:'text/css; charset=utf-8',svg:'image/svg+xml',png:'image/png',webmanifest:'application/manifest+json',jpg:'image/jpeg',mp4:'video/mp4',wav:'audio/wav',json:'application/json; charset=utf-8'};
 const server=http.createServer(async(req,res)=>{
  try{
   const parsedUrl=new URL(req.url,'http://localhost');
@@ -16,7 +16,11 @@ const server=http.createServer(async(req,res)=>{
   }
   if(p==='/api/net-songs/search'){
    const q=parsedUrl.searchParams.get('q')||'',cat=parsedUrl.searchParams.get('cat')||'all';
-   const data=await searchNetSongs(q,cat);
+   const params=parsedUrl.searchParams;
+   const data=await searchNetSongs(q,cat,{
+     page:Number(params.get('page')||1),pageSize:Number(params.get('pageSize')||24),
+     source:params.get('source')||'all'
+   });
    const body=JSON.stringify(data);
    res.writeHead(200,{'Content-Type':types.json,'Cache-Control':'no-store','Content-Length':Buffer.byteLength(body)});
    return res.end(req.method==='HEAD'?undefined:body);
@@ -50,7 +54,7 @@ const server=http.createServer(async(req,res)=>{
     res.end(req.method==='HEAD'?undefined:buf);return;
   }
   if(p==='/')p='/index.html';
-  if(!/^\/(index\.html|src\/[\w-]+\.(js|svg|css)|vendor\/highs\.(mjs|wasm)|assets\/(original-review\.mp4|onsets\.jpg|C4-C5\.wav|tile-[CDEF]4\.wav)|scores\/haruhikage\.json)$/.test(p))throw Error();
+  if(!/^\/(index\.html|editor\.webmanifest|src\/[\w-]+\.(js|svg|css)|vendor\/highs\.(mjs|wasm)|assets\/(editor-(?:64|192|512)\.png|original-review\.mp4|onsets\.jpg|C4-C5\.wav|tile-(?:[CDEFGAB]4|C5)\.wav)|scores\/haruhikage\.json)$/.test(p))throw Error();
   if(p==='/index.html'){
    const rawPrefix=String(req.headers['x-forwarded-prefix']||'').trim().replace(/\/+$/,'');
    if(/^\/[\w/-]+$/.test(rawPrefix)){
@@ -80,4 +84,4 @@ const server=http.createServer(async(req,res)=>{
  }catch{res.writeHead(404);res.end('Not found')}
 });
 server.on('error',err=>{console.error(err.code==='EADDRINUSE'?'端口已占用，可用 PORT=4174 npm start 更换端口。':err.message);process.exit(1)});
-server.listen(port,'127.0.0.1',()=>console.log('音乐地砖编排器  http://127.0.0.1:'+server.address().port));
+server.listen(port,'127.0.0.1',()=>console.log('星布谷地音乐地砖编排编辑器  http://127.0.0.1:'+server.address().port));

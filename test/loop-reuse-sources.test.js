@@ -1,11 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,RUN_SPEED,WALK_SPEED,segments,simulate,routeLength} from '../src/model.js';
+import {defaults,RUN_SPEED,WALK_SPEED,segments,simulate,routeLength,parseScore} from '../src/model.js';
+import {constructionData} from '../src/plan-export.js';
+import {replayControls} from '../src/controls.js';
 import {autoPlanRoute} from '../src/auto-route.js';
 import {timingAudit} from '../src/timing.js';
 import {resolveExample,exampleScore} from '../src/examples.js';
 import {chooseGridTempo,snapScoreToGrid} from '../src/rhythm-grid.js';
 import {searchNetSongs} from '../scripts/net-song-service.mjs';
+
+test('跑步按乐句选择空地折返、正中单砖掉头、日字共线或田字四环',()=>{
+  const cfg={...defaults,bpm:97};
+  for(const [phrase,shape,tiles,turns,singles] of [
+    ['12344321','折返',4,1,0],
+    ['1234321','折返',4,1,1],
+    ['12345674','日字',7,7,0],
+    ['1234567457631423','田字',12,15,0]
+  ]){
+    const score=parseScore('0*2/3 '+[...phrase].map((n,i)=>n+(i===phrase.length-1?'*4/3':'*2')).join(' '));
+    const result=autoPlanRoute(score,cfg,{strategy:'reuse'});
+    const data=constructionData(phrase,score,cfg,result);
+    assert.equal(data.solverStatus,'feasible');
+    assert.ok(result.name.includes(shape),result.name);
+    assert.equal(data.stats.tiles,tiles);
+    assert.equal(data.stats.turns,turns);
+    assert.equal(data.turnClearance.alignedTurns,singles);
+    assert.equal(data.turnClearance.emptyTurns,turns-singles);
+    assert.ok(result.plan.segs.every(s=>s.len>=8));
+    const played=replayControls(data.path[0],data.segments,data.tiles,cfg);
+    assert.deepEqual(played.events.map(e=>e.pitch+1),[...phrase].map(Number));
+    assert.ok(played.events.every((e,i)=>e.d===8+24*i));
+  }
+});
+
+test('共享边的音高对不上时不会强行共用砖',()=>{
+  const cfg={...defaults,bpm:97},s=parseScore('0*2/3 1*2 2*2 3*2 4*2 5*2 6*2 7*2 5*4/3');
+  const r=autoPlanRoute(s,cfg,{strategy:'reuse'});
+  assert.ok(r.feasible);
+  assert.equal(r.handStats.blockedTurns,0);
+  assert.deepEqual(r.plan.events.map(e=>e.pitch+1),[1,2,3,4,5,6,7,5]);
+});
 
 test('省砖复用 picks the 日字 interlocking loops for 小星星 (ABBA): straight-through hub, exact timing',()=>{
   const ex=resolveExample('twinkle'),base=exampleScore(ex,ex.text,ex.bpm);

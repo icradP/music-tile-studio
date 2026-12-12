@@ -1,16 +1,21 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f5f0e2"><title>星砖</title><link rel="icon" href="./src/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="./src/style.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f5f0e2"><title>星布谷地音乐地砖编排编辑器</title>
+<link rel="icon" href="./assets/editor-64.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="./assets/editor-192.png">
+<link rel="manifest" href="./editor.webmanifest">
+<link rel="stylesheet" href="./src/style.css"></head>
 <body data-page="1">
 <div class="sky-decor" aria-hidden="true"><span class="cloud c1"></span><span class="cloud c2"></span></div>
 
 <header><div class="wrap bar">
-  <a class="brand" href="./" aria-label="星砖"><span id="brand"></span><b>星砖</b></a>
+  <a class="brand" href="./" aria-label="星布谷地音乐地砖编排编辑器"><img src="./assets/editor-64.png" width="40" height="40" alt=""><b>星布谷地<span>音乐地砖编排编辑器</span></b></a>
   <nav class="page-tabs" aria-label="流程切换">
     <button type="button" data-goto="1" class="active"><em>1</em>导入简谱</button>
     <button type="button" data-goto="2"><em>2</em>路线策略</button>
     <button type="button" data-goto="3"><em>3</em>预览微调</button>
   </nav>
   <div class="top-actions">
+    <button id="open-sheetsage" class="pill-btn" type="button">音频扒谱</button>
     <button id="open-review" class="pill-btn ghost" type="button"><span>原片</span></button>
     <button id="open-projects" class="pill-btn" type="button"><i data-i="folder"></i><span>工程</span></button>
     <button id="examples" class="pill-btn" type="button"><i data-i="book"></i><span>完整示例</span></button>
@@ -61,17 +66,36 @@
     <div class="panel-bar">
       <div class="panel-title">
         <h2>曲目导入与试听</h2>
-        <span id="clip-meta" class="meta-pill">支持音频 / MIDI / TXT / MusicXML</span>
+        <span id="clip-meta" class="meta-pill">支持音频 / MIDI / TXT / MusicXML / 星砖包</span>
       </div>
       <div class="bar-btns">
         <button id="play-clip" class="secondary" type="button"><i data-i="sound"></i><span>试听选段</span></button>
         <button id="import" class="secondary" type="button"><i data-i="upload"></i><span>导入与裁剪</span></button>
-        <input id="file" type="file" accept=".musicxml,.xml,.mxl,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm,.mid,.midi,.txt,audio/*,text/plain" hidden>
+        <input id="file" type="file" accept=".musicxml,.xml,.mxl,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm,.mid,.midi,.txt,.json,audio/*,text/plain" hidden>
+        <button id="import-audio" class="secondary" type="button"><i data-i="upload"></i><span>音频编配</span></button>
         <button id="import-whole" class="primary" type="button"><i data-i="upload"></i><span>导入整份乐谱</span></button>
-        <input id="whole-file" type="file" accept=".musicxml,.xml,.mxl,.mid,.midi,.txt" hidden>
+        <input id="whole-file" type="file" accept=".musicxml,.xml,.mxl,.mid,.midi,.txt,.json" hidden>
       </div>
     </div>
 
+    <div class="inline-full-bar" id="transpose-panel">
+      <strong>通用八音移调</strong>
+      <label class="select-pill compact-pill"><span class="pill-prefix">算法</span>
+        <select id="transpose-mode">
+          <option value="interval" selected>音程优先 · 整句移八度 + YuE2 局部改编</option>
+          <option value="protect">程序 · 保主旋律</option>
+          <option value="yue2_down">YuE2 整段降调 · 锁定走向</option>
+          <option value="yue2">程序 + YuE2 局部复核</option>
+          <option value="classic">原程序 · 轮廓优先</option>
+        </select>
+      </label>
+      <button class="chip-action strong" type="button" id="transpose-selection">移调并另存八音谱</button>
+      <a class="chip-action strong" id="transpose-strict" hidden>保轮廓 MIDI</a>
+      <a class="chip-action" id="transpose-uniform" hidden>等距移调 MIDI</a>
+      <a class="chip-action strong" id="transpose-open" target="_blank" rel="noopener" hidden>打开八音谱试听</a>
+      <a class="chip-action" id="transpose-download" hidden>下载星砖包</a>
+      <span class="muted-note" id="transpose-status" role="status">按当前选段自动选调，主旋律优先，重新编配伴奏。</span>
+    </div>
     <div id="full-panel" class="inline-full-bar" hidden>
       <label class="select-pill compact-pill"><span class="pill-prefix">小节片段</span><select id="bar-range"></select></label>
       <button id="relax-tempo" class="chip-action" type="button">72 BPM</button>
@@ -412,6 +436,7 @@
           <label class="select-pill full-pill"><span class="pill-prefix">方案取舍</span><select id="plan-tradeoff"><option value="timing">先比两轨起音精度</option><option value="route">先比路线与复用</option></select></label>
         </div>
 
+        <p id="running-turn-rule" class="muted-note" hidden>跑步优先空弯，弯点前后各 1 小格内只允许正对单砖。选「省砖复用」可自动比较原路折返、日字双环和田字四环。</p>
         <form id="hand-controls">
           <div class="auto-foot-row">
             <button id="regen-auto" type="button" class="primary full-btn">生成完整路径</button>
@@ -505,7 +530,7 @@
 
       <details id="assumptions" class="cozy-drawer">
         <summary><span>压板触发规则</span><i data-i="down"></i></summary>
-        <p class="muted-note">人物和砖面都固定为 4×4 小格，地砖只能按半砖（2 小格）步进对齐或对半错位摆放。身体压进砖面才响，只贴边、碰角或从边上擦过都不响。沿两块砖的接缝跑，身体同时覆盖两侧就能合奏。停留或转身不会补响，完全离开后再进可重响。</p>
+        <p class="muted-note">人物占 2×2 小格，面积是 4×4 地砖的四分之一。地砖只能按半砖（2 小格）步进对齐或对半错位摆放。身体压进砖面才响，只贴边、碰角或从边上擦过都不响。沿两块砖的接缝跑，身体同时覆盖两侧就能合奏。停在砖上或原地转身会延音，完全离开后收音，再踩才会重新起音。</p>
       </details>
     </section>
 
@@ -531,8 +556,8 @@
     </div>
 
     <div id="stage">
-      <canvas id="map" aria-label="星砖地形图，1地形格对应1块星砖与1个人物身位"></canvas>
-      <div class="map-tag"><b></b> 人和砖均为 4×4 小格 · 半砖步进 · 压进砖面才响</div>
+      <canvas id="map" aria-label="星砖地形图，每块地砖 4×4 小格，人物 2×2 小格"></canvas>
+      <div class="map-tag"><b></b> 人物 2×2 · 地砖 4×4 · 半砖步进</div>
       <div class="map-tools">
         <button id="edit" type="button" title="涂选区域" aria-label="编辑限定区域"><i data-i="pencil"></i></button>
         <button id="undo" type="button" title="撤销" aria-label="撤销上次编辑"><i data-i="undo"></i></button>
@@ -564,9 +589,25 @@
   <!-- 第 3 页下方：模拟播放、单砖试音与微调施工表 -->
   <section id="panel-p3-bottom" class="p3-stack">
     <div class="card sim-card">
+      <div class="stop-strip" id="stop-strip" hidden>
+        <strong id="stop-title"></strong>
+        <a id="eight-switch" target="_blank" rel="noopener" hidden></a>
+        <label><input id="auto-stops" type="checkbox"> 自动停步延音</label>
+        <span id="stop-summary"></span>
+        <button type="button" class="chip-action" id="show-stops">查看停步表</button>
+        <div id="eight-audition" hidden>
+          <div class="eight-head">
+            <span id="eight-stats"></span>
+            <select id="eight-phrase" aria-label="对比乐句"></select>
+          </div>
+          <div class="eight-line"><button id="eight-previous" class="secondary" type="button">听程序版</button><span id="previous-notes"></span></div>
+          <div class="eight-line"><button id="eight-model" class="primary" type="button">听 YuE2 版</button><span id="model-notes"></span></div>
+        </div>
+      </div>
       <div class="transport">
         <div class="player-buttons">
           <button class="primary" id="sim" type="button"><i data-i="play"></i><span>模拟试听</span></button>
+          <button class="secondary" id="stand" type="button" aria-pressed="false" hidden title="原地停步，脚下的砖保持发声">停步延音</button>
           <button class="secondary" id="original" type="button"><i data-i="sound"></i><span>按谱试听</span></button>
           <label class="select-pill compact-pill"><span class="pill-prefix">双轨</span><select id="preview-duet-mode" aria-label="预览双轨模式"></select></label>
         </div>
@@ -578,8 +619,16 @@
       </div>
 
       <div id="tile-octave" aria-label="八度试音">
-        <div id="octave-keys"></div>
-        <button type="button" class="secondary octave-all" id="octave-play">连听八度</button>
+        <div class="octave-instrument">
+          <div id="octave-keys"></div>
+          <span id="hold-hint">按住音砖延音，松开收音 · 支持空格键</span>
+        </div>
+        <div class="octave-actions">
+          <button type="button" class="secondary octave-all" id="octave-play">连听八度</button>
+          <a href="?example=octave-run&amp;page=3" target="_blank" rel="noopener">跑步试砖 ↗</a>
+          <a href="?example=octave-walk&amp;page=3" target="_blank" rel="noopener">走路试砖 ↗</a>
+          <a href="?example=huahai-program&amp;page=3" target="_blank" rel="noopener">花海 · 程序版 ↗</a>
+        </div>
       </div>
     </div>
 
@@ -668,48 +717,58 @@
 </aside>
 
 <!-- ==================== 右侧可收起展开页面卡片：网络热门曲库搜索与一键导入生成 ==================== -->
-<button id="right-drawer-toggle" class="side-dock-tab is-right" type="button" aria-controls="right-search-drawer" title="展开网络热门曲库搜索">
+<button id="right-drawer-toggle" class="side-dock-tab is-right" type="button" aria-controls="right-search-drawer" title="展开搜歌与导入">
   <i data-i="globe"></i>
   <span>网络搜歌</span>
 </button>
 
-<aside id="right-search-drawer" class="side-drawer-card is-right" data-open="false" aria-hidden="true" aria-label="网络热门曲库搜索">
+<aside id="right-search-drawer" class="side-drawer-card is-right" data-open="false" aria-hidden="true" aria-label="搜歌与导入">
   <div class="side-drawer-head">
     <div class="side-drawer-title">
       <i data-i="globe"></i>
-      <h2>网络热门曲库</h2>
+      <h2>搜歌与导入</h2>
     </div>
     <button id="right-drawer-close" class="chip-action subtle" type="button" aria-label="收起网络搜歌面板">
       <span>收起</span><i data-i="next"></i>
     </button>
   </div>
 
+  <div class="search-switch" role="group" aria-label="选择导入方式">
+    <button type="button" data-search-mode="score" aria-pressed="true">在线曲谱</button>
+    <button type="button" data-search-mode="song" aria-pressed="false">搜原曲</button>
+    <button type="button" data-search-mode="file" aria-pressed="false">本地音频</button>
+  </div>
+
+  <div id="score-panel" class="search-panel">
   <form id="net-search-form" class="net-search-bar">
     <label class="library-search drawer-search" for="net-search-input">
       <i data-i="search"></i>
-      <input id="net-search-input" type="search" placeholder="搜歌名/作品：晴天 / 千与千寻 / Zelda…" />
+      <input id="net-search-input" type="search" aria-label="搜索曲谱" placeholder="歌名、歌手、游戏或作品名" maxlength="128">
     </label>
-    <button id="net-search-submit" class="primary" type="button" onclick="this.form.requestSubmit()">搜索</button>
+    <button id="net-search-submit" class="primary" type="submit">搜索</button>
   </form>
-
   <div id="net-hot-tags" class="drawer-chip-row" aria-label="热门搜索词"></div>
-
-  <div id="net-cat-bar" class="drawer-chip-row net-source-tabs" role="group" aria-label="曲库来源筛选">
-    <button type="button" class="chip-action active" data-net-cat="all">全部来源</button>
-    <button type="button" class="chip-action" data-net-cat="pop">华语流行钢琴</button>
-    <button type="button" class="chip-action" data-net-cat="cn">华语与动漫</button>
-    <button type="button" class="chip-action" data-net-cat="global">全球 MIDI</button>
-    <button type="button" class="chip-action" data-net-cat="piano">双谱钢琴</button>
-    <button type="button" class="chip-action" data-net-cat="folk">民谣旋律</button>
+  <div class="search-filters">
+    <select id="net-cat-bar" aria-label="曲谱分类">
+      <option value="all">全部分类</option><option value="pop">华语流行钢琴</option>
+      <option value="cn">华语与动漫</option><option value="game">游戏音乐</option>
+      <option value="global">全球 MIDI</option><option value="piano">双谱钢琴</option>
+      <option value="folk">民谣旋律</option><option value="classical">古典音乐</option>
+    </select>
+    <select id="net-source" aria-label="曲谱来源"><option value="all">全部来源</option></select>
   </div>
-
+  <details id="net-warnings" hidden><summary>部分曲源暂不可用</summary><small></small></details>
   <div class="net-meta-bar">
     <span id="net-search-status" class="muted-note" role="status">热门精选曲库</span>
     <label class="check-pill drawer-check"><input id="net-auto-goto2" type="checkbox" checked><span>导入后直达路线图</span></label>
   </div>
 
   <div id="net-search-results" class="drawer-scroll-list"></div>
-
+  <div id="net-pages" hidden>
+    <button type="button" class="chip-action" id="net-prev">上一页</button>
+    <span id="net-page" class="muted-note"></span>
+    <button type="button" class="chip-action" id="net-next">下一页</button>
+  </div>
   <details class="cozy-drawer inline-drawer net-url-drawer">
     <summary><span>通过曲谱直链导入 (.mid / .mxl)</span><i data-i="down"></i></summary>
     <div class="net-url-row">
@@ -717,6 +776,62 @@
       <button id="net-url-import" class="chip-action active" type="button">导入生成</button>
     </div>
   </details>
+  </div>
+  <div id="audio-panel" class="search-panel" hidden>
+    <div class="audio-scroll">
+      <div class="audio-connect"><span id="audio-status" role="status">连接本机抄谱屋…</span>
+        <button type="button" id="audio-refresh" class="chip-action">刷新</button></div>
+      <div id="song-picker">
+        <form id="song-search" class="net-search-bar">
+          <select id="song-source" aria-label="原曲平台"></select>
+          <label class="library-search drawer-search"><input type="search" required maxlength="80" id="song-query" aria-label="原曲关键词" placeholder="歌名或歌手"></label>
+          <button id="song-submit" type="submit" class="primary">搜索</button>
+        </form>
+        <small id="song-message" role="status"></small>
+        <div id="song-results"></div>
+      </div>
+      <div id="audio-picker" hidden>
+        <label class="audio-label">从电脑选择音频（最大 64 MB）
+          <input id="audio-file" aria-label="选择本地音频" type="file" accept=".wav,.mp3,.flac,.ogg,.m4a,.aac,.opus,.webm,.mp4">
+        </label>
+      </div>
+      <label class="audio-label">已下载的素材
+        <select id="audio-library" aria-label="已下载的素材"><option value="">选择已有音频</option></select>
+      </label>
+      <div id="audio-preview" hidden>
+        <strong id="audio-title"></strong>
+        <audio id="audio-player" controls preload="none"></audio>
+      </div>
+      <div class="audio-settings">
+        <label class="audio-label">编配方式
+          <select id="audio-mode" aria-label="编配方式"><option value="instrumental">YuE2 器乐编曲</option><option value="direct">原曲直接扒谱</option></select>
+        </label>
+        <label class="audio-label">跑砖速度
+          <select id="audio-gait" aria-label="跑砖速度"><option value="run">跑步</option><option value="walk">走路</option></select>
+        </label>
+      </div>
+      <div id="audio-style">
+        <label class="audio-label">器乐风格
+          <select id="audio-preset" aria-label="器乐风格"><option value="piano">抒情钢琴</option><option value="strings">电影弦乐</option><option value="electro">电子舞曲</option><option value="folk">国风器乐</option><option value="custom">自定义</option></select>
+        </label>
+        <textarea rows="2" id="audio-prompt" aria-label="器乐提示词" maxlength="500"></textarea>
+      </div>
+      <div id="audio-chain"></div>
+      <small id="audio-help"></small>
+      <button type="button" class="primary" id="audio-start" disabled>开始编配</button>
+      <div id="audio-task" hidden>
+        <strong id="task-title"></strong>
+        <progress id="task-progress" max="100" value="0"></progress>
+        <span id="task-message" role="status"></span>
+        <audio id="task-audio" controls preload="none" hidden></audio>
+        <button class="primary" id="task-import" type="button" hidden>导入八音谱并规划路线</button>
+        <button class="chip-action" id="task-retry" type="button" hidden>重新查看任务</button>
+      </div>
+      <div class="audio-links"><a href="http://127.0.0.1:4176/" target="_blank" rel="noopener noreferrer">打开本机抄谱屋 ↗</a>
+        <button id="audio-basic" type="button" class="chip-action">用浏览器导入与裁剪</button>
+      </div>
+    </div>
+  </div>
 </aside>
 
 <dialog id="dialog">

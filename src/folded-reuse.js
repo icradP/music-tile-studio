@@ -4,12 +4,28 @@
 import {P,snapTile,segments,routeLength} from './model-core.js';
 import {findOnsetMotifs,appendPoint} from './hand-route.js';
 
-function makeQuiet(gs,running=true){
+function makeQuiet(gs,running=true,phase=null){
  const ds=gs.map(g=>g[0].d),sizes=gs.map(g=>g.length);
  return d=>{
    let l=0,r=ds.length;
    while(l<r){const m=(l+r)>>1;if(ds[m]<d)l=m+1;else r=m}
    let best=Infinity,nearBurst=0,near6=0,inRapid=false;
+   // Moving the start by one cell affects every bend in this circuit.
+   // Check where the six-cell contact lies, not only the next attack.
+   if(phase!==null){
+     let room=12,single=false;
+     for(let k=Math.max(0,l-5);k<=Math.min(ds.length-1,l+2);k++){
+       const attack=2*Math.round((ds[k]+phase-1)/2)+1;
+       const delta=d-attack,dist=Math.abs(delta-3);
+       if(dist<4){
+         if(dist!==0||sizes[k]>1||single)return -100;
+         single=true;
+       }
+       if(sizes[k]>1&&Math.abs(delta)<3.5)return -100;
+       room=Math.min(room,dist-3);
+     }
+     return single?0:room+4;
+   }
    for(let k=Math.max(0,l-3);k<=Math.min(ds.length-1,l+2);k++){
      const dist=Math.abs(ds[k]-d);
      if(running&&sizes[k]>=2&&dist<3.8-1e-6)return -100+dist;
@@ -246,11 +262,11 @@ function buildChainPath(chain,W,G,minRun,totalLen,quietAt){
  }catch{return null}
 }
 
-export function foldedReusePaths(gs,totalLen,minRun=8,running=true){
+export function foldedReusePaths(gs,totalLen,minRun=8,running=true,phase=null){
  if(gs.length<16||totalLen<120)return [];
  const evenTotal=totalLen+(totalLen&1);
  const mr=snapTile(Math.max(8,minRun));
- const quietAt=makeQuiet(gs,running);
+ const quietAt=makeQuiet(gs,running,phase);
  const rawMotifs=findOnsetMotifs(gs,0.35)
    .filter(m=>m.n>=4)
    .sort((a,b)=>b.n-a.n||a.i-b.i)
@@ -259,7 +275,7 @@ export function foldedReusePaths(gs,totalLen,minRun=8,running=true){
 
  const baseG=snapTile(Math.max(16,minRun));
  const idealW=Math.max(120,Math.round(Math.sqrt(evenTotal*baseG*1.15)));
- const widths=[...new Set([Math.round(idealW*0.85),idealW,Math.round(idealW*1.25)].map(w=>snapTile(Math.max(96,w))))];
+ const widths=[...new Set([Math.round(idealW*0.85),idealW,Math.round(idealW*1.25),...(phase===null?[]:[idealW*1.6,idealW*2])].map(w=>snapTile(Math.max(96,w))))];
  const out=[],seen=new Set();
  const add=(path,name)=>{
    if(!path)return;
@@ -268,7 +284,7 @@ export function foldedReusePaths(gs,totalLen,minRun=8,running=true){
  };
 
  const minGaps=running?[10.5,8.0,6.0]:[8.5,5.2];
- for(const G of [baseG]){
+ for(const G of phase===null?[baseG]:[baseG,baseG+2,baseG+4,baseG+6,baseG+8]){
    for(const W of widths){
      const candidates=[];
      for(const rawM of rawMotifs){
@@ -298,7 +314,20 @@ export function foldedReusePaths(gs,totalLen,minRun=8,running=true){
          const gEnd=Math.min(i1+1<gs.length?gs[i1+1][0].d-gs[i1][0].d:16,j1+1<gs.length?gs[j1+1][0].d-gs[j1][0].d:16);
          const mL=Math.min(6,Math.max(running?4:2,Math.floor(gStart*0.5)));
          const mR=Math.min(6,Math.max(running?4:2,Math.floor(gEnd*0.5)));
-         const a=i0===0?0:Math.max(0,snapTile(Math.round(gs[i0][0].d-mL))),b=snapTile(Math.round(gs[i1][0].d+mR));
+         let a=i0===0?0:Math.max(0,snapTile(Math.round(gs[i0][0].d-mL))),b=snapTile(Math.round(gs[i1][0].d+mR));
+         if(phase!==null){
+           const pick=(pos,steps)=>steps.map(n=>pos+n).sort((x,y)=>Math.min(quietAt(y),quietAt(y+P2))-Math.min(quietAt(x),quietAt(x+P2)))[0];
+           if(a){
+             // The two different lead-ins must both clear the shared entrance.
+             // A held note here would be repeated with the wrong pitch.
+             const entry=gs[i0][0].d;
+             const left=Math.max(gs[i0-1]?.[0].d??-Infinity,(gs[j0-1]?.[0].d??-Infinity)-P2);
+             const choices=[0,2,4,6,8,-2].filter(k=>a+k-phase>left+6&&a+k-phase<entry);
+             if(!choices.length)continue;
+             a=pick(a,choices);
+           }
+           b=pick(b,[0,2,4,6,-2]);
+         }
          if(a>0&&(quietAt(a)<0||quietAt(a+P2)<0))continue;
          if(quietAt(b)<0||quietAt(b+P2)<0)continue;
          if(a>0&&a<2*G+mr)continue;

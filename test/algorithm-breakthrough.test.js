@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {defaults as cfg,isAlignedTile,withAccompaniment,simulate,segments,overlaps} from '../src/model.js';
 import {autoPlanRoute} from '../src/auto-route.js';
 import {pianoRepertoire} from '../src/library-scores.js';
@@ -19,7 +19,7 @@ function verifyPlan(res,c){
  }
 }
 
-test('Inplace 按需合成紧凑八音琴盘：多首双手钢琴曲压缩至十余块共用音砖且物理零误触',()=>{
+test('走路可用紧凑共用砖阵，跑步不为省砖接受偏心或多砖转弯',()=>{
  const cases=[
   ['summer',13],
   ['childhood',14],
@@ -34,8 +34,14 @@ test('Inplace 按需合成紧凑八音琴盘：多首双手钢琴曲压缩至十
   const key=chooseTileKey(item.pianoDocument.notes,item.pianoDocument.tileTranspose??null);
   const raw=pianoSlice(item.pianoDocument,from,to,{key,mode:'playable'});
   const score=fitTileTiming(raw,c);
-  const res=autoPlanRoute(score,c,{strategy:'shared'});
-  verifyPlan(res,c);
+  const run=autoPlanRoute(score,c,{strategy:'shared'});
+  verifyPlan(run,c);
+  assert.equal(run.handStats.blockedTurns,0);
+  assert.equal(run.handStats.alignedTurns+run.handStats.emptyTurns,run.stats.turns);
+  // Preserve the practice phrase's distances to compare the dense layout at walking speed.
+  const walk={...c,speed:5.72,bpm:c.bpm*5.72/c.speed};
+  const res=autoPlanRoute(score,walk,{strategy:'shared',preference:'route'});
+  verifyPlan(res,walk);
   assert.ok(score.notes.length>=30,`${id} note count`);
   assert.ok(res.stats.tiles<=maxTiles,`${id} tiles ${res.stats.tiles} > ${maxTiles}`);
   assert.ok(res.stats.reused>0,`${id} should reuse tiles`);
@@ -43,8 +49,9 @@ test('Inplace 按需合成紧凑八音琴盘：多首双手钢琴曲压缩至十
  }
 });
 
-test('多乐句二维方形折叠与四策略差异化：全曲 672 音四种策略产出四种不同最优解',()=>{
- const raw=JSON.parse(readFileSync(new URL('../.local-scores/haruhikage.json',import.meta.url)));
+const haruhikage=new URL('../.local-scores/haruhikage.json',import.meta.url);
+test('多乐句二维方形折叠与四策略差异化：全曲 672 音四种策略产出四种不同最优解',{skip:!existsSync(haruhikage)&&'缺少本地曲谱 haruhikage.json'},()=>{
+ const raw=JSON.parse(readFileSync(haruhikage));
  const duet=withAccompaniment(prepareFull(raw,1,136,true),'',true);
  const c={...cfg,bpm:72};
  const plans={};

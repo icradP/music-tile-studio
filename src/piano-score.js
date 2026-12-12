@@ -14,11 +14,15 @@ function xml(text){
  if(doc.querySelector('parsererror'))throw Error('MusicXML 文档格式错误');
  return doc;
 }
-export function parsePianoXml(text){
+export function parsePianoXml(text,{melodyOnly=false}={}){
  if(text.length>32*1024*1024)throw Error('乐谱超过 32 MB，请先导出选段');
- const doc=xml(text),root=doc.documentElement,parts=children(root,'part');
+ const doc=xml(text),root=doc.documentElement,allParts=children(root,'part');
+ // The first part of a song or choral score normally carries its sung melody.
+ // Keep ordinary piano imports strict and preserve both staves of a single part.
+ const parts=melodyOnly?allParts.slice(0,1):allParts;
  if(root.localName!=='score-partwise'||!parts.length||parts.length>2)throw Error('请选择双谱表钢琴谱，或只含两个单谱表声部的 partwise MusicXML');
  const notes=[],measures=[],warnings=new Set(),tempos=new Set(),widths=[],lists=parts.map(p=>children(p,'measure'));
+ if(parts.length<allParts.length)warnings.add('已仅导入第一声部，未导入其他声部和伴奏。');
  if(!lists[0].length||lists.some(l=>l.length!==lists[0].length))throw Error('谱表小节数量不一致或乐谱为空');
  parts.forEach((part,pi)=>{
    let div=1,meter=4;const ties=new Map();
@@ -100,7 +104,8 @@ export function pianoSlice(doc,first=1,last=doc.measures.length,fit=null){
  const notes=[],errors=[],unsupported=[],folded=[],byKey=new Map();let merged=0;
  const key=fit?.key||{shift:doc.tileTranspose||0},replaced=[];
  const allowReplace=fit?.mode==='playable'||fit?.mode==='phrase';
- const projected=fit?projectNoteSequence(source,key,allowReplace):{items:source.map(o=>projectTile(o.midi,key,false)),pivotFolds:0};
+ const exactTiles=doc.format==='star-tile'&&source.every(n=>tileMidi.includes(n.midi))&&!key.shift&&!key.barShifts?.some(Boolean);
+ const projected=fit&&!exactTiles?projectNoteSequence(source,key,allowReplace):{items:source.map(o=>projectTile(o.midi,key,false)),pivotFolds:0};
  const sliceSections=key.sections?.filter(s=>s.toBar>=first&&s.fromBar<=last).map(s=>({
    fromBar:Math.max(first,s.fromBar),
    toBar:Math.min(last,s.toBar),
@@ -169,9 +174,9 @@ export function describeAdaptedStaff(adaptedScore,measures,role='lead'){
 export const referenceEvents=(slice,bpm,hand=null)=>slice.source.filter(n=>hand===null||n.hand===hand).map(n=>({midi:n.midi,time:n.beat*60/bpm,duration:n.length*60/bpm,hand:n.hand}));
 
 // Read only the selected entries from standard MusicXML ZIP containers, in memory.
-export async function readPianoFile(file){
+export async function readPianoFile(file,options){
  if(file.size>32*1024*1024)throw Error('请选择 32 MB 以内的 MusicXML 或 MXL');
- if(!file.name.toLowerCase().endsWith('.mxl'))return parsePianoXml(await file.text());
+ if(!file.name.toLowerCase().endsWith('.mxl'))return parsePianoXml(await file.text(),options);
  const bytes=new Uint8Array(await file.arrayBuffer()),v=new DataView(bytes.buffer),u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true);
  let e=bytes.length-22;while(e>=Math.max(0,bytes.length-65557)&&u32(e)!==0x06054b50)e--;
  if(e<0||u32(e)!==0x06054b50)throw Error('无效的 MXL 压缩文件');
@@ -192,5 +197,5 @@ export async function readPianoFile(file){
    return new Blob(chunks).text();
  }
  const index=xml(await read('META-INF/container.xml')),target=index.querySelector('rootfile')?.getAttribute('full-path');
- return parsePianoXml(await read(target));
+ return parsePianoXml(await read(target),options);
 }

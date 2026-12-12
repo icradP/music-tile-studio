@@ -1,5 +1,6 @@
 import {fitTileTiming} from './score-fit.js';
-import {timingAudit,tempoOrder} from './timing.js';
+import {planStops} from './stop-plan.js';
+import {timingAudit,tempoOrder,turnClearance} from './timing.js';
 import {autoPlanRoute} from './auto-route.js';
 import {planPaintedAreaWithMilp,emptyAreaPlan} from './area-plan.js';
 import {paintedRegion} from './area-grid.js';
@@ -32,7 +33,7 @@ async function refineRouteWithMilp(score,cfg,res,opts){
   const plan=checkedPlan(goal,res.path,milp.tiles,cfg);
   if(!plan)return res;
   const audit=handAudit(score,cfg,plan);
-  if(res.limits&&violations(audit,res.limits).length)return res;
+  if(audit.blockedTurns||audit.alignedTurns>res.handStats.alignedTurns||res.limits&&violations(audit,res.limits).length)return res;
   if(opts.preference!=='route'&&audit.maxMs>res.handStats.maxMs+1e-6)return res;
   const stats=usage(plan);
   return {...res,plan,stats,handStats:audit,meanMs:audit.meanMs,maxMs:audit.maxMs,phrases:audit.phrases,shared:res.shared||stats.reused>0,layoutStatus:milp.status};
@@ -41,7 +42,7 @@ async function refineRouteWithMilp(score,cfg,res,opts){
  }
 }
 
-self.onmessage=async({data:{type,job,solverOptions,score,cfg,base,path:customPath,values,originalBpm,fitTempo=false,strategy='balanced',preference='timing',useLimits=false,limits,areaCells=null,straightOnly=false}})=>{
+self.onmessage=async({data:{type,job,solverOptions,score,cfg,base,path:customPath,values,originalBpm,fitTempo=false,strategy='balanced',preference='timing',useLimits=false,limits,areaCells=null,straightOnly=false,lockedTiles=null}})=>{
  if(type==='region-job'){
   self.postMessage(await solveRegionJob(job,solverOptions));
   return;
@@ -76,11 +77,20 @@ self.onmessage=async({data:{type,job,solverOptions,score,cfg,base,path:customPat
    if(!plan){
     self.postMessage({feasible:false,reason:'候选布砖未通过连续压板复核'});return;
    }
+   if(turnClearance(plan,cfg).blockedTurns){
+    self.postMessage({feasible:false,reason:'转弯会擦到砖边或同时压住多砖，请把弯点移到空地或单块砖正中心。'});return;
+   }
    self.postMessage({feasible:true,tiles:milp.tiles,status:milp.status,stats:usage(plan)});
   }catch(err){
    self.postMessage({feasible:false,reason:err.message||'整数精排未完成'});
   }
   return;
+ }
+ if(type==='holds-straight'||type==='holds-compact'){
+  const straight=type==='holds-straight';
+  const timed=planStops(score,cfg,{straight,strategy,preference,useLimits,limits},lockedTiles);
+  if(timed){self.postMessage(timed);return}
+  type=straight?'full-straight':'plan';
  }
  if(type==='full-straight'){
   const path=straightPath(score,cfg),goal=targets(score,cfg),p=freeStraight(goal,segments(path),cfg);

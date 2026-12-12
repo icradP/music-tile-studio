@@ -11,12 +11,21 @@ test('通用自动规划器：无重复段落也能一键生成完整二维折�
  for(const strategy of ['balanced','reuse','wide','shared']){
    const res=autoPlanRoute(dual,defaults,{strategy});
    assert.equal(res.feasible,true);
-   assert.ok(res.plan.segs.length>=3,'8 拍旋律应自动折成多段二维回路而非空路或死直线');
+   assert.equal(res.handStats.blockedTurns,0);
+   // Ten cells per beat leaves only four cells between successive chords.
+   // At twelve cells per beat the same phrase can turn twice in the gaps.
+   const roomy=autoPlanRoute(dual,{...defaults,bpm:97},{strategy});
+   assert.ok(roomy.feasible&&roomy.plan.segs.length>=3);
+   assert.equal(roomy.handStats.emptyTurns,roomy.stats.turns);
    assert.equal(res.plan.report.missing.length+res.plan.report.extra.length+res.plan.report.split.length,0);
  }
  const loopScore=parseScore('1 2 3 | 1 2 3 | 1 2 3');
  const reused=autoPlanRoute(loopScore,defaults,{strategy:'reuse'});
- assert.equal(reused.plan.tiles.length,3);
+ assert.ok(reused.plan.tiles.length<loopScore.notes.length);
+ assert.equal(reused.handStats.blockedTurns,0);
+ const roomy=autoPlanRoute(loopScore,{...defaults,bpm:97},{strategy:'reuse'});
+ assert.equal(roomy.plan.tiles.length,3);
+ assert.equal(roomy.handStats.blockedTurns,0);
 });
 
 test('双轨和弦引擎保留分解节奏和完整柱式三和弦、七和弦',()=>{

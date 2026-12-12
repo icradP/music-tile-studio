@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {P,defaults,parseScore,segments,targets,simulate,pressedAt,contactOrigins,straightPath,groupOnsets} from '../src/model.js';
 import {freeStraight,straightConflict} from '../src/free-straight.js';
 import {parseMidiBuffer} from '../src/song-import.js';
@@ -22,7 +22,7 @@ function oracle(tiles,path){
    for(let j=0;j<Math.abs(a.x-b.x)+Math.abs(a.y-b.y);j++,at++){
      const x=a.x+(j+.5)*dx,y=a.y+(j+.5)*dy,now=new Set();
      for(const t of tiles){
-       const w=Math.max(0,Math.min(t.x+4,x+2)-Math.max(t.x,x-2)),h=Math.max(0,Math.min(t.y+4,y+2)-Math.max(t.y,y-2));
+       const w=Math.max(0,Math.min(t.x+4,x+1)-Math.max(t.x,x-1)),h=Math.max(0,Math.min(t.y+4,y+1)-Math.max(t.y,y-1));
        if(w*h===0)continue;now.add(t.id);if(!old.has(t.id))out.push([at,t.id,t.pitch]);
      }
      old=now;
@@ -38,8 +38,8 @@ test('截图三排砖：中线只压中排，跨缝可压两排，WASD 及所有
    for(let cross=-4;cross<=8;cross++){
      const path=[point(0,cross),point(20,cross)],got=triples(tiles,path);
      assert.deepEqual(got,oracle(tiles,path));
-     if(cross===2)assert.deepEqual(got,[[8,2,1]]);
-     if(cross===4)assert.deepEqual(got,[[8,2,1],[8,3,2]]);
+     if(cross===2)assert.deepEqual(got,[[9,2,1]]);
+     if(cross===4)assert.deepEqual(got,[[9,2,1],[9,3,2]]);
      const origins=new Set([...contactOrigins(segments(path),defaults)].map(p=>p.x+','+p.y));
      for(const t of tiles)assert.equal(origins.has(t.x+','+t.y),got.some(g=>g[1]===t.id));
    }
@@ -47,8 +47,8 @@ test('截图三排砖：中线只压中排，跨缝可压两排，WASD 及所有
 });
 test('到边界就掉头、沿边行进、碰角和结束在边界的压板状态',()=>{
  const t={x:4,y:4,id:1,pitch:2};
- for(const ps of [[P(0,2),P(12,2)],[P(0,5),P(2,5),P(0,5)],[P(2,0),P(2,2),P(6,2)],[P(0,5),P(2,5)]])assert.deepEqual(triples([t],ps),[]);
- const ps=[P(3,6),P(2,6),P(3,6),P(2,6),P(2,7),P(3,7),P(2,7)];
+ for(const ps of [[P(0,3),P(12,3)],[P(0,5),P(3,5),P(0,5)],[P(3,0),P(3,3),P(6,3)],[P(0,5),P(3,5)]])assert.deepEqual(triples([t],ps),[]);
+ const ps=[P(4,6),P(3,6),P(4,6),P(3,6),P(3,7),P(4,7),P(3,7)];
  assert.deepEqual(triples([t],ps),oracle([t],ps));const spans=simulate([t],segments(ps),defaults);
  assert.deepEqual(spans.map(s=>s.d),[0,4]);assert.deepEqual(pressedAt(spans,0),[1]);
  for(const d of [1,3,3.5,4,6])assert.deepEqual(pressedAt(spans,d),[]);
@@ -58,14 +58,15 @@ test('限定场地：锁定三排，不能用擦边凑三和弦，沿接缝能�
  const tiles=[-4,0,4].map((y,i)=>({x:12,y,id:i+1,pitch:i}));
  const cfg=defaults,region={origin:P(-2,-5),rows:Array(15).fill('.'.repeat(26))};
  for(const [y,text,ok] of [[2,'0 2',true],[2,'0 1+2+3',false],[4,'0 2+3',true]]){
-   const score=parseScore(text),r=searchBoard(score,cfg,{region,tiles,start:P(0,y),end:P(20,y),distance:20,maxTurns:0,tolerance:0});
+   const score=parseScore(text),r=searchBoard(score,cfg,{region,tiles,start:P(1,y),end:P(21,y),distance:20,maxTurns:0,tolerance:0});
    assert.equal(r.feasible,ok);if(ok)assert.deepEqual(triples(tiles,r.path),oracle(tiles,r.path));
  }
  const g=targets(parseScore('0 1+3+5'),cfg);assert.match(straightConflict(g),/第 1 音.*同时新踩 3/);
  assert.equal(freeStraight(g,segments([P(0,2),P(20,2)]),cfg),null);
 });
-test('Summer 整首双轨：54 小节逐步复核，每块砖都实际覆盖，保留主旋律与独立伴奏的每次起音',()=>{
- const file=readFileSync(new URL('../.local-scores/full/summer.mid',import.meta.url));
+const summer=new URL('../.local-scores/full/summer.mid',import.meta.url);
+test('Summer 整首双轨：54 小节逐步复核，每块砖都实际覆盖，保留主旋律与独立伴奏的每次起音',{skip:!existsSync(summer)&&'缺少本地曲谱 summer.mid'},()=>{
+ const file=readFileSync(summer);
  const doc=performedDocument({...parseMidiBuffer(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),{whole:true}).pianoDocument,tileTranspose:-2});
  const base=pianoSlice(doc),lead=leadForConversion(base.source.filter(n=>n.hand===0),{...base,inputErrors:[]},-2).melody;
  assert.equal(doc.measures.length,54);assert.equal(lead.notes.length,490);

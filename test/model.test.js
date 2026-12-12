@@ -26,18 +26,18 @@ test('累计取整不会产生逐音漂移',()=>{
  assert.equal(p.report.missing.length,0);assert.ok(p.events.every((e,i)=>Math.abs(e.d-i*c.speed*60/c.bpm)<=1.00001));
 });
 test('实际弧长跨越直角，路线缩短时保留并标明无法放置的音',()=>{
- const path=[P(0,2),P(12,2),P(12,20)],p=run('1 2 3',path);
+ const path=[P(1,2),P(12,2),P(12,21)],p=run('1 2 3',path);
  assert.deepEqual(ds(p),[0,10,20]);assert.equal(p.events[2].dir,'向下 S');
- assert.deepEqual(locate(p.segs,20).y,10);assert.equal(routeLength(p.segs),30);
+ assert.deepEqual(locate(p.segs,20).y,11);assert.equal(routeLength(p.segs),30);
  const short=run('1 2 3',[P(0,2),P(7,2)]);assert.deepEqual(short.report.missing.map(n=>n.id),[2,3]);
  assert.match(short.reasons.get(2),/3.0 格/);assert.match(short.reasons.get(3),/13.0 格/);
 });
 test('一次进入跨拐点、停留、边界相切，不重复触发',()=>{
  const s=segments([P(-2,2),P(2,2),P(2,4),P(0,4),P(0,8)]);
- assert.deepEqual(contacts(tile,s,cfg),[{d:0,exit:10,dir:'向右 D',startInside:false,endInside:false}]);assert.equal(simulate([tile],s,cfg).length,1);
+ assert.deepEqual(contacts(tile,s,cfg),[{d:1,exit:9,dir:'向右 D',startInside:false,endInside:false}]);assert.equal(simulate([tile],s,cfg).length,1);
 });
 test('离开后折返复用一砖，关闭重触发或启用冷却时只响一次',()=>{
- const path=[P(0,2),P(12,2),P(0,2)],p=run('1 0 1',path);
+ const path=[P(1,2),P(14,2),P(0,2)],p=run('1 0 1',path);
  assert.equal(p.tiles.length,1);assert.deepEqual(ds(p),[0,20]);assert.deepEqual(p.events.map(e=>e.tile),[1,1]);
  assert.equal(simulate(p.tiles,p.segs,{...cfg,retrigger:false}).length,1);
  assert.equal(simulate(p.tiles,p.segs,{...cfg,cooldown:1100}).length,1);
@@ -47,7 +47,7 @@ test('两砖公共边同时发声，旧宽度与沿边容差不再放大或缩�
  const e=resolveExample('seam'),s=segments(e.path),goal=targets(exampleScore(e,e.text,cfg.bpm),cfg),events=simulate(e.tiles,s,cfg);
  assert.deepEqual(events.map(e=>e.d),[10,10]);assert.deepEqual(events.map(e=>e.pitch),[0,2]);assert.equal(compare(goal,events).matched.size,2);
  assert.equal(overlaps(...e.tiles),false);assert.equal(simulate(e.tiles,s,{...cfg,voices:1}).length,1);
- assert.deepEqual(simulate(e.tiles,s,{...cfg,width:2}).map(e=>e.d),[10,10]);assert.deepEqual(simulate(e.tiles,s,{...cfg,edge:.5}).map(e=>e.d),[10,10]);
+ assert.deepEqual(simulate(e.tiles,s,{...cfg,width:4}).map(e=>e.d),[10,10]);assert.deepEqual(simulate(e.tiles,s,{...cfg,edge:.5}).map(e=>e.d),[10,10]);
 });
 test('整路回放拒绝交叉后产生的额外音，不修改指定路线',()=>{
  const path=[P(0,2),P(12,2),P(12,12),P(-4,12),P(-4,2),P(8,2)];

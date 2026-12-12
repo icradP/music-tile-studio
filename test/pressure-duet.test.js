@@ -12,17 +12,17 @@ test('press each plate independently, hold through reversals, rearm only after l
  const e=resolveExample('pressure-duet'),score=buildDualTrack(parseScore(e.text),e.accompaniment),cfg={...defaults,bpm:97};
  const segs=segments(e.path),events=simulate(e.tiles,segs,cfg),goal=targets(score,cfg),report=compare(goal,events);
  assert.deepEqual(events,pressureSpans(e.tiles,segs,cfg));
- assert.deepEqual(events.map(x=>[x.d,x.exit,x.tile]),[[0,8,1],[0,8,2],[6,20,3],[18,26,1],[18,26,2],[24,38,3],[36,44,1],[36,44,2],[42,48,3]]);
- assert.deepEqual(pressedAt(events,6),[1,2]);assert.deepEqual(pressedAt(events,8),[3]);
- for(const d of [6.001,7.99])assert.deepEqual(pressedAt(events,d),[1,2,3]);
- for(const d of [8.001,13,13,17.999])assert.deepEqual(pressedAt(events,d),[3]);
+ assert.deepEqual(events.map(x=>[x.d,x.exit,x.tile]),[[0,6,1],[0,6,2],[6,18,3],[18,24,1],[18,24,2],[24,36,3],[36,42,1],[36,42,2],[42,47,3]]);
+ assert.deepEqual(pressedAt(events,6),[]);assert.deepEqual(pressedAt(events,8),[3]);
+ for(const d of [.001,5.99])assert.deepEqual(pressedAt(events,d),[1,2]);
+ for(const d of [6.001,8.001,13,17.999])assert.deepEqual(pressedAt(events,d),[3]);
  assert.deepEqual(pressedAt(events,21),[1,2]);assert.equal(report.matched.size,9);
  const plan={tiles:e.tiles,events,goal,segs,report};const out=constructionData('压力板',score,cfg,{plan,path:e.path,baseline:usage(plan)});
  assert.equal(out.check.controlsReplayed,true);assert.equal(out.plateContacts.at(-1).heldAtEnd,true);assert.equal(out.plateContacts.at(-1).releaseAfterSeconds,null);
 });
 test('edge touch then reverse on the boundary does not rearm; leave a fraction and re-enter immediately',()=>{
  const tile={id:1,x:2,y:0,pitch:0},cfg=defaults;
- for(const [turn,count] of [[8,1],[8.001,2]]){const segs=segments([{x:0,y:2},{x:turn,y:2},{x:0,y:2}]);assert.equal(simulate([tile],segs,cfg).length,count)}
+ for(const [turn,count] of [[7,1],[7.001,2]]){const segs=segments([{x:0,y:2},{x:turn,y:2},{x:0,y:2}]);assert.equal(simulate([tile],segs,cfg).length,count)}
 });
 test('each duet mode is non-destructive; echo carries its tail and preserves polyphonic onsets; octave uses only suitable Do',()=>{
  const melody=parseScore("0/4 1/4 2+4/2 1' | 3 7"),original=buildDualTrack(melody,'5 - - -'),snapshot=structuredClone(original);

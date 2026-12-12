@@ -44,10 +44,10 @@ export function freeStraight(goal,segs,cfg,{allowTile=null,tolerance=WINDOW,beam
  }
  // When a straight has no land restrictions, any three entrances less
  // than four cells apart would need three disjoint transverse intervals at
- // the same cross section. Only two can overlap a four-cell-wide runner.
+ // the same cross section. Only two can overlap the two-cell-wide runner.
  // Solve for the half-brick entrance times first; color overlapping longitudinal
  // intervals afterwards. Isolated plates can still sit on the centerline.
- if(!allowTile&&Number.isInteger(axis)&&Number.isInteger(along)&&along%TILE_STEP===0&&axis%TILE_STEP===0&&groups.every(g=>g.length<=2&&(!cfg.voices||g.length<=cfg.voices))){
+ if(!allowTile&&(along+sign*pad)%TILE_STEP===0&&axis%TILE_STEP===0&&groups.every(g=>g.length<=2&&(!cfg.voices||g.length<=cfg.voices))){
    let states=[{last:-Infinity,older:-Infinity,cost:0}];
    for(const g of groups){
      const next=new Map(),target=g[0].d;
@@ -117,7 +117,7 @@ export function straightConflict(goal,tolerance=WINDOW){
  const gs=groupOnsets(goal);
  const chord=gs.find(g=>g.length>2&&g[0].d>tolerance);
  const where=n=>(n.bar?'第 '+n.bar+' 小节，':'')+'第 '+n.id+' 音';
- if(chord)return where(chord[0])+'需要同时新踩 '+chord.length+' 块砖。4×4 人物在直线上同一时刻最多新踩两块。';
+ if(chord)return where(chord[0])+'需要同时新踩 '+chord.length+' 块砖。2×2 人物在直线上同一时刻最多新踩两块。';
  let prior=-Infinity,older=-Infinity;
  for(const g of gs){
    const n=g[0];if(n.d<=tolerance)continue; // relaxed bound for initial overlap

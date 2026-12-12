@@ -1,4 +1,5 @@
 // Usage: node scripts/bench-planner.mjs [--baseline previous-checkout] [--runs 3] [--out report.json]
+import {BODY_SIZE} from '../src/runner.js';
 import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -31,7 +32,7 @@ async function run(dir){
  }
  return {autoRouteSHA256:sha(await readFile(new URL('src/auto-route.js',dirURL))),rows};
 }
-const report={physicsVersion:3,runnerSize:4,defaultTriggerWidth:4,node:process.version,repetitions:count,scoreSHA256:sha(raw),speed:19.4,fullSongBPM:72};
+const report={physicsVersion:3,runnerSize:BODY_SIZE,defaultTriggerWidth:BODY_SIZE,node:process.version,repetitions:count,scoreSHA256:sha(raw),speed:19.4,fullSongBPM:72};
 if(opt('--baseline'))report.before=await run(opt('--baseline'));
 report.after=await run(root);
 console.table(report.after.rows);

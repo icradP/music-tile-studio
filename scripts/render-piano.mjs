@@ -4,7 +4,7 @@ export async function renderPianoPreview(kind){
  const {parsePianoXml,pianoSlice,referenceEvents}=await import('/src/piano-score.js');
  const {mozartXML}=await import('/src/mozart-opening.js');
  const {defaults,arrange,straightPath,parseScore,segments,simulate,targets,compare}=await import('/src/model.js');
- const {scheduleReference,scheduleTiles}=await import('/src/sound.js');
+ const {scheduleReference,scheduleTiles,loadTileSamples,tileWindow}=await import('/src/sound.js');
  const {resolveExample}=await import('/src/examples.js');
  const cfg={...defaults};let s,plan,seconds;
  if(kind==='pressure'){
@@ -25,8 +25,8 @@ export async function renderPianoPreview(kind){
  const sr=44100,ctx=new OfflineAudioContext(1,Math.ceil(sr*seconds),sr),gain=ctx.createGain();
  gain.gain.value=.94;gain.connect(ctx.destination);
  if(kind!=='score'){
-   const samples=await Promise.all(['C4','D4','E4','F4'].map(async n=>ctx.decodeAudioData(await (await fetch('/assets/tile-'+n+'.wav')).arrayBuffer())));
-   scheduleTiles(ctx,gain,samples,plan.events.filter(e=>e.time<seconds),0);
+   const samples=await loadTileSamples(ctx);
+   scheduleTiles(ctx,gain,samples,tileWindow(plan.events,0,seconds),0);
  }else scheduleReference(ctx,gain,referenceEvents(s,cfg.bpm),0);
  const data=(await ctx.startRendering()).getChannelData(0),bytes=new Uint8Array(44+2*data.length),v=new DataView(bytes.buffer);
  const text=(i,str)=>bytes.set(new TextEncoder().encode(str),i);

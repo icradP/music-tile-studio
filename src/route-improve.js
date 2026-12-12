@@ -90,7 +90,7 @@ export function improveWalk(candidate,cfg,{budget=4200,minRun=0}={}){
  if(!plan||plan.events.some((e,i)=>e.tile!==candidate.plan.events[i].tile||Math.abs(e.d-candidate.plan.events[i].d)>EPS))return candidate;
  if(cfg.speed>8.5){
    const oldC=runningCornerAudit(candidate.plan,cfg),newC=runningCornerAudit(plan,cfg);
-   if(newC.cornerDuals>oldC.cornerDuals||newC.cornerRapid>oldC.cornerRapid||newC.cornerTouches>oldC.cornerTouches)return candidate;
+   if(newC.blockedTurns||newC.alignedTurns>oldC.alignedTurns||newC.cornerDuals>oldC.cornerDuals||newC.cornerRapid>oldC.cornerRapid||newC.cornerTouches>oldC.cornerTouches)return candidate;
  }
  return {...candidate,path:next,plan};
 }

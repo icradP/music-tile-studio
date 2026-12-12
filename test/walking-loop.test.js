@@ -9,6 +9,7 @@ import {
   isAlignedTile,
   parseScore,
   arrange,
+  compare,
   P,
   segments,
   simulate,
@@ -16,14 +17,45 @@ import {
 } from '../src/model.js';
 import {resolveExample,exampleScore} from '../src/examples.js';
 import {autoPlanRoute} from '../src/auto-route.js';
-import {runningCornerAudit} from '../src/timing.js';
+import {runningCornerAudit,turnClearance} from '../src/timing.js';
+import {constructionData} from '../src/plan-export.js';
 import {handAudit,handDefaults,violations} from '../src/hand-plan.js';
 import {pianoRepertoire} from '../src/library-scores.js';
 import {pianoSlice} from '../src/piano-score.js';
 import {applyPianoTexture} from '../src/melody-guard.js';
 import {chooseTileKey,fitTileTiming} from '../src/score-fit.js';
 
+test('跑步检查整个人物经过的弯道，恰好擦边不触发，旧音和双砖也参与判定',()=>{
+  const path=[P(1,2),P(12,2),P(12,16)];
+  const plate=(x,y,id=1)=>({id,pitch:0,x,y});
+  const inspect=(tiles,points=path)=>turnClearance({segs:segments(points),tiles,events:[]},defaults);
+  assert.equal(inspect([plate(6,0)]).emptyTurns,1);
+  assert.equal(inspect([plate(10,0)]).alignedTurns,1);
+  assert.equal(inspect([plate(10,2)]).blockedTurns,1);
+  assert.equal(inspect([plate(10,-2),plate(10,2,2)]).blockedTurns,1);
+  assert.equal(inspect([plate(8,0)]).blockedTurns,1);
+  assert.equal(inspect([plate(8,0)],[P(1,2),P(12,2),P(1,2)]).alignedTurns,1);
+  assert.equal(inspect([plate(8,2)],[P(1,2),P(12,2),P(1,2)]).blockedTurns,1);
+  // The runner is clear at the corner itself, but grazes the plate a half-cell earlier.
+  assert.equal(inspect([plate(6,0)],[P(1,2),P(11,2),P(11,16)]).blockedTurns,1);
+  assert.equal(turnClearance({segs:segments(path),tiles:[plate(10,2)]},{speed:WALK_SPEED}).blockedTurns,0);
+});
+
+test('手动画出偏心弯时即使音序无误，施工导出仍明确标记未通过',()=>{
+  const path=[P(1,2),P(12,2),P(12,16)],score=parseScore('0*4/5 1');
+  const plan=arrange(score,path,defaults);
+  plan.tiles=[{id:1,pitch:0,x:10,y:2}];
+  plan.events=simulate(plan.tiles,plan.segs,defaults);
+  plan.report=compare(plan.goal,plan.events);
+  assert.equal(plan.report.missing.length+plan.report.extra.length,0);
+  const data=constructionData('偏心',score,defaults,{path,plan});
+  assert.equal(data.turnClearance.blockedTurns,1);
+  assert.equal(data.solverStatus,'unverified');
+  assert.ok(data.issues.some(issue=>issue.includes('转弯')));
+});
+
 function assertCleanPlan(res,cfg){
+  assert.equal(turnClearance(res.plan,cfg).blockedTurns,0);
   assert.equal(res.feasible,true);
   assert.equal(res.plan.report.missing.length,0);
   assert.equal(res.plan.report.extra.length,0);
@@ -59,7 +91,13 @@ test('single repeated 4/4 bar at walking speed closes into a half-brick-aligned 
   const runCfg={...defaults,bpm:85.8,speed:RUN_SPEED};
   const runRes=autoPlanRoute(score,runCfg,{strategy:'balanced'});
   assertCleanPlan(runRes,runCfg);
-  assert.equal(runRes.stats.tiles,7);
+  assert.equal(runRes.stats.turns,1);
+  assert.equal(runRes.stats.tiles,8);
+  assert.equal(runRes.handStats.emptyTurns,1);
+  const loop=autoPlanRoute(score,runCfg,{strategy:'reuse'});
+  assertCleanPlan(loop,runCfg);
+  assert.equal(loop.stats.tiles,7);
+  assert.equal(loop.handStats.emptyTurns,loop.stats.turns);
   assert.ok(walkRes.stats.siteArea<runRes.stats.siteArea*0.55);
 });
 

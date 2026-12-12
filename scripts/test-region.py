@@ -41,12 +41,12 @@ class RegionPipeline(unittest.TestCase):
         self.assertEqual(r['solverStatus'],'feasible');self.assertEqual(r['stats']['tiles'],1)
         self.assertTrue(r['check']['controlsReplayed']);self.assertTrue(r['check']['bodyInRegion'])
 
-    def test_w9_cannot_walk_a_four_cell_body_through_three_cell_gap(self):
-        region={'rows':['......###......']*2+['...............']*3+['......###......']*2}
+    def test_w9_cannot_walk_a_two_cell_body_through_one_cell_gap(self):
+        region={'rows':['......###......']*2+['...............']*1+['......###......']*2}
         base={'region':region,'text':'1','start':{'x':2,'y':3},'end':{'x':13,'y':3},'distance':11}
         r=self.run_job(base,0)
         self.assertEqual(r['solverStatus'],'unknown');self.assertNotIn('tiles',r)
         fixed=self.run_job({**base,'path':[base['start'],base['end']]},0)
-        self.assertEqual(fixed['solverStatus'],'invalid');self.assertIn('4×4',fixed['message'])
+        self.assertEqual(fixed['solverStatus'],'invalid');self.assertIn('2×2',fixed['message'])
 
 if __name__=='__main__':unittest.main(verbosity=2)

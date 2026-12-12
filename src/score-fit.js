@@ -1,7 +1,7 @@
 // Projection from a complete score into the eight pressure-plate pitches.
 // Keep the written MIDI notes untouched, including both hands and their rests.
 import {freeStraight} from './free-straight.js';
-import {tileMidi,groupOnsets,segments,straightPath,targets,EPS,WINDOW,SIZE,TILE_STEP,snapTile,ceilTile,floorTile} from './model-core.js';
+import {tileMidi,groupOnsets,segments,straightPath,straightLength,targets,EPS,WINDOW,SIZE,TILE_STEP,snapTile,ceilTile,floorTile} from './model-core.js';
 const pc=m=>(m%12+12)%12;
 const white=[0,2,4,5,7,9,11],black=[1,3,6,8,10];
 const blackIndex=Array.from({length:12},(_,i)=>black.indexOf(i));
@@ -369,7 +369,7 @@ export function fitTileTiming(score,cfg){
    if(g.length>2)splitChords++;
    for(let j=0;j<ns.length;j+=2)batch.push({beat:g[0].beat,notes:ns.slice(j,j+2),rank:j/2});
  }
- const original=!splitChords&&slots(batch,cpb,WINDOW,false,Math.max(5,Math.ceil(score.beats*cpb)));
+ const original=!splitChords&&slots(batch,cpb,WINDOW,false,straightLength(score,cfg));
  const base={splitChords,shifted:0,maxOffsetMs:0,tempo:cfg.bpm,tempoScale:1,inputBpm:cfg.bpm};
  if(original)return {...score,adaptation:{...score.adaptation,...base}};
  // Four different tiles can already be under the body at the start. Keep

@@ -28,7 +28,7 @@ test('arbitrary cross-staff spacings survive straight, bends, four strategies, r
    const r=autoPlanRoute(score,cfg,{strategy});assert.ok(r.feasible);verify(r.plan,cfg);
  }
  verify(arrange(score,straight,cfg),cfg);
- const bent=[{x:-6,y:2},{x:10,y:2},{x:10,y:20}];
+ const bent=[{x:-5,y:2},{x:10,y:2},{x:10,y:21}];
  const f=fitIntegerRoute(targets(score,cfg),segments(bent),cfg,{tolerance:0});assert.ok(f);verify(f,cfg);
  const board=planPaintedArea(score,cfg,area,{strategy:'balanced'});assert.ok(board.feasible);verify(board.plan,cfg);
  const fixed=arrange(score,bent,cfg,{lockedTiles:[f.tiles[0]]});assert.ok(fixed.feasible);verify(fixed,cfg);

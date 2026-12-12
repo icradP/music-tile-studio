@@ -104,7 +104,8 @@ try{
 
  // 1. Page 1: Brand, zero emojis, MIDI import, timeline middle-cut, dual-track chords
  assert.equal(await js('document.body.dataset.page'),'1');
- assert.equal(await txt('.brand b'),'星砖');
+ assert.equal((await txt('.brand b')).replace(/\s+/g,''),'星布谷地音乐地砖编排编辑器');
+ assert.equal(await js('document.querySelector(".brand img").naturalWidth'),64);
  assert.equal(await js('!!document.querySelector("footer")'),false);
  await shot('page1-default');
 
@@ -293,10 +294,9 @@ try{
  assert.deepEqual((await rows()).map(r=>r[3]),['(2, 0)','(12, 0)','(22, 0)']);
 
  const starts=()=>js('window.__starts'),resetStarts=()=>js('window.__starts=[]');
- const bankLengths=[];
  for(let k=0;k<8;k++){
    await resetStarts();await click('[data-pitch="'+k+'"]');for(let i=0;i<100&&!(await starts()).length;i++)await nap(35);
-   const [n]=await starts();assert.ok(n);if(k<4)bankLengths.push(n.samples);assert.equal(n.samples,bankLengths[Math.min(k,3)]);
+   const [n]=await starts();assert.ok(n);assert.ok(n.samples>0);assert.equal(n.rate,1);
  }
  const clip=await js('('+renderAndMeasure.toString()+')()');
  const expected=[60,62,64,65,67,69,71,72];
@@ -336,7 +336,7 @@ try{
  if(process.env.FOOTPRINT_SCREEN_DIR){
    const clip=await js('(()=>{const r=document.querySelector("#map").getBoundingClientRect();return {x:r.x+scrollX+r.width/2-165,y:r.y+scrollY+r.height/2-143,width:415,height:290,scale:1}})()');
    const {data}=await rpc('Page.captureScreenshot',{format:'png',clip,captureBeyondViewport:true});
-   await writeFile(join(process.env.FOOTPRINT_SCREEN_DIR,'4×4身位-沿缝双音.png'),Buffer.from(data,'base64'));
+   await writeFile(join(process.env.FOOTPRINT_SCREEN_DIR,'2×2身位-沿缝双音.png'),Buffer.from(data,'base64'));
  }
  // Read a real grand staff: top and bottom do not share an onset grid.
  await sample('mozart-k545');await page(1);await compactReady();
@@ -396,7 +396,7 @@ try{
  await rpc('Page.navigate',{url:url+'/?example=haruhikage-hand&page=2'});
  await compactReady();
  assert.match(await txt('#status'),/672 \/ 672/);
- assert.match(await txt('#assumptions'),/固定为 4×4/);
+ assert.match(await txt('#assumptions'),/人物占 2×2.*4×4 地砖/);
  assert.equal(await js('!!document.querySelector("#width,#edge")'),false);
  assert.match(await txt('#compact-overview'),/672 → 590 块/);
  assert.match(await txt('#compact-overview'),/0 → 6 次/);
@@ -412,7 +412,7 @@ try{
  await sample('pressure-duet');await page(3);await report('plates');
  assert.match(await txt('#status'),/9 \/ 9 · 3 砖/);assert.equal((await rows()).length,9);
  assert.match((await rows()).at(-1).join(' '),/终点仍按下/);
- await resetStarts();await click('#sim');await waitText('#plate-state',/T01、T02、T03/);
+ await resetStarts();await click('#sim');await waitText('#plate-state',/T02、T03/);
  assert.equal((await starts()).length,9);assert.equal(new Set((await starts()).map(n=>n.time)).size,6);
  await waitText('#plate-state',/^按下 T03$/);await click('#sim');assert.equal(await js(q('#plate-state')+'.hidden'),true);
  const chooseDuet=async(id,sel='#duet-mode')=>js('(()=>{const el='+q(sel)+';el.value='+JSON.stringify(id)+';el.dispatchEvent(new Event("change",{bubbles:true}))})()');
@@ -441,7 +441,7 @@ try{
    const wav=await js('('+renderPianoPreview.toString()+')('+JSON.stringify(k)+')');
    await writeFile(join(process.env.DUET_AUDIO_DIR,k+'.wav'),Buffer.from(wav,'base64'));
  }
- console.log('✓ 七种双轨编排、真实音砖试听、原谱恢复、三砖独立压住与释放、施工记录');
+ console.log('✓ 七种双轨编排、真实音砖试听、原谱恢复、两砖独立压住与释放、施工记录');
  // Each newly requested card must load two original parts, never a guessed backing.
  await rpc('Page.navigate',{url:url+'/?library=1&page=1'});
  await waitText('#library-results',/River Flows in You/);
@@ -491,12 +491,12 @@ try{
  assert.match((await rows())[2].at(-1),/2 小格 \/ 103\.1 ms/);
  await report('path');assert.equal((await rows()).length,1);assert.match((await rows())[0].join(' '),/W/);
  await report('tiles');assert.deepEqual((await rows()).map(r=>r[3]),['(-2, 2)','(-4, -2)','(0, -4)']);
- await click('#sim');await waitText('#plate-state',/T01、T02、T03/);
+ await click('#sim');await waitText('#plate-state',/T02、T03/);
  if(process.env.OFFSET_PREVIEW_DIR){
    const clip=await js('(()=>{const r=document.querySelector("#stage").getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1}})()');
    const {data}=await rpc('Page.captureScreenshot',{format:'png',clip,captureBeyondViewport:true});await writeFile(join(process.env.OFFSET_PREVIEW_DIR,'错位T字-自动布局.png'),Buffer.from(data,'base64'));
  }
- console.log('✓ 图二由求解器自动摆位，W 直跑产生 4 格、1 格错位起音及三砖按压');
+ console.log('✓ 图二由求解器自动摆位，W 直跑产生 4 格、2 格错位起音及两砖按压');
  // Verify every available local edition in its full-file flow, independent
  // of the old excerpt fixtures. The server assets have independently recorded checksums.
  await page(1);
@@ -564,6 +564,14 @@ try{
  await click('#right-drawer-toggle');
  assert.equal(await js('document.querySelector("#right-search-drawer").dataset.open'),'true');
  for(let i=0;i<80&&!(await js('document.querySelectorAll("#net-search-results .net-song-card").length>0'));i++)await nap(30);
+ assert.match(await txt('#net-search-status'),/份曲谱/);
+ await click('#net-next');
+ for(let i=0;i<100&&!(await txt('#net-page')).includes('第 2 /');i++)await nap(30);
+ assert.match(await txt('#net-page'),/第 2 \//);
+ await click('[data-search-mode="file"]');
+ assert.equal(await js('document.querySelector("#audio-panel").hidden'),false);
+ assert.match(await txt('#audio-chain'),/SheetSage2 扒谱.*YuE2.*SheetSage2 回扒.*程序化八音/);
+ await click('[data-search-mode="score"]');
  await fill('#net-search-input','星露谷');
  await js('document.querySelector("#net-search-form").requestSubmit()');
  for(let i=0;i<400&&!(await txt('#net-search-results')).includes('星露谷春之牧场');i++)await nap(30);

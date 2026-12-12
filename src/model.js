@@ -32,7 +32,7 @@ function partialLayout(score,path,cfg){
       if(c.cost===0 && Math.abs(e.d-t.d)<EPS)break;
     }
     if(best){tiles.push(best.tile);events=simulate(tiles,segs,cfg);report=compare(goal,events,len)}
-    else if(t.d>WINDOW&&peers.get(t.id)?.g.length>2)reasons.set(t.id,'同一时刻需要新踩 '+peers.get(t.id).g.length+' 块砖；沿四向路线前进时，4×4 身体前沿最多同时压进两块。');
+    else if(t.d>WINDOW&&peers.get(t.id)?.g.length>2)reasons.set(t.id,'同一时刻需要新踩 '+peers.get(t.id).g.length+' 块砖；沿四向路线前进时，2×2 身体前沿最多同时压进两块。');
     else reasons.set(t.id,peers.has(t.id)?(cfg.voices&&cfg.voices<peers.get(t.id).g.length?'超过当前同刻发声上限':'未找到能与同拍音同时进入、且不重叠或误踩的砖位'):'邻近整数位置会重叠、漏踩或在别处误响');
   }
   return {tiles,goal,segs,events,report,reasons};
@@ -46,7 +46,7 @@ export function arrange(score,path,cfg,options={}){
    if(locked.some((t,i)=>!Number.isSafeInteger(t.id)||!Number.isInteger(t.pitch)||t.pitch<0||t.pitch>7||!Number.isInteger(t.x)||!Number.isInteger(t.y)||!allowed(t)||locked.slice(i+1).some(q=>overlaps(q,t)))||new Set(locked.map(t=>t.id)).size!==locked.length)throw Error('锁定砖非法、重叠、编号重复或位于禁摆区');
    const events=simulate(locked,segs,cfg),report=compare(goal,events,routeLength(segs));
    const base={goal,segs,tiles:locked.slice(),events,report,reasons:new Map()};
-   if(land&&!land.legalPath(path))return {...base,status:'infeasible',feasible:false,reason:'人物 4×4 碰撞体越出可走区域或撞到障碍'};
+   if(land&&!land.legalPath(path))return {...base,status:'infeasible',feasible:false,reason:'人物 2×2 碰撞体越出可走区域或撞到障碍'};
    if(complete(report,goal))return {...base,feasible:true,status:'feasible'};
    if(!locked.length&&segs.length===1){const p=freeStraight(goal,segs,cfg,{allowTile:allowed});if(p)return {...p,feasible:true,status:'feasible'}}
    if(!locked.length&&segs.length>1){

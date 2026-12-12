@@ -12,7 +12,7 @@ import {handConstraints,handAudit,violations} from '../src/hand-plan.js';
 let job,region,land,score,cfg,goal,groups,tolerance,limits;
 const pk=p=>p.x+','+p.y;
 function checkPath(p){
- if(!Array.isArray(p)||!p.length||!land.legalPath(p))throw Error('4×4 人物扫过禁区，或路线含非四向移动');
+ if(!Array.isArray(p)||!p.length||!land.legalPath(p))throw Error('2×2 人物扫过禁区，或路线含非四向移动');
  const path=cleanPath(p),s=segments(path);
  if(pk(path[0])!==pk(job.start)||pk(path.at(-1))!==pk(job.end)||routeLength(s)!==job.distance||job.heading&&s[0]?.dir.at(-1)!==job.heading)throw Error('起终点、方向或总步数不符合输入');
  return {path,s};
@@ -25,7 +25,7 @@ function init(input){
  cfg={...defaults,...job.settings};score=buildDualTrack(parseScore(job.text||''),job.accompaniment||'',{voicing:job.voicing||'arpeggio',thirds:!!job.thirds});if(score.errors.length)throw Error(score.errors.join('，'));
  tolerance=job.tolerance??1;if(!Number.isFinite(tolerance)||tolerance<0||tolerance>WINDOW||!Number.isFinite(cfg.speed)||cfg.speed<=0||!Number.isFinite(cfg.bpm)||cfg.bpm<=0)throw Error('无效速度、曲速或距离容差');
  if(!Number.isSafeInteger(job.distance)||job.distance<1||job.distance>18000||job.heading&&!['W','A','S','D'].includes(job.heading))throw Error('无效步数或方向');
- if(!land.walk[land.index(job.start.x,job.start.y)]||!land.walk[land.index(job.end.x,job.end.y)])throw Error('起点或终点放不下 4×4 人物');
+ if(!land.walk[land.index(job.start.x,job.start.y)]||!land.walk[land.index(job.end.x,job.end.y)])throw Error('起点或终点放不下 2×2 人物');
  const locked=job.lockedTiles||[];if(new Set(locked.map(t=>t.id)).size!==locked.length||locked.some((t,i)=>!Number.isSafeInteger(t.id)||t.id<1||!Number.isInteger(t.pitch)||t.pitch<0||t.pitch>7||!land.tile(t)||locked.slice(i+1).some(q=>overlaps(t,q))))throw Error('锁定砖非法');
  goal=targets(score,cfg);groups=groupOnsets(goal);const hints=[];
  for(const p of loopExitPaths(goal,cfg,job.distance)){
@@ -60,7 +60,7 @@ function verify(pts,tiles){
  if(tiles.some(t=>!land.tile(t))||(job.lockedTiles||[]).some(t=>!tiles.some(q=>q.id===t.id&&q.x===t.x&&q.y===t.y&&q.pitch===t.pitch)))return null;
  const plan=checkedPlan(goal,path,tiles,cfg);
  if(!plan||goal.some(n=>Math.abs(plan.report.matched.get(n.id).d-n.d)>tolerance+EPS))return null;
- const a=handAudit(score,cfg,plan);if(limits&&violations(a,limits).length)return null;
+ const a=handAudit(score,cfg,plan);if(a.blockedTurns||limits&&violations(a,limits).length)return null;
  const out=constructionData(job.title||'圈地方案',score,cfg,{plan,path,region,feasible:true,hand:true,limits,handStats:a});if(!out.check.controlsReplayed)return null;return out;
 }
 for await(const line of createInterface({input:process.stdin})){

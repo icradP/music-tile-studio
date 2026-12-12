@@ -1,4 +1,5 @@
 import {worldCell,cellKey,cellStroke,cellBounds} from './area-grid.js';
+import {tileFace,tileFaces} from './tile-face.js';
 import {BODY_SIZE,sweptBody,siteBounds} from './runner.js';
 import {SIZE,TILE_STEP,snapTile,pitches,locate,routeLength} from './model.js';
 import {moveSkeletonNode,slideSkeletonSegment,pullSegmentDetour} from './route-skeleton.js';
@@ -40,17 +41,6 @@ export function createMap(canvas,get,actions){
  }
  function label(str,x,y,col,size,bold,align='center'){
    ctx.font=font(size,bold);ctx.fillStyle=col;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(str,x,y);
- }
- function drawStar(cx0,cy0,outerR,innerR,fill,stroke){
-   ctx.beginPath();
-   for(let i=0;i<10;i++){
-     const r=i%2===0?outerR:innerR,ang=-Math.PI/2+i*Math.PI/5;
-     const px=cx0+Math.cos(ang)*r,py=cy0+Math.sin(ang)*r;
-     if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
-   }
-   ctx.closePath();
-   if(fill){ctx.fillStyle=fill;ctx.fill()}
-   if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.2;ctx.lineJoin='round';ctx.stroke()}
  }
  function drawDaisy(x,y){
    for(let i=0;i<4;i++){
@@ -267,36 +257,32 @@ export function createMap(canvas,get,actions){
    // 1-Brick (4x4 sub-cell) Star Musical Tiles
    for(const tile of s.tiles){
      const t=ghost?.id===tile.id?ghost:tile,isHot=hot.includes(tile.id),isSel=tile.id===s.selected;
-     const lift=isHot?-1.6:0;
-     const x=sx(t.x),y=sy(t.y)-lift,size=SIZE*k;
-     const [degree,name,color]=pitches[tile.pitch];
-     const rad=Math.min(9,Math.max(2.5,k*0.52));
+     const size=SIZE*k,depth=Math.min(4,size*.07),lift=isHot?depth*.8:0;
+     const x=sx(t.x),y=sy(t.y)+lift;
+     const [degree,,color]=pitches[tile.pitch];
+     const rad=Math.min(5,size*.05);
 
      if(isHot){
        box(x-3.5,y-3.5,size+7,size+8.5,rad+3,'rgba(255,244,184,0.72)','rgba(255,253,235,0.95)',2);
      }
-     box(x+1,y+3.4+lift,size,size,rad,'rgba(72,96,52,0.24)');
-     box(x+.5,y+1.8,Math.max(1,size-1),Math.max(1,size-1),rad,'rgba(78,62,43,0.26)');
-     box(x+.5,y+.5,Math.max(1,size-1),Math.max(1,size-1.4),rad,color,'rgba(255,253,246,0.78)',1.2);
-
-     if(size>15){
-       box(x+3.2,y+3,size-6.4,size-6.8,Math.max(2,rad-2),null,'rgba(255,253,245,0.62)',1.1);
-       if(size>26){
-         drawStar(x+size/2,y+size*0.47,size*0.36,size*0.18,isHot?'rgba(255,254,242,0.86)':'rgba(255,253,245,0.52)','rgba(255,255,255,0.78)');
-         label(degree,x+size/2,y+size*0.41,'#3b3125',Math.min(23,size*0.39),800);
-         label(name,x+size/2,y+size*0.73,'#5c4e3d',Math.min(11.5,size*0.21),700);
-       }else{
-         label(degree,x+size/2,y+size/2,'#3b3125',size*0.52,800);
-       }
-       if(size>34){
-         const visits=s.visitCounts?.get(tile.id)||0,caption=((s.midiParts?['','Ⅰ·','Ⅱ·','双·']:['','上·','下·','双·'])[s.staffMarks?.get(tile.id)||0])+'T'+String(tile.id).padStart(2,'0')+(visits>1?' ×'+visits:'');
-         const blockedTop=s.tiles.some(o=>o.id!==tile.id&&o.x<t.x+SIZE&&t.x<o.x+SIZE&&t.y>=o.y+SIZE&&t.y<=o.y+SIZE+1);
-         const blockedBot=s.tiles.some(o=>o.id!==tile.id&&o.x<t.x+SIZE&&t.x<o.x+SIZE&&o.y>=t.y+SIZE&&o.y<=t.y+SIZE+1);
-         const tagY=blockedTop&&!blockedBot?y+size+3:blockedTop?y+3:y-15;
-         ctx.font=font(9.5,700);const half=ctx.measureText(caption).width/2,mid=x+size/2;
-         box(mid-half-4.5,tagY,half*2+9,13,6,'rgba(255,251,240,0.94)','rgba(176,156,118,0.65)',1);
-         label(caption,mid,tagY+6.5,'#4e4434',9.5,700);
-       }
+     // Keep neighboring tiles flush and the base stationary as the face sinks.
+     box(x,y-lift,size,size,rad,tileFaces[tile.pitch][2]);
+     const side=size-depth;
+     if(size>=20){
+       ctx.drawImage(tileFace(tile.pitch,size<34),x,y,size,side);
+     }else{
+       box(x,y,size,side,rad,color);
+       if(size>=13)label(degree,x+size/2,y+side/2,'#392e26',size*.55,800);
+     }
+     if(isHot)box(x,y,size,side,rad,'#fff7dc40','#fffef8',Math.min(3,size*.08));
+     if(size>34){
+       const visits=s.visitCounts?.get(tile.id)||0,caption=((s.midiParts?['','Ⅰ·','Ⅱ·','双·']:['','上·','下·','双·'])[s.staffMarks?.get(tile.id)||0])+'T'+String(tile.id).padStart(2,'0')+(visits>1?' ×'+visits:'');
+       const blockedTop=s.tiles.some(o=>o.id!==tile.id&&o.x<t.x+SIZE&&t.x<o.x+SIZE&&t.y>=o.y+SIZE&&t.y<=o.y+SIZE+1);
+       const blockedBot=s.tiles.some(o=>o.id!==tile.id&&o.x<t.x+SIZE&&t.x<o.x+SIZE&&o.y>=t.y+SIZE&&o.y<=t.y+SIZE+1);
+       const tagY=blockedTop&&!blockedBot?y+size+3:blockedTop?y+3:y-15;
+       ctx.font=font(9.5,700);const half=ctx.measureText(caption).width/2,mid=x+size/2;
+       box(mid-half-4.5,tagY,half*2+9,13,6,'rgba(255,251,240,0.94)','rgba(176,156,118,0.65)',1);
+       label(caption,mid,tagY+6.5,'#4e4434',9.5,700);
      }
      if(isSel){
        box(x-2.2,y-2.2,size+4.4,size+4.8,rad+2,null,'#e87846',2.4);

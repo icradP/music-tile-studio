@@ -519,7 +519,7 @@ export async function solveRegionJob(rawJob,{seed=42,seconds=10,iterations=20}={
   }
   const pf=createPathfinder(land);
   if(!pf.inBounds(job.start.x,job.start.y)||!pf.inBounds(job.end.x,job.end.y)||!land.walk[land.index(job.start.x,job.start.y)]||!land.walk[land.index(job.end.x,job.end.y)]){
-   throw Error('起点或终点放不下 4×4 人物');
+   throw Error('起点或终点放不下 2×2 人物');
   }
   const locked=job.lockedTiles||[];
   if(new Set(locked.map(t=>t.id)).size!==locked.length||locked.some((t,i)=>!Number.isSafeInteger(t.id)||t.id<1||!Number.isInteger(t.pitch)||t.pitch<0||t.pitch>7||!land.tile(t)||locked.slice(i+1).some(q=>overlaps(t,q)))){
@@ -527,7 +527,7 @@ export async function solveRegionJob(rawJob,{seed=42,seconds=10,iterations=20}={
   }
 
   function checkPath(p){
-   if(!Array.isArray(p)||!p.length||!land.legalPath(p))throw Error('4×4 人物扫过禁区，或路线含非四向移动');
+   if(!Array.isArray(p)||!p.length||!land.legalPath(p))throw Error('2×2 人物扫过禁区，或路线含非四向移动');
    const path=cleanPath(p),s=segments(path);
    if(pk(path[0])!==pk(job.start)||pk(path.at(-1))!==pk(job.end)||routeLength(s)!==steps||(job.heading&&s[0]?.dir.at(-1)!==job.heading)){
     throw Error('起终点、方向或总步数不符合输入');
@@ -615,7 +615,7 @@ export async function solveRegionJob(rawJob,{seed=42,seconds=10,iterations=20}={
     memo.set(key,null);return null;
    }
    const audit=handAudit(score,cfg,plan);
-   if(limits&&violations(audit,limits).length){memo.set(key,null);return null}
+   if(audit.blockedTurns||limits&&violations(audit,limits).length){memo.set(key,null);return null}
    const result=constructionData(job.title||'圈地方案',score,cfg,{plan,path:checked.path,region,feasible:true,hand:true,limits,handStats:audit});
    if(!result.check.controlsReplayed){memo.set(key,null);return null}
 

@@ -1,5 +1,5 @@
 import {timingAudit,compareTiming,runningCornerAudit} from './timing.js';
-import {EPS,WINDOW,snapTile,straightPath,arrange,groupOnsets,segments,simulate,compare,routeLength,metrics} from './model.js';
+import {EPS,WINDOW,entryVariants,snapTile,straightPath,arrange,groupOnsets,segments,simulate,compare,routeLength,metrics} from './model.js';
 import {compactPlan,usage} from './compact.js';
 import {phraseIndex} from './phrase-index.js';
 import {phraseRecipes,buildCircuit} from './phrase-circuit.js';
@@ -23,6 +23,7 @@ export function handAudit(score,cfg,plan){
  const phrases=plan.report.missing.length||plan.report.extra.length||plan.report.split.length?[]:phraseIndex(score,groupOnsets(plan.goal),plan.report.matched).runs;
  const timing=timingAudit(plan,cfg),corners=runningCornerAudit(plan,cfg);
  return {...m,minRun,maxMs:timing.maxMs,meanMs:timing.meanMs,maxPartMeanMs:timing.maxPartMeanMs,maxGapErrorMs:timing.maxGapErrorMs,repeatBars:phrases[0]?.bars||0,phrases,
+  emptyTurns:corners.emptyTurns,alignedTurns:corners.alignedTurns,blockedTurns:corners.blockedTurns,
   cornerDuals:corners.cornerDuals,cornerBursts:corners.cornerBursts,cornerRapid:corners.cornerRapid,cornerSingles:corners.cornerSingles,cornerTouches:corners.cornerTouches,silentTurns:corners.silentTurns,tightRunLegs:corners.tightRunLegs,running:corners.running,
   reversals:plan.segs.filter((s,i)=>i&&(s.dx*plan.segs[i-1].dx+s.dy*plan.segs[i-1].dy===-1)).length,
   missed:plan.report.missing.length,extra:plan.report.extra.length,split:plan.report.split.length};
@@ -30,6 +31,7 @@ export function handAudit(score,cfg,plan){
 export function violations(a,c){
  const checks=[
  [a.missed+a.extra+a.split>0,'漏音、误触或和音错开'],
+ [a.blockedTurns>0,'有 '+a.blockedTurns+' 处跑步转弯未留空或未正对单砖'],
  [a.running&&a.cornerDuals>0,'跑步拐弯处出现双音（含衔接处共 '+a.cornerDuals+' 处）'],
  [a.minRun!==null&&a.minRun<c.minRun,'最短直跑 '+a.minRun+' 格，要求至少 '+c.minRun],
  [a.turns>c.maxTurns,'需转向 '+a.turns+' 次，上限 '+c.maxTurns],
@@ -44,7 +46,7 @@ export function violations(a,c){
 function priority(a,b,lim,base){
  const total=x=>.42*x.tiles/Math.max(1,base.tiles)+.36*x.siteArea/Math.max(1,base.siteArea)+.22*x.turns/Math.max(1,lim.maxTurns);
  const field={turns:'turns',space:'siteArea',tiles:'tiles'}[lim.priority];
- return compareTiming(a,b)||(field?a[field]-b[field]:0)||total(a)-total(b);
+ return compareTiming(a,b)||a.alignedTurns-b.alignedTurns||(field?a[field]-b[field]:0)||total(a)-total(b);
 }
 export function missingHand(base,limits,message){
  const goal=base.goal;return {name:'未找到合规手跑路线',hand:true,feasible:false,message,limits,path:[],phrases:[],baseline:usage(base),
@@ -84,8 +86,10 @@ export function planHand(score,cfg,input={},base=arrange(score,straightPath(scor
    for(const s of geom){const recipe=rs[s.recipe];if(!recipe)continue;
      const work=buildCircuit(gs,recipe,s.shape,s.connect,Math.max(limits.minRun,s.m),end);if(!work)continue;
      const p=s.transfer?connectRestPhrase(base,cfg,work,s.transfer,Math.max(limits.minRun,s.m)):work.path;
-     const plan=p&&arrangeOnRoute(base,p,cfg,Math.min(WINDOW,Math.min(limits.maxMs,52)*cfg.speed/1000));
-     if(plan)offer(p,plan,'乐句直道与回程支路');
+     for(const path of entryVariants(p)){
+       const plan=arrangeOnRoute(base,path,cfg,Math.min(WINDOW,Math.min(limits.maxMs,52)*cfg.speed/1000));
+       if(plan)offer(path,plan,'乐句直道与回程支路');
+     }
    }
    // A single long shared phrase can use a six-turn loop; no interlude is skipped.
    const endEven=snapTile(Math.ceil(gs.at(-1)[0].d)+4);
@@ -94,7 +98,7 @@ export function planHand(score,cfg,input={},base=arrange(score,straightPath(scor
        const a=Math.max(0,snapTile(Math.round(gs[run.i][0].d)+bias));
        for(const bOff of [4,2]){
          const b=snapTile(Math.ceil(gs[run.i+run.n-1][0].d)+bOff);
-         offer(lassoPath(a,b,2*Math.round(run.p/2),h,endEven,1),null,'长直道单圈复奏');
+         for(const path of entryVariants(lassoPath(a,b,2*Math.round(run.p/2),h,endEven,1)))offer(path,null,'长直道单圈复奏');
        }
      }
    }

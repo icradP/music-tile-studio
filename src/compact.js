@@ -1,8 +1,9 @@
+import {turnClearance} from './timing.js';
 import {BODY_HALF} from './runner.js';
 import {siteBounds} from './runner.js';
 // Search alternative player routes. Tile geometry, voices and score timing are
 // rechecked on each entire route, including all passes through previously built tiles.
-import {P,SIZE,EPS,groupOnsets,arrange,straightPath,segments,simulate,compare,overlaps,metrics} from './model.js';
+import {P,SIZE,START_X,EPS,groupOnsets,arrange,straightPath,segments,simulate,compare,overlaps,metrics} from './model.js';
 
 import {sharedFieldCandidates} from './shared-field.js';
 
@@ -28,14 +29,15 @@ function assessed(tiles,path,base,cfg){
  return {tiles,segs,events,report,goal:base.goal,reasons:new Map(base.reasons)};
 }
 export function gradualFolds(base,gs,cfg,end,inset,maxPairs=Infinity){
- const byId=new Map(base.tiles.map(t=>[t.id,t])),tiles=[],path=[P(0,2)];
+ const byId=new Map(base.tiles.map(t=>[t.id,t])),tiles=[],path=[P(START_X,SIZE/2)];
  const groups=gs.map(g=>({g,key:signature(g),pieces:g.map(t=>byId.get(base.report.matched.get(t.id)?.tile)).filter(Boolean)}));
  const pad=BODY_HALF;let shift=0,prev=null;
+ end+=START_X;
  for(const [i,current] of groups.entries()){
    const {g,key,pieces}=current;
    if((path.length-1)/2<maxPairs&&prev?.key===key&&prev.complete&&pieces.length===g.length&&prev.pieces.every(t=>t.x===prev.pieces[0].x)){
      const far=prev.pieces[0].x+SIZE+pad;
-     const turn=Math.round((g[0].d+far-shift)/2),back=Math.ceil(far)-inset;
+     const turn=Math.round((START_X+g[0].d+far-shift)/2),back=Math.ceil(far)-inset;
      const nextShift=shift+2*(turn-back),next=groups.slice(i+1).find(o=>o.pieces.length);
      // Do not cross the next new station on the way out, or overlap its tiles.
      if(turn>=far+1-EPS&&turn>path.at(-1).x&&back<far&&
@@ -55,7 +57,7 @@ export function gradualFolds(base,gs,cfg,end,inset,maxPairs=Infinity){
 // Trace a repeating orthogonal pattern, stopping a little past the final attack.
 // The remaining notated time is played standing at the end so rests are preserved.
 function walkPattern(end,first,legs){
- const path=[P(0,2)];let left=end,i=0;
+ const path=[P(START_X,SIZE/2)];let left=end,i=0;
  while(left>0&&path.length<100){
    const [dx,dy,length]=i===0?first:legs[(i-1)%legs.length];
    const n=Math.min(length,left),a=path.at(-1);
@@ -98,7 +100,7 @@ export function compactPlan(score,cfg,base=arrange(score,straightPath(score,cfg)
  let best={path,plan:base,name:'保留直线'},bestStats=baseline;
  const baseMean=metrics(base,cfg).mean,basePeak=peakError(base);
  function consider(candidate){
-   if(!candidate)return;
+   if(!candidate||turnClearance(candidate.plan,cfg).blockedTurns)return;
    const p=candidate.plan,s=usage(p),r=p.report;
    if(r.extra.length||r.split.length||[...base.report.matched.keys()].some(id=>!r.matched.has(id)))return;
    if(s.siteArea>baseline.siteArea||s.tiles>baseline.tiles||s.area>baseline.area||s.tiles===baseline.tiles&&s.area===baseline.area)return;
@@ -110,7 +112,7 @@ export function compactPlan(score,cfg,base=arrange(score,straightPath(score,cfg)
    best=candidate;bestStats=s;
  }
  if(gs.length>1&&cfg.retrigger){
-   const end=Math.min(path[1].x,Math.ceil(gs.at(-1)[0].d)+2);
+   const end=Math.min(path[1].x-path[0].x,Math.ceil(gs.at(-1)[0].d)+2);
    for(const inset of [2,1])consider(gradualFolds(base,gs,cfg,end,inset));
    if(gs.length<=48)for(const opt of trialPaths(gs,cfg,end))consider({...opt,plan:arrange(score,opt.path,cfg)});
  }

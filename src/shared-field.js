@@ -240,9 +240,17 @@ function synthesizeBoard(gs,clock,seedTiles,budget,maxTiles=31){
    let gi=res.groupIdx;
    if(gi<0){gi=gs.findIndex(g=>g[0].d>=res.tick-2);if(gi<0)return null}
    const need=gs[gi].map(n=>n.pitch).sort((a,b)=>a-b);
-   if(tiles.length+need.length>maxTiles)return null;
-
    const candMap=new Map();
+   // Extend an existing single into a chord before duplicating both notes.
+   if(need.length===2)for(const t of tiles){
+     const slot=need.indexOf(t.pitch);if(slot<0)continue;
+     for(const [dx,dy] of [[4,0],[0,4],[-4,0],[0,-4]]){
+       const p={id:tiles.length+1,pitch:need[1-slot],x:t.x+dx,y:t.y+dy};
+       if(tiles.some(u=>overlaps(u,p)))continue;
+       const dist=Math.min(...res.centers.map(c=>Math.abs(p.x+2-c.x)+Math.abs(p.y+2-c.y)));
+       if(dist<=10)candMap.set('pair:'+p.x+','+p.y+','+p.pitch,{prop:[p],dist:dist-6});
+     }
+   }
    const stride=Math.max(1,Math.floor(res.centers.length/24));
    for(let idx=0;idx<res.centers.length;idx+=stride){
      const c=res.centers[idx];
@@ -260,6 +268,7 @@ function synthesizeBoard(gs,clock,seedTiles,budget,maxTiles=31){
    const cands=[...candMap.values()].sort((a,b)=>a.dist-b.dist);
    let bestNext=null,bestTick=res.tick;
    for(const {prop} of cands.slice(0,28)){
+     if(tiles.length+prop.length>maxTiles)continue;
      if(budget.ticks>budget.maxTicks||performance.now()>budget.deadline)break;
      const trial=[...tiles,...prop];
      const tr=traceFeasible(trial,clock);

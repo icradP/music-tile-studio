@@ -1,16 +1,19 @@
 import {timedToken} from './note-duration.js';
 // Model units: integer tile origins, continuous grid distance and seconds.
-import {BODY_SIZE,BODY_HALF,bodyOnPlate} from './runner.js';
+import {TILE_SIZE,BODY_SIZE,BODY_HALF,bodyOnPlate} from './runner.js';
 export {BODY_SIZE} from './runner.js';
-export const SIZE=4, TILE_STEP=2, RUN_SPEED=19.4, WALK_SPEED=5.72, EPS=1e-7;
+export const SIZE=TILE_SIZE, TILE_STEP=SIZE/2, RUN_SPEED=19.4, WALK_SPEED=5.72, EPS=1e-7;
+// Align the leading edge, not the runner centre, to the half-tile grid.
+// A perpendicular centre on a seam remains able to play both sides.
+export const START_X=TILE_STEP-BODY_HALF;
 export const snapTile=v=>(Math.round(v/TILE_STEP)*TILE_STEP)+0;
 export const ceilTile=v=>(Math.ceil((v-EPS)/TILE_STEP)*TILE_STEP)+0;
 export const floorTile=v=>(Math.floor((v+EPS)/TILE_STEP)*TILE_STEP)+0;
 export const isAlignedTile=t=>Number.isSafeInteger(t?.x)&&Number.isSafeInteger(t?.y)&&t.x%TILE_STEP===0&&t.y%TILE_STEP===0;
 export const pitches = [
-  ['1','C4','#ff9c85',261.6256],['2','D4','#ffc677',293.6648],['3','E4','#f3dd83',329.6276],
-  ['4','F4','#aadca3',349.2282],['5','G4','#83d8ce',391.9954],['6','A4','#96bff5',440],
-  ['7','B4','#b9a7ef',493.8833],["1'",'C5','#ebaad1',523.2511]
+  ['1','C4','#d48b9f',261.6256],['2','D4','#ae98c9',293.6648],['3','E4','#96bad5',329.6276],
+  ['4','F4','#90b883',349.2282],['5','G4','#b6b568',391.9954],['6','A4','#e9ce70',440],
+  ['7','B4','#f5b35d',493.8833],["1'",'C5','#ed897d',523.2511]
 ];
 export const tileMidi=Object.freeze([60,62,64,65,67,69,71,72]);
 export const defaults={speed:RUN_SPEED,bpm:116.4,width:BODY_SIZE,edge:0,cooldown:0,retrigger:true,voices:0};
@@ -72,6 +75,19 @@ export function withAccompaniment(base,text='',thirds=false){
  return {...base,notes,beats:Math.max(base.beats,track.beats),errors:[...base.errors,...track.errors.map(e=>'伴奏　'+e)]};
 }
 export const P=(x,y)=>({x,y});
+// Move only the endpoints of an automatic route. With even turning points
+// the body now enters aligned plates one cell later on every leg. Shorten
+// the approach and add the same distance on exit. Keep the original as a
+// separate candidate for off-grid rhythms and for blocked approaches.
+export function* entryVariants(path){
+  if(!path?.length)return;
+  const a=path[0],b=path[1],y=path.at(-2),z=path.at(-1);
+  if(START_X>0&&path.length>2&&Math.abs(b.x-a.x)+Math.abs(b.y-a.y)>START_X){
+    const advance=(p,q,r)=>P(p.x+Math.sign(r.x-q.x)*START_X,p.y+Math.sign(r.y-q.y)*START_X);
+    yield [advance(a,a,b),...path.slice(1,-1),advance(z,y,z)];
+  }
+  yield path;
+}
 export function segments(path){
   let at=0;const out=[];
   for(let i=1;i<path.length;i++){
@@ -93,10 +109,12 @@ export function locate(segs,d) {
   return {x:s.a.x+t*s.dx,y:s.a.y+t*s.dy,s};
 }
 export function targets(score,cfg){
-  return score.notes.map(n=>({...n,time:n.beat*60/cfg.bpm,d:n.beat*60*cfg.speed/cfg.bpm}));
+  return score.notes.map(n=>({...n,time:n.beat*60/cfg.bpm,d:n.beat*60*cfg.speed/cfg.bpm,
+    duration:n.length*60/cfg.bpm}));
 }
+export const straightLength=(score,cfg)=>Math.max(5,Math.ceil(score.beats*60*cfg.speed/cfg.bpm));
 export function straightPath(score,cfg){
-  return [P(0,2),P(Math.max(5,Math.ceil(score.beats*60*cfg.speed/cfg.bpm)),2)];
+  return [P(START_X,SIZE/2),P(START_X+straightLength(score,cfg),SIZE/2)];
 }
 export function overlaps(a,b){return a.x<b.x+SIZE && b.x<a.x+SIZE && a.y<b.y+SIZE && b.y<a.y+SIZE}
 // Solve the open rectangle along a continuous cardinal segment. An onset is
@@ -123,7 +141,7 @@ export function contacts(tile,segs,cfg){
 export function pressureSpans(tiles,segs,cfg){
   const entries=[];
   for(const tile of tiles)for(const span of contacts(tile,segs,cfg))
-    entries.push({...span,time:span.d/cfg.speed,tile:tile.id,pitch:tile.pitch});
+    entries.push({...span,time:span.d/cfg.speed,duration:(span.exit-span.d)/cfg.speed,tile:tile.id,pitch:tile.pitch});
   entries.sort((a,b)=>a.d-b.d || a.tile-b.tile);
   return entries;
 }

@@ -1,7 +1,7 @@
 import {BODY_HALF} from './runner.js';
 import {nearestEntries} from './timing.js';
 import {fitIntegerRoute} from './precision-layout.js';
-import {SIZE,EPS,WINDOW,P,snapTile,isAlignedTile,straightPath,segments,routeLength,compare,groupOnsets,targets,arrange} from './model.js';
+import {SIZE,TILE_STEP,EPS,WINDOW,P,snapTile,isAlignedTile,straightLength,straightPath,segments,routeLength,compare,groupOnsets,targets,arrange} from './model.js';
 import {handAudit,handConstraints,violations} from './hand-plan.js';
 import {appendPoint,arrangeOnRoute} from './hand-route.js';
 import {cleanPath,checkedPlan} from './route-improve.js';
@@ -22,7 +22,7 @@ export function emptyAreaPlan(score,cfg){
 function rank(a,baseline,options,limits){
  const priority=limits?.priority??({reuse:'tiles',shared:'tiles',wide:'turns'}[options.strategy]||'balanced');
  const balance=a.tiles/Math.max(1,baseline.tiles)+a.siteArea/Math.max(1,baseline.siteArea)+.33*a.turns+.15*(a.minRun!==null&&a.minRun<4?4-a.minRun:0)+a.meanMs/90;
- const cornerHazard=a.running?[a.cornerDuals||0,a.cornerBursts||0]:[0,0];
+ const cornerHazard=a.running?[a.cornerDuals||0,a.cornerBursts||0,a.alignedTurns||0]:[0,0,0];
  const timing=[a.maxMs,a.maxPartMeanMs,a.meanMs,a.maxGapErrorMs].map(ms=>Math.round(ms*1e5));
  const spatial=[({space:a.siteArea,tiles:a.tiles,turns:a.turns}[priority]??0),balance];
  return options.preference==='route'?[...cornerHazard,...spatial,...timing]:[...cornerHazard,...timing,...spatial];
@@ -83,7 +83,7 @@ export function planPaintedArea(score,cfg,cells,options={}){
  if(!region)return failure('先涂出允许跑步和摆砖的方块。');
  cells=cells.slice().sort((a,b)=>a.y-b.y||a.x-b.x);
  const land=compileLand(region),keys=new Set(cells.map(p=>cellKey(p.x,p.y))),has=(x,y)=>keys.has(cellKey(x,y));
- const groups=groupOnsets(goal),end=straightPath(score,cfg)[1].x;
+ const groups=groupOnsets(goal),end=straightLength(score,cfg);
  const limits=options.useLimits?handConstraints(options.limits):null;
  if(cfg.voices){
    const g=groups.find(g=>g.length>cfg.voices);
@@ -104,7 +104,7 @@ export function planPaintedArea(score,cfg,cells,options={}){
  function admit(path,tiles,name){
    if(!land.legalPath(path)||!tiles.every(t=>isAlignedTile(t)&&land.tile(t)))return false;
    const plan=checkedPlan(goal,path,tiles,cfg);if(!plan||routeLength(plan.segs)<end-EPS)return false;
-   const audit=handAudit(score,cfg,plan),issues=limits?violations(audit,limits):[];
+   const audit=handAudit(score,cfg,plan),issues=limits?violations(audit,limits):audit.blockedTurns?['跑步转弯需留空或正对单砖']:[];
    if(!limits&&options.strategy==='wide'&&audit.minRun!==null&&audit.minRun<12)issues.push('宽敞少拐要求两次转向间至少直跑 3 砖');
    if(issues.length){if(!closest||issues.length<closest.length)closest=issues;return false}
    const r=rank(audit,baseline,options,limits);
@@ -129,8 +129,8 @@ export function planPaintedArea(score,cfg,cells,options={}){
      if(!ok){const relaxed=fitIntegerRoute(goal,segs,cfg,{allowTile:land.tile,tolerance:WINDOW,budget:90});if(relaxed)admit(p,relaxed.tiles,name)}
    }
  }
- // Maximal straight corridors. A one-brick corridor has exactly one legal
- // transverse centre coordinate, and still allows turns at integer subcells.
+ // Maximal straight corridors. A one-brick corridor now has three legal
+ // transverse centre coordinates. A two-cell corridor has one.
  const lanes=[];
  // The brush remains 4×4. Walk the *eroded* mask on every integer row and
  // column: off-centre straights and corners do not snap to painted brick centres.
@@ -147,7 +147,10 @@ export function planPaintedArea(score,cfg,cells,options={}){
      }
    }
  }
- lanes.sort((a,b)=>b.span-a.span);
+ // Prefer the centre lane before de-duplicating strips. A return on
+ // the edge of a one-tile corridor would graze the plate off-centre.
+ const offset=l=>Math.abs((l.dx?l.p.y:l.p.x)%TILE_STEP);
+ lanes.sort((a,b)=>b.span-a.span||offset(a)-offset(b));
  const laneWalk=(lane,first,low,high)=>{
    let d=0,at=0,target=first;const {p,dx,dy}=lane,path=[p];
    while(d<end&&path.length<2048){
@@ -236,7 +239,13 @@ export function planPaintedArea(score,cfg,cells,options={}){
    // Use the existing phrase/serpentine optimizer as another source of 2D
    // layouts, but place them in the actual world coordinates of this mask.
    if(branches&&cells.length>=new Set(goal.map(n=>n.pitch)).size){
-     const free=autoPlanRoute(score,cfg,{base,strategy:options.strategy,preference:options.preference,useLimits:options.useLimits,limits:options.limits});
+     // The best open-field loop need not fit a long, narrow painted site.
+     // Include its real dimensions when comparing complete routes.
+     const site=cellBounds(cells),width=(site.X-site.x)*SIZE,height=(site.Y-site.y)*SIZE;
+     const fitLimits=limits?{...limits,maxWidth:Math.min(width,limits.maxWidth||width),maxHeight:Math.min(height,limits.maxHeight||height)}
+       :{maxWidth:width,maxHeight:height,minRun:options.strategy==='wide'?12:1,minBars:0,
+         maxMs:Math.min(2000,Math.ceil(WINDOW*1000/cfg.speed)),maxTurns:Math.min(end,20000),maxTiles:Math.min(20000,Math.max(1,goal.length)),maxArea:width*height};
+     const free=autoPlanRoute(score,cfg,{base,strategy:options.strategy,preference:options.preference,useLimits:true,limits:fitLimits,paintedBounds:{width,height}});
      if(free.feasible){let refits=0;
        fitLayout(free.path,free.plan.tiles,cells,land,(p,ts)=>admit(p,ts,'区内'+free.name),p=>{
          if(++refits>16)return false;
@@ -262,7 +271,7 @@ export async function planPaintedAreaWithMilp(score,cfg,cells,options={}){
  const base=options.base??arrange(score,straightPath(score,cfg),cfg);
  const baseline=usage(base),goal=base.goal;
  if(!goal.length)return syncRes;
- const land=compileLand(region),groups=groupOnsets(goal),end=Math.round(straightPath(score,cfg)[1].x);
+ const land=compileLand(region),groups=groupOnsets(goal),end=Math.round(straightLength(score,cfg));
  const limits=options.useLimits?handConstraints(options.limits):null;
  if(cfg.voices&&groups.some(g=>g.length>cfg.voices))return syncRes;
 
@@ -274,7 +283,7 @@ export async function planPaintedAreaWithMilp(score,cfg,cells,options={}){
   if(!land.legalPath(path)||!tiles.every(t=>isAlignedTile(t)&&land.tile(t)))return false;
   const plan=checkedPlan(goal,path,tiles,cfg);
   if(!plan||routeLength(plan.segs)<end-EPS)return false;
-  const audit=handAudit(score,cfg,plan),issues=limits?violations(audit,limits):[];
+  const audit=handAudit(score,cfg,plan),issues=limits?violations(audit,limits):audit.blockedTurns?['跑步转弯需留空或正对单砖']:[];
   if(!limits&&options.strategy==='wide'&&audit.minRun!==null&&audit.minRun<12)return false;
   if(issues.length)return false;
   const r=rank(audit,baseline,options,limits);

@@ -1,4 +1,4 @@
-import {P,EPS,snapTile,groupOnsets} from './model-core.js';
+import {P,EPS,START_X,BODY_SIZE,snapTile,groupOnsets} from './model-core.js';
 import {cleanPath} from './route-improve.js';
 function findPeriodicLoops(gs,tol=0.35){
  const key=gs.map(g=>g.map(n=>n.pitch).sort().join('+')),matches=[];
@@ -208,24 +208,24 @@ export function* evenSweeps(goal,total,minRun,widthLimit=0,heightLimit=0,running
  const counts=new Set([2,3,4,5,6,8,10,12,16]);
  if(widthLimit>8)counts.add(Math.ceil((total+hBase)/(widthLimit-8+hBase)));
  for(const rows of counts){
-   if(rows<2||rows>150||heightLimit&&(rows-1)*hBase+4>heightLimit)continue;
+   if(rows<2||rows>150||heightLimit&&(rows-1)*hBase+BODY_SIZE>heightLimit)continue;
    const w=(total-(rows-1)*hBase)/rows;if(w<minRun+4||widthLimit&&w>widthLimit)continue;
    const wideSlack=Math.max(20,Math.min(64,Math.round(w*0.35)));
    for(const slack of (running?[wideSlack,6]:[0,4,wideSlack])){
-     const path=[P(0,2)];let x=0,y=2,dir=1,at=0,ok=true;
+     const path=[P(START_X,2)];let x=START_X,y=2,dir=1,at=0,ok=true;
      for(let r=1;r<rows;r++){
        const aim=Math.round(w*r+hBase*(r-1));let best=-Infinity,end=null,chosenH=hBase;
        for(const relaxRapid of (running?[false,true]:[false])){
          for(const hTry of hChoices){
-           if(heightLimit&&y+hTry+(rows-1-r)*minRun+2>heightLimit)continue;
+           if(heightLimit&&y-2+hTry+(rows-1-r)*minRun+BODY_SIZE>heightLimit)continue;
            for(let s=aim-slack;s<=aim+slack;s++){
              const q=x+dir*(s-at);
              const maxOver=slack>6?Math.min(40,slack):6;
              if(s-at<minRun||total-(s+hTry)<minRun*(rows-r)||q< -maxOver||q>w+maxOver)continue;
-             if(widthLimit&&(q<0||q>widthLimit-4))continue;
+             if(widthLimit&&(q<START_X||q>START_X+widthLimit-BODY_SIZE))continue;
              const bSc=bridgeScore(ds,sizes,s,hTry,running,relaxRapid);
              if(bSc<-1e8)continue;
-             const val=bSc-.04*Math.abs(s-aim)-.05*Math.abs(q-(dir>0?w:0));
+             const val=bSc-.04*Math.abs(s-aim)-.05*Math.abs(q-START_X-(dir>0?w:0));
              if(val>best){best=val;end=s;chosenH=hTry}
            }
          }

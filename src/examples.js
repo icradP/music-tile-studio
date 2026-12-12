@@ -1,6 +1,10 @@
 import {pianoRepertoire} from './library-scores.js';
 import {recordingTiles,recordingPath,relativeTimes} from './recording.js';
-import {P,WALK_SPEED,parseScore} from './model.js';
+import {P,RUN_SPEED,WALK_SPEED,SIZE,parseScore} from './model.js';
+import {readTilePackage} from './sheetsage.js';
+import huahai from './huahai-yue2.js';
+import eight from './huahai-eight.js';
+import {programVersion} from './eight-audition.js';
 
 // Complete musical examples shown in the user-facing Example Repertoire.
 const completeSongExamples=[
@@ -43,19 +47,23 @@ const completeSongExamples=[
 // Non-musical geometry / physics regression fixtures kept strictly out of the UI catalog,
 // resolvable only via explicit ID / URL query in automated test suites.
 const calibrationFixtures=[
- {id:'valley',name:'山谷练习曲',tag:'折线校准',description:'八音直角折线校准。',text:'1 2 3 5 | 6 5 3 2',path:[P(4,6),P(36,6),P(36,18),P(2,18)]},
- {id:'offset-t',name:'错位 T 字 · 半砖连音',tag:'几何验算',description:'半砖错位起音校准。',bpm:291,text:'1 2/2 3 -',path:[P(0,8),P(0,-6)]},
+ ...[['walk','走路',WALK_SPEED],['run','跑步',RUN_SPEED]].map(([id,label,speed])=>({
+   id:'octave-'+id,name:'八音试砖 · '+label,tag:'实录音阶',description:'从粉色 do 到珊瑚红 do，连续八块砖。',
+   speed,bpm:speed*60/SIZE,text:"1 2 3 4 | 5 6 7 1' 0"
+ })),
+ {id:'valley',name:'山谷练习曲',tag:'折线校准',description:'八音直角折线校准。',text:'1 2 3 5 | 6 5 3 2',path:[P(5,6),P(36,6),P(36,18),P(1,18)]},
+ {id:'offset-t',name:'错位 T 字 · 半砖连音',tag:'几何验算',description:'半砖错位起音校准。',bpm:291,text:'1 2/2 3 -',path:[P(0,7),P(0,-7)]},
  {id:'pressure-duet',name:'压力板双轨问答',tag:'压板校准',description:'压力板占住与离开校准。',bpm:97,text:'1 0/2 1 0/2 1',accompaniment:'5/2 3 5/2 3 5/2 3/2',
-  path:[0,13,4,13,4,12].map(x=>P(x,2)),tiles:[{id:1,pitch:0,x:2,y:2},{id:2,pitch:4,x:2,y:-2},{id:3,pitch:2,x:8,y:0}]},
+  path:[1,13,4,13,4,12].map(x=>P(x,2)),tiles:[{id:1,pitch:0,x:2,y:2},{id:2,pitch:4,x:2,y:-2},{id:3,pitch:2,x:8,y:0}]},
  {id:'harmony-reuse',name:'双声部折返练习',tag:'折返校准',description:'双声部往返复用校准。',text:'1 2 3 2 | 1 2 3 2',accompaniment:'3 4 5 4 | 3 4 5 4',compact:true},
  {id:'loop-reuse',name:'三音绕圈',tag:'绕圈校准',description:'三音循环复用校准。',text:'1 2 3 | 1 2 3 | 1 2 3',compact:true},
- {id:'two-laps-exit',name:'两圈后向上退出',tag:'出口校准',description:'两圈后直道出口校准。',bpm:97,text:'0/3 1 2 3 4 | 1 2 3 4 | 5',
+ {id:'two-laps-exit',name:'两圈后向上退出',tag:'出口校准',description:'两圈后直道出口校准。',bpm:97,text:'0*5/12 1 2 3 4 | 1 2 3 4 | 5',
   path:[P(0,0),P(12,0),P(12,12),P(0,12),P(0,0),P(12,0),P(12,12),P(0,12),P(0,0),P(0,-10)],
   tiles:[[6,-2],[10,6],[2,10],[-2,2],[-2,-10]].map(([x,y],i)=>({id:i+1,pitch:i,x,y}))},
  {id:'straight',name:'三音直线',tag:'间距验算',description:'一拍十格间距校准。',text:'1 2 3'},
  {id:'rest',name:'延音与休止',tag:'节奏校准',description:'延音与休止校准。',text:'1 - 0 2'},
- {id:'return',name:'原路折返',tag:'折返校准',description:'单砖折返重响校准。',text:'1 0 1',path:[P(0,2),P(12,2),P(0,2)]},
- {id:'seam',name:'沿接缝双音',tag:'双音校准',description:'接缝同时触发校准。',text:'0 1+3',path:[P(0,4),P(20,4)],tiles:[{id:1,pitch:0,x:12,y:0},{id:2,pitch:2,x:12,y:4}]}
+ {id:'return',name:'原路折返',tag:'折返校准',description:'单砖折返重响校准。',text:'1 0 1',path:[P(1,2),P(14,2),P(0,2)]},
+ {id:'seam',name:'沿接缝双音',tag:'双音校准',description:'接缝同时触发校准。',text:'0 1+3',path:[P(1,4),P(21,4)],tiles:[{id:1,pitch:0,x:12,y:0},{id:2,pitch:2,x:12,y:4}]}
 ];
 
 export const titleKey=text=>String(text??'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');
@@ -81,6 +89,25 @@ const library=uniqueWorks([...completeSongExamples,...categorizedRepertoire]);
 const fixtureMap=new Map(calibrationFixtures.map(f=>[f.id,f]));
 export const examples=library.list;
 
+// An excerpt for comparing the run with the written melody. Keep it out of
+// the full-song catalog. The turn adds F4 under the second high C in bar 3.
+const flowerSeaRun={
+ id:'huahai-run',name:'花海 · 游戏跑砖参考',tag:'副歌选段 · 8 小节',
+ description:'按游戏录屏整理。两次起句都保留连续的两个 sol，转弯时在高音 do 下加一次 fa。按谱试听可听到句尾停步的延音。',
+ speed:RUN_SPEED,bpm:70,compact:true,
+ text:[
+   '1/2 2/2 3/2 5*3/8 5*3/2 0*5/8',
+   '3/2 2/2 1/2 2*3/8 3*3/2 0*5/8',
+   "1/2 2/2 3/2 7/4 1'/4 1'*5/4 0/4 1'/2",
+   '7/2 6/2 5/2 6/4 6/2 5*3/2 0/4',
+   '1/2 2/2 3/2 5*3/8 5*7/4 0*3/8',
+   '3/2 2/2 1/2 2*3/8 1*5/4 0*7/8',
+   '1/2 2/2 3/2 5/2 5/2 4/2 4/2 3/2',
+   "1' 3/2 2*9/4 0/4"
+ ].join(' |\n'),
+ accompaniment:'0*4 | 0*4 | 0*2 4*5/4 0*3/4 | 0*4 | 0*4 | 0*4 | 0*4 | 0*4'
+};
+
 // The takes are calibration data opened from 原片. Old preset URLs still
 // resolve to the same score and settings without adding non-music library cards.
 export const recordingTakes=relativeTimes.map((times,i)=>({
@@ -88,6 +115,13 @@ export const recordingTakes=relativeTimes.map((times,i)=>({
  text:'3 2 1 2 | 3 4 3 2',times,tiles:recordingTiles,path:recordingPath
 }));
 export function resolveExample(id){
+ if(id==='huahai-program'){
+   const pianoDocument=programVersion(readTilePackage(eight),'花海 · 程序版');
+   return {id,name:pianoDocument.title,bpm:pianoDocument.bpm,pianoDocument,completeFile:true,compact:true,text:''};
+ }
+ if(id==='huahai-eight')return {id,name:eight.title,bpm:eight.bpm,pianoDocument:readTilePackage(eight),completeFile:true,compact:true,text:''};
+ if(id==='huahai-yue2')return {id,name:huahai.title,bpm:huahai.bpm,pianoDocument:readTilePackage(huahai),completeFile:true,compact:true,text:''};
+ if(id===flowerSeaRun.id)return flowerSeaRun;
  const take=recordingTakes.find(e=>e.id===id);if(take)return take;
  if(id==='haruhikage-hand'||id==='haruhikage-duet'){
    const song=examples.find(e=>e.id==='haruhikage');

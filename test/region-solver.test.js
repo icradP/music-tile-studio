@@ -68,10 +68,10 @@ test('无模板不规则障碍与禁摆通道（~）：时空 A* 自动绕障走
  assert.equal(r.check.tilesInRegion,true);
 });
 
-test('4×4 人物身位不可穿过 3 小格窄缝：自动寻路返回 unknown，强制直穿返回 invalid',async()=>{
+test('2×2 人物身位不可穿过 1 小格窄缝：自动寻路返回 unknown，强制直穿返回 invalid',async()=>{
  const region={rows:[
   ...Array(2).fill('......###......'),
-  ...Array(3).fill('...............'),
+  ...Array(1).fill('...............'),
   ...Array(2).fill('......###......')
  ]};
  const base={region,text:'1',start:{x:2,y:3},end:{x:13,y:3},distance:11};
@@ -81,7 +81,7 @@ test('4×4 人物身位不可穿过 3 小格窄缝：自动寻路返回 unknown�
 
  const fixed=await solveRegionJob({...base,path:[base.start,base.end]},{iterations:0});
  assert.equal(fixed.solverStatus,'invalid');
- assert.match(fixed.message,/4×4/);
+ assert.match(fixed.message,/2×2/);
 });
 
 test('网页涂区异步 HiGHS MILP 管线：带孔环形涂区自动规划两圈复用并物理回放零误差',async()=>{

@@ -1,4 +1,4 @@
-import {BODY_HALF} from './runner.js';
+import {BODY_HALF,sweptBody} from './runner.js';
 // Compare actual pressure-plate entries against the unrounded cumulative
 // beat times. All scores use the same ranking, regardless of their origin.
 import {EPS,SIZE,TILE_STEP,snapTile,locate,groupOnsets} from './model-core.js';
@@ -56,11 +56,42 @@ export const CORNER_CHORD_BUFFER=3.5, CORNER_SILENT_BUFFER=6, RAPID_PAIR_GAP=6.8
 // - cornerRapid: turns cutting inside high-frequency rapid runs (onset gap < 6.8 cells / <350ms) or >=2 triggers near a turn / short U-turn bridge.
 // - cornerTouches: any brick triggered within +-1.5 bricks (6 cells) of a 90-degree turn or on a short U-turn bridge (0 = "拐弯什么都不踩").
 // - silentTurns: number of turns with zero triggers in their +-6-cell zone.
+export const TURN_MARGIN=BODY_HALF;
+export function alignedTurn(p,a,b,t){
+ const x=t.x+SIZE/2-p.x,y=t.y+SIZE/2-p.y;
+ return Math.abs(a.dx*y-a.dy*x)<=EPS&&Math.abs(b.dx*y-b.dy*x)<=EPS;
+}
+// Look at occupied floor, not just onsets. A plate can still be held across
+// the turn, or be pressed from the start with no new onset at all.
+export function turnClearance(plan,cfg){
+ const counts={emptyTurns:0,alignedTurns:0,blockedTurns:0};
+ if(cfg.speed<=8.5)return counts;
+ const segs=plan?.segs||[],tiles=plan?.tiles||[];
+ const overlaps=(r,t)=>r.x<t.x+SIZE-EPS&&r.X>t.x+EPS&&r.y<t.y+SIZE-EPS&&r.Y>t.y+EPS;
+ for(let i=1;i<segs.length;i++){
+   const a=segs[i-1],b=segs[i],p=b.a;
+   const sweep=(s,sign)=>sweptBody(p,{x:p.x+sign*s.dx*Math.min(TURN_MARGIN,s.len),y:p.y+sign*s.dy*Math.min(TURN_MARGIN,s.len)});
+   const before=sweep(a,-1),after=sweep(b,1);
+   let kind='emptyTurns';
+   for(const t of tiles){
+     if(!overlaps(before,t)&&!overlaps(after,t))continue;
+     // Centre on both lanes. On a reversal the two lanes coincide.
+     if(kind!=='emptyTurns'||!alignedTurn(p,a,b,t)){
+       kind='blockedTurns';break;
+     }
+     kind='alignedTurns';
+   }
+   counts[kind]++;
+ }
+ return counts;
+}
+
 export function runningCornerAudit(plan,cfg){
+ const clearance=turnClearance(plan,cfg);
  const isRunning=cfg.speed>8.5;
  const segs=plan?.segs||[];
  if(!isRunning||segs.length<=1){
-   return {running:isRunning,cornerDuals:0,cornerBursts:0,cornerRapid:0,cornerSingles:0,cornerTouches:0,silentTurns:Math.max(0,segs.length-1),tightRunLegs:0};
+   return {...clearance,running:isRunning,cornerDuals:0,cornerBursts:0,cornerRapid:0,cornerSingles:0,cornerTouches:0,silentTurns:Math.max(0,segs.length-1),tightRunLegs:0};
  }
  const evGroups=[];
  for(const e of (plan.events||[])){
@@ -110,7 +141,7 @@ export function runningCornerAudit(plan,cfg){
  }
  const inner=segs.slice(1,-1);
  const tightRunLegs=inner.filter(s=>s.len<8-EPS).length;
- return {running:true,cornerDuals,cornerBursts,cornerRapid,cornerSingles,cornerTouches,silentTurns,tightRunLegs};
+ return {...clearance,running:true,cornerDuals,cornerBursts,cornerRapid,cornerSingles,cornerTouches,silentTurns,tightRunLegs};
 }
 
 export function tempoOrder(a,b,originalBpm){

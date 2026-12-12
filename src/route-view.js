@@ -1,10 +1,11 @@
 import {EPS,routeLength} from './model.js';
 import {measuresOf} from './phrase-index.js';
+import {distanceAt} from './stop-plan.js';
 // Read-only views of one continuous plan. Include early rounded attacks in their
 // own measure. Clipping a segment here never creates a new simulated entry.
 export function inspectionBars(score,plan,cfg){
  const unit=cfg.speed*60/cfg.bpm,len=routeLength(plan.segs);
- const bars=measuresOf(score).map(m=>({...m,d:Math.min(len,m.beat*unit),visits:[]}));
+ const bars=measuresOf(score).map(m=>({...m,d:Math.min(len,plan.stops?distanceAt(m.beat*60/cfg.bpm,plan.stops,cfg.speed):m.beat*unit),visits:[]}));
  let k=0;
  for(const n of plan.goal){
    while(k+1<bars.length&&bars[k+1].beat<=n.beat+EPS)k++;
