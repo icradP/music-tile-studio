@@ -2387,7 +2387,7 @@ body[data-arranged] #clear-chord, body[data-arranged] #auto-chord, body[data-arr
 #net-search-results { overscroll-behavior: contain; }
 #net-pages { padding-inline: 3px; }
 .audio-scroll { overflow-y: auto; overscroll-behavior: contain; padding: 0 5px 8px 0; scrollbar-width: thin; }
-.audio-scroll, #audio-task, #audio-preview, #audio-style, .audio-label, #song-picker {
+.audio-scroll, #audio-task, #audio-preview, .audio-label, #song-picker {
   display: flex; flex-direction: column; gap: 9px;
 }
 .audio-scroll { font-size: 13px; color: var(--ink-soft); }
@@ -2398,7 +2398,6 @@ body[data-arranged] #clear-chord, body[data-arranged] #auto-chord, body[data-arr
 .audio-label select { font-weight: 500; }
 .audio-settings { grid-template-columns: minmax(0,5fr) minmax(0,3fr); }
 .audio-settings:has(#audio-gait-label[hidden]) { grid-template-columns: minmax(0,1fr); }
-#audio-prompt { width: 100%; resize: vertical; line-height: 1.45; }
 #audio-update { color: #a74124; }
 #song-search .cselect { width: 27%; }
 #song-results { max-height: 200px; overflow-y: auto; overscroll-behavior: contain; }

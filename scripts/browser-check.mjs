@@ -117,15 +117,17 @@ try{
        await js('localStorage.setItem("music-tile.audio-job.v1",'+JSON.stringify(last)+')');
      }
      await field('import-audio','click()');
-     assert.match(await field('audio-chain'),/SheetSage2 回扒$/);
+     assert.match(await field('audio-chain'),/SheetSage2 回扒 → 钢琴独奏$/);
      assert.equal(await field('audio-gait-label','hidden'),true);
-     assert.match(await field('audio-prompt','value'),/music box/);
-     await js('(()=>{const s=document.getElementById("audio-preset");s.value="chip";s.dispatchEvent(new Event("change"))})()');
-     assert.match(await field('audio-prompt','value'),/8-bit chiptune/);
+     assert.equal(await js('document.querySelector("#audio-preset,#audio-prompt,#audio-style")'),null);
+     assert.equal(await field('audio-mode','selectedOptions[0].textContent'),'YuE2 钢琴独奏');
      if(env.TEST_STUDIO_JOB){
        await waitUntil(async()=>!(await field('task-import','hidden')));
        assert.equal(await field('task-import'),'导入原谱试听');
        assert.equal(await field('task-downloads','hidden'),false);
+       assert.equal(await field('task-audio-link','hidden'),false);
+       assert.match(await field('task-audio-label'),/钢琴独奏/);
+       assert.equal(await js('fetch(document.getElementById("task-audio-link").href,{headers:{Range:"bytes=0-3"}}).then(r=>r.text())'),'fLaC');
        const job=await js('fetch(document.getElementById("task-score-link").href).then(r=>r.json())');
        assert.deepEqual(job,original);
        await field('task-import','click()');
@@ -647,11 +649,9 @@ try{
  assert.match(await txt('#net-page'),/第 2 \//);
  await click('[data-search-mode="file"]');
  assert.equal(await js('document.querySelector("#audio-panel").hidden'),false);
- assert.match(await txt('#audio-chain'),/SheetSage2 扒谱.*YuE2.*SheetSage2 回扒$/);
+ assert.match(await txt('#audio-chain'),/SheetSage2 扒谱.*YuE2.*SheetSage2 回扒 → 钢琴独奏$/);
  assert.equal(await js('document.querySelector("#audio-gait-label").hidden'),true);
- assert.match(await js('document.querySelector("#audio-prompt").value'),/music box/);
- await js('(()=>{const s=document.querySelector("#audio-preset");s.value="chip";s.dispatchEvent(new Event("change"))})()');
- assert.match(await js('document.querySelector("#audio-prompt").value'),/8-bit chiptune/);
+ assert.equal(await js('document.querySelector("#audio-preset,#audio-prompt,#audio-style")'),null);
  await click('[data-search-mode="score"]');
  await fill('#net-search-input','星露谷');
  await js('document.querySelector("#net-search-form").requestSubmit()');

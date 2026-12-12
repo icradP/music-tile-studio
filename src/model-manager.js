@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const dialog=$('model-manager'),apply=$('models-apply'),log=$('models-log');
 const bridge=window.chrome?.webview;
-const labels={core:'基础服务',media:'原曲搜索与歌词',sheet:'SheetSage2 扒谱',yue:'YuE2 器乐编配'};
+const labels={core:'基础服务',media:'原曲搜索与歌词',sheet:'SheetSage2 扒谱',yue:'YuE2 钢琴编配'};
 let state,plan,pending=false,poll,refreshing=false;
 const size=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':Math.ceil(n/1e6)+' MB';
 const fail=msg=>{$('models-error').textContent=msg};
@@ -13,7 +13,7 @@ function update(){
   const downloads=state.weights.filter(w=>plan.downloads.has(w.id));
   const available=id=>plan.downloads.has(id)||!!plan.paths[id]||state.weights.some(w=>w.id===id&&!w.custom&&w.available&&state.workspace===plan.workspace);
   const alerts=[];
-  for(const [name,a,b] of [['扒谱','sheet','mert'],['器乐编曲','mot','vae']]){
+  for(const [name,a,b] of [['扒谱','sheet','mert'],['钢琴编曲','mot','vae']]){
     const missing=state.weights.filter(w=>[a,b].includes(w.id)&&!available(w.id));
     if(missing.length)alerts.push(name+'还需 '+missing.map(w=>w.repo.split('/')[1]).join(' 和 '));
   }
@@ -60,7 +60,7 @@ function render(){
       render();
     });
     const caption=document.createElement('small');
-    caption.textContent=custom||[size(w.bytes),installed?'已在安装目录':w.id==='sheet'||w.id==='mert'?'原曲与器乐回扒':'器乐编曲'].join(' · ');
+    caption.textContent=custom||[size(w.bytes),installed?'已在安装目录':w.id==='sheet'||w.id==='mert'?'原曲与钢琴回扒':'钢琴编曲'].join(' · ');
     caption.title=caption.textContent;
     check.querySelector('input').disabled=installed;
     const select=document.createElement('button');

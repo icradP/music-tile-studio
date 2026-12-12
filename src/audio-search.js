@@ -2,19 +2,7 @@
 import {studioURL} from './studio-access.js';
 const jobs='/api/pipeline/tiles';
 const lastTask='music-tile.audio-job.v1';
-export const presets={
-  musicbox:'instrumental, solo mechanical music box, delicate plucked steel comb, clear single-note lead, original melodic contour and phrasing, even pulse, short ringing tails, no drums, no vocals',
-  eight:'instrumental, eight-note toy glockenspiel, one octave C major, C4 D4 E4 F4 G4 A4 B4 C5, single-note melody, preserve the melodic contour and rhythm, natural pauses, no accompaniment, no vocals',
-  bells:'instrumental, eight tuned handbells, gentle wind chime timbre, one clear pitched bell at a time, familiar melodic phrasing, soft attacks, short decay, sparse texture, no drums, no vocals',
-  chip:'instrumental, retro 8-bit chiptune, monophonic square wave lead, clean short notes, preserve the main melody and rhythm, steady pulse, minimal arrangement, no arpeggios, no vocals',
-  piano:'instrumental, intimate lyrical piano, warm acoustic bass, delicate strings, clear lead melody',
-  strings:'instrumental, cinematic string ensemble, expressive solo violin, orchestral swells, clear lead melody',
-  electro:'instrumental, energetic electronic dance, punchy four-on-the-floor drums, bright synth lead, driving bass',
-  folk:'instrumental, Chinese traditional music, bamboo flute lead, guzheng, pipa, subtle percussion',
-  custom:''
-};
-
-export function pipelineForm({file,material,title,mode,gait,prompt}){
+export function pipelineForm({file,material,title,mode,gait}){
   if(!!file===!!material)throw Error('请选一份本地音频或已下载的素材。');
   if(!['instrumental','direct'].includes(mode)||(mode==='direct'&&!['walk','run'].includes(gait)))throw Error('编配设置无效。');
   const form=new FormData();
@@ -23,11 +11,8 @@ export function pipelineForm({file,material,title,mode,gait,prompt}){
   else form.set('material_key',material);
   form.set('title',title.trim().slice(0,100));
   form.set('mode',mode);
-  if(mode==='instrumental'){
-    if(!prompt?.trim())throw Error('请先填写器乐提示词。');
-    form.set('output','original');
-    form.set('style_prompt',prompt.trim());
-  }else form.set('gait',gait);
+  if(mode==='instrumental')form.set('output','original');
+  else form.set('gait',gait);
   return form;
 }
 
@@ -72,7 +57,7 @@ const songName=s=>[s.title,s.artist].filter(Boolean).join(' · ');
 export function initAudioSearch(onImport,onBasic){
   const $=id=>document.getElementById(id);
   const library=$('audio-library'),source=$('song-source'),file=$('audio-file'),player=$('audio-player');
-  const mode=$('audio-mode'),prompt=$('audio-prompt'),start=$('audio-start'),submit=$('song-submit');
+  const mode=$('audio-mode'),start=$('audio-start'),submit=$('song-submit');
   const msg=$('task-message'),apply=$('task-import'),retry=$('task-retry'),preview=$('task-audio');
   const downloads=$('task-downloads'),scoreLink=$('task-score-link'),audioLink=$('task-audio-link');
   const query=$('song-query'),matches=$('song-results'),notice=$('song-message');
@@ -81,14 +66,13 @@ export function initAudioSearch(onImport,onBasic){
   const chosen=()=>materials.find(s=>s.key===library.value);
   function sync(){
     const render=mode.value==='instrumental';
-    $('audio-style').hidden=!render;
     $('audio-gait-label').hidden=render;
-    $('audio-chain').textContent=render?'原曲 → SheetSage2 扒谱 → YuE2 器乐编曲 → SheetSage2 回扒':'原曲 → SheetSage2 扒谱 → 程序化八音适配';
-    $('audio-help').textContent=render?'回扒后保留原谱。导入第 1 页试听，再决定是否移调到八音。':'跳过器乐生成，按所选步速直接生成八音谱。';
-    const outdated=health.ready&&!health.original_score;
+    $('audio-chain').textContent=render?'原曲 → SheetSage2 扒谱 → YuE2 钢琴编曲 → SheetSage2 回扒 → 钢琴独奏':'原曲 → SheetSage2 扒谱 → 程序化八音适配';
+    $('audio-help').textContent=render?'按回扒原谱用钢琴演奏，保留音高和节奏。导入后可自行选择八音适配。':'跳过钢琴编曲，按所选步速直接生成八音谱。';
+    const outdated=health.ready&&(!health.original_score||!health.piano_only);
     $('audio-update').hidden=!render||!outdated;
     start.disabled=working||!!running()||!!health.busy||!(render?health.ready&&!outdated:health.sheetsage_ready)||!(file.files[0]||chosen());
-    start.textContent=working?'处理中…':running()?'编配进行中':render?'开始器乐编配':'开始扒谱';
+    start.textContent=working?'处理中…':running()?'编配进行中':render?'生成钢琴独奏':'开始扒谱';
     submit.disabled=searching||!source.value;
     source.disabled=searching||!source.value;
     for(const b of matches.querySelectorAll('button'))b.disabled=searching;
@@ -112,14 +96,6 @@ export function initAudioSearch(onImport,onBasic){
   library.onchange=()=>{file.value='';selectAudio()};
   file.onchange=()=>{library.value='';selectAudio()};
   mode.onchange=sync;
-  const preset=$('audio-preset');
-  let custom='';
-  preset.onchange=()=>{
-    prompt.value=preset.value==='custom'?custom:presets[preset.value];
-    if(!prompt.value)prompt.focus();
-  };
-  prompt.oninput=()=>{custom=prompt.value;preset.value='custom'};
-  prompt.value=presets[preset.value];
   sync();
   $('audio-basic').onclick=onBasic;
   async function refresh(selectKey=''){
@@ -204,22 +180,23 @@ export function initAudioSearch(onImport,onBasic){
     apply.hidden=!action;
     apply.textContent=original?'导入原谱试听':action==='fallback'?'使用原曲扒谱规划路线':'导入八音谱并规划路线';
     if(original&&action)msg.textContent=task.mode==='instrumental'?'已保留回扒原谱 · 未移调':'已保留原曲乐谱 · 未移调';
-    preview.hidden=!task.audio_url;
+    const piano=task.mode==='instrumental'&&task.audio_kind==='piano';
+    preview.hidden=!task.audio_url||(task.mode==='instrumental'&&!piano);
     $('task-audio-label').hidden=preview.hidden;
-    $('task-audio-label').textContent=task.mode==='instrumental'?'YuE2 器乐录音':'原曲录音';
-    downloads.hidden=!original||(!action&&!task.audio_url);
+    $('task-audio-label').textContent=piano?'钢琴独奏 · 按回扒原谱演奏':'原曲录音';
+    downloads.hidden=!original||(!action&&preview.hidden);
     scoreLink.hidden=!action;
-    audioLink.hidden=!task.audio_url||task.mode!=='instrumental';
-    const filename=(task.title||'器乐版').replace(/[\\/:*?"<>|]/g,'_');
+    audioLink.hidden=preview.hidden||!piano;
+    const filename=(task.title||'原谱').replace(/[\\/:*?"<>|]/g,'_');
     if(original&&action){
       scoreLink.href=studioURL(taskPath(task,action));
       scoreLink.download=filename+'.score.json';
     }
-    if(task.audio_url){
+    if(!preview.hidden){
       const src=studioURL(taskPath(task,'audio'));
       if(preview.src!==src)preview.src=src;
       audioLink.href=src;
-      audioLink.download=filename+'.flac';
+      audioLink.download=filename+'-钢琴独奏.flac';
     }
     else preview.removeAttribute('src');
     retry.hidden=true;
@@ -263,7 +240,7 @@ export function initAudioSearch(onImport,onBasic){
     player.pause();
     $('audio-task').scrollIntoView({block:'nearest'});
     try{
-      const body=pipelineForm({file:upload,material:item?.key,title,mode:mode.value,gait,prompt:prompt.value});
+      const body=pipelineForm({file:upload,material:item?.key,title,mode:mode.value,gait});
       const submitted=await api(jobs,{method:'POST',body},180000);
       task={...submitted,title,gait};
       try{localStorage.setItem(lastTask,JSON.stringify({id:task.id,title,gait}))}catch{}

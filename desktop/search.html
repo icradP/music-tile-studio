@@ -87,30 +87,15 @@
       </div>
       <div class="audio-settings">
         <label class="audio-label">编配方式
-          <select id="audio-mode" aria-label="编配方式"><option value="instrumental">YuE2 器乐编曲</option><option value="direct">原曲直接扒谱</option></select>
+          <select id="audio-mode" aria-label="编配方式"><option value="instrumental">YuE2 钢琴独奏</option><option value="direct">原曲直接扒谱</option></select>
         </label>
         <label class="audio-label" id="audio-gait-label" hidden>跑砖速度
           <select id="audio-gait" aria-label="跑砖速度"><option value="run">跑步</option><option value="walk">走路</option></select>
         </label>
       </div>
-      <div id="audio-style">
-        <label class="audio-label">器乐风格
-          <select id="audio-preset" aria-label="器乐风格">
-            <option value="musicbox">八音盒 · 清脆独奏</option>
-            <option value="eight">八音音阶 · C4–C5 提示</option>
-            <option value="bells">八音手铃 · 风铃音色</option>
-            <option value="chip">电子 8-bit · 方波主奏</option>
-            <option value="piano">抒情钢琴</option><option value="strings">电影弦乐</option>
-            <option value="electro">电子舞曲</option><option value="folk">国风器乐</option>
-            <option value="custom">自定义</option>
-          </select>
-        </label>
-        <textarea rows="4" id="audio-prompt" aria-label="器乐提示词" maxlength="500"></textarea>
-        <small>提示词可修改。8-bit 指电子音色，选「八音音阶」可建议音域，模型仍可能超出范围。</small>
-      </div>
       <div id="audio-chain"></div>
       <small id="audio-help"></small>
-      <small id="audio-update" hidden>当前服务不支持保留原谱，请更新并重启本机抄谱屋。</small>
+      <small id="audio-update" hidden>当前服务不支持纯钢琴输出，请更新并重启本机抄谱屋。</small>
       <button type="button" class="primary" id="audio-start" disabled>开始编配</button>
       <div id="audio-task" hidden>
         <strong id="task-title"></strong>
@@ -120,7 +105,7 @@
         <audio id="task-audio" aria-labelledby="task-audio-label" controls preload="none" hidden></audio>
         <div class="audio-links" id="task-downloads" hidden>
           <a id="task-score-link" download>下载原谱 JSON</a>
-          <a id="task-audio-link" download>下载器乐 FLAC</a>
+          <a id="task-audio-link" download>下载钢琴 FLAC</a>
         </div>
         <button class="primary" id="task-import" type="button" hidden>导入八音谱并规划路线</button>
         <button class="chip-action" id="task-retry" type="button" hidden>重新查看任务</button>
